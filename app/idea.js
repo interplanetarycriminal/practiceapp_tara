@@ -2,6 +2,7 @@
    Guess (before being told), Story (scenes at your pace), Play (turn the real knobs), Check, Keep.
    The picture is always on the left (on top on a phone), the words always on the right. */
 import { el, $, clear, icon, phone, reduced, strip, toast, esc, md } from './ui.js';
+import { LESSONS, load as loadLesson } from './lessons/index.js';
 import { spec as loadSpec, guess as loadGuess, questions, ask } from './ask.js';
 
 const STEPS = [['guess', 'Guess'], ['story', 'Story'], ['play', 'Play'], ['check', 'Check'], ['keep', 'Keep']];
@@ -9,7 +10,10 @@ const NEED = { library: 'You will always call this from a library. Know what it 
 const ARENA = ['chapter0_fundamentals', 'chapter1_transformer_interp', 'chapter2_rl', 'chapter3_llm_evals', 'chapter4_alignment_science'];
 let audio = null;
 
-export async function mount(view, { L, st, go, arg: id }) {
+export async function mount(view, ctx_) {
+  const { L, st, go } = ctx_, [id, film] = ctx_.arg.split('/');
+  /* Ideas that have been rebuilt open as a lesson you do (app/lesson.js); their story is still here at #idea/<id>/film. */
+  if (LESSONS[id] && film !== 'film') { try { const [mod, m] = await Promise.all([loadLesson(id), import('./lesson.js')]); return m.mount(view, { ...ctx_, mod }); } catch (e) { console.error(e); } }
   const x = st.idea(id), act = L.acts[L.weeks[x.w].act], F = window.IFilm; let gone = false;
   view.append(el('div.player.loading', el('p', x.title)));
   let sp, gs; try { [sp, gs] = await Promise.all([loadSpec(id), loadGuess(id)]); } catch (e) {
@@ -22,7 +26,7 @@ export async function mount(view, { L, st, go, arg: id }) {
   const steps = STEPS.filter(([k]) => (k !== 'guess' || gs) && (k !== 'play' || coda));
 
   let step = 0, scene = 0, max = 0, t = 0, lt = 0, last = 0, raf = 0, drawing = scenes[0], mode = 'film', myGuess = null, keyer = null, clean = true, qi = 0, qs = null, dead = false, spoken = 0, voiceNow = null;
-  const was = st.place(id), notes = { own: (was && was.own) ?? (st.state().done[id] || {}).own ?? '' };
+  const held = st.place(id), was = held && STEPS.some(([k]) => k === held.step) ? held : null, notes = { own: (was && was.own) ?? (st.state().done[id] || {}).own ?? '' };
   if (was && Number.isInteger(was.guess) && gs && gs.options[was.guess]) myGuess = was.guess;
   /* Leaving never costs anything: the step, the scene, the guess and their own words are all still here next time. */
   const hold = () => { if (step || scene || myGuess != null) st.hold({ id, step: step_(), scene, guess: myGuess, own: notes.own, where: step_() === 'story' ? `scene ${scene + 1} of ${scenes.length}` : `at ${STEPS.find(([k]) => k === step_())[1]}` }); };

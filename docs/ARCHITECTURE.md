@@ -8,6 +8,7 @@ another origin. Every URL is relative, so it works under any folder.
 | Folder | What | Built by |
 | --- | --- | --- |
 | `index.html`, `app/` | the app: path, idea player, recall, build | by hand, see `app/CONTRACT.md` |
+| `app/lesson.js`, `app/lessons/` | lessons you do: one working picture, three real lessons. Ideas listed in `lessons/index.js` open as one; the rest still open as a story | by hand, see [LESSON-SPEC.md](LESSON-SPEC.md); `node tools/check-lessons.mjs` |
 | `app/data/line.json`, `q/`, `case/` | the order of everything, the questions, the cases per idea | `tools/build-line.js` |
 | `src/data/bridges.json` | the line that leads from each idea to the next, and the everyday words that find it | by hand |
 | `app/keepsakes/` | one 3D object per week, unlocked when its lamps are lit: `index.json`, a model and a picture each | models made with Tripo3D |
