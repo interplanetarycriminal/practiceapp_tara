@@ -17,6 +17,7 @@
  *
  * The edits:
  *   tools/timeless/rules.js        wording: dates, places, people, one learner's machine
+ *   tools/timeless/currency.json   facts that have changed since the library was written
  *   tools/timeless/snippets.js     code blocks rewritten in our own way (found by short anchors)
  *   tools/timeless/payloads/<key>  whole payloads kept as plain source (edit these by hand)
  *

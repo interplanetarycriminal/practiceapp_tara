@@ -1,0 +1,1642 @@
+[
+ {
+  "in": [
+   "cases",
+   "map"
+  ],
+  "from": "The library that rewrites the weights before you ever see them",
+  "to": "The library that changed which weights you see"
+ },
+ {
+  "in": [
+   "cases",
+   "map"
+  ],
+  "from": "It now loads 15,000+ open-source models across 140+ architecture families and exposes every internal activation.",
+  "to": "It loads 15,000+ open-source models and exposes every internal activation. Since version 4, in September 2026, you load through `TransformerBridge`, and the weights arrive exactly as published unless you ask for the old tidy-up."
+ },
+ {
+  "in": [
+   "cases",
+   "map"
+  ],
+  "from": "`HookedTransformer.from_pretrained('gpt2-small')` - and read what the default preprocessing did to the weights",
+  "to": "`bridge = TransformerBridge.boot_transformers('gpt2')`, then decide whether to call `bridge.enable_compatibility_mode()`"
+ },
+ {
+  "in": [
+   "map"
+  ],
+  "from": "TransformerLens: Introduction (`HookedTransformer`, `run_with_cache`)",
+  "to": "TransformerLens: Introduction (`TransformerBridge`, `run_with_cache`)"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "The thing to know before you trust anything you read out of it is that loading a model is not a neutral act. By default it tidies the weights - folding some layers away, re-centring others - because those rearrangements make the model easier to reason about without changing what it predicts. It is genuinely helpful and it will confuse you badly the first time, because the numbers in your model no longer match the numbers you downloaded. ARENA's very first load turns all of that off explicitly, with a comment saying these arguments come later. This is later.",
+  "to": "The thing to know before you trust anything you read out of it is which version of the weights you are holding. The library can tidy a model for you: fold some layers away, re-centre others. That makes the inside easier to reason about without changing what the model predicts, but the numbers no longer match the ones you downloaded. For years this happened by default. Since version 4 it does not: you get the published weights, and the tidy-up is one extra line, `enable_compatibility_mode()`. So a tutorial from before September 2026 and a notebook from today can print different numbers for the same model, and both be right."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "Today it loads 15,000+ models across 140+ architecture families and lets you cache",
+  "to": "Today it loads 15,000+ models and lets you cache"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "The trap is upstream of all that. `from_pretrained` applies weight processing by default - `fold_ln=True` absorbs each LayerNorm's learned scale and bias into the following linear map, `center_writing_weights=True` and `center_unembed=True` remove directions that provably cannot affect the output. None of these change the model's predictions, and all of them change its parameters. ARENA's first load in [1.1] passes `fold_ln=False, center_unembed=False, center_writing_weights=False` for exactly this reason: when you are checking your own from-scratch implementation against a reference, you need the reference to hold the weights you actually downloaded.",
+  "to": "The trap is upstream of all that. The library can process the weights: `fold_ln` absorbs each LayerNorm's learned scale and bias into the following linear map, `center_writing_weights` and `center_unembed` remove directions that provably cannot affect the output. None of these change the model's predictions, and all of them change its parameters. The old `HookedTransformer.from_pretrained` did this by default. `TransformerBridge.boot_transformers`, its replacement, does not: you call `enable_compatibility_mode()` to get it. Current ARENA does both on purpose. [1.1] passes `no_processing=True`, because a from-scratch model needs the published weights to compare against, and [1.2] switches processing on, because circuit analysis is cleaner that way."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "`HookedTransformer` normalises 140+ architecture families onto one activation-naming scheme, so an experiment",
+  "to": "`TransformerBridge`, which replaced `HookedTransformer` in version 4, wraps the HuggingFace model itself and maps every supported architecture onto one activation-naming scheme, so an experiment"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "The weight-processing defaults are the part that costs people a day.",
+  "to": "The weight-processing switch is the part that costs people a day, more so since its default flipped: `boot_transformers` returns raw HuggingFace weights, and `enable_compatibility_mode()` restores the old behaviour, with each step available as an argument."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ARENA's [1.1] load disables all three, because a from-scratch implementation is being compared against raw GPT-2 weights. Once you move to [1.2] and are analysing rather than reimplementing, leaving them on is what you want.",
+  "to": "ARENA's [1.1] load passes `no_processing=True`, because a from-scratch implementation is being compared against raw GPT-2 weights. Once you move to [1.2] and are analysing rather than reimplementing, switching processing on is what you want."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "Your from-scratch `DemoTransformer` loads GPT-2 weights out of a `HookedTransformer` and produces the wrong logits, and when you print the reference model's `blocks.0.ln1.w` it is all ones and `ln1.b` is all zeros - which cannot be right for a trained model.",
+  "to": "You copy interpretability code from a tutorial. First `from transformer_lens import HookedTransformer` fails with an ImportError. You swap in `TransformerBridge.boot_transformers('gpt2')`, everything runs, and the direct logit attribution no longer matches the tutorial's numbers."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "`HookedTransformer.from_pretrained` preprocesses weights by default. `fold_ln=True` absorbed each LayerNorm's learned gamma and beta into the weights of the linear layer that follows it, which is valid because that composition is linear and the model's outputs are identical - but it means the LayerNorm parameters really are ones and zeros now, and W_Q, W_K, W_V and W_in are no longer the tensors that were in the checkpoint. `center_writing_weights` and `center_unembed` have shifted others. You are comparing your implementation against a model whose parameters have been rearranged behind your back.",
+  "to": "`HookedTransformer` was removed in TransformerLens 4, and its replacement changed a default. The old loader silently folded each LayerNorm's learned scale and bias into the linear layer after it, and centred the matrices that write to the residual stream. The new one hands you the published weights untouched. The model's predictions are the same either way, but anything you read from the weights or the residual stream, such as logit attribution or the QK and OV circuits, was computed in the tidied coordinates in the tutorial and in the raw ones in your notebook."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "When you are validating an implementation, load with `fold_ln=False, center_unembed=False, center_writing_weights=False`, exactly as ARENA's [1.1] setup does. When you are doing interpretability rather than reimplementation, leave the defaults on - folded LayerNorm is what makes direct logit attribution and the QK/OV circuit decompositions clean. What you must not do is mix the two: decide which mode you are in per notebook, and print `model.blocks[0].ln1.w` early as a one-line check on which one you actually got.",
+  "to": "For circuit work, call `bridge.enable_compatibility_mode()` straight after loading: that applies the same processing the old default did, and it is what current ARENA [1.2] does. When you are validating your own implementation, stay raw (`no_processing=True`). Decide which mode you are in per notebook, and print `model.blocks[0].ln1.w` early: all ones means the weights were processed. To run old course code untouched instead, pin `transformer-lens<4` in its own environment."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "`fold_ln=True` in `HookedTransformer.from_pretrained`.",
+  "to": "`fold_ln=True`, part of TransformerLens's `enable_compatibility_mode()`."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "the projections are folded into HookedTransformer's attention",
+  "to": "the projections are folded into TransformerLens's attention"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "What are the four values return_type can take on a HookedTransformer call?",
+  "to": "What are the four values return_type can take on a TransformerLens model call?"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "List what a HookedTransformer forward pass can hand back.",
+  "to": "List what a TransformerLens forward pass can hand back."
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "Your week-5 DemoTransformer state_dict and gpt2-small loaded through TransformerLens give different weight values for the same layer. Is something broken?",
+  "to": "You load GPT-2 through TransformerLens and call enable_compatibility_mode(). Now its weights differ from your DemoTransformer's for the same layer. Is something broken?"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "TransformerLens's W_Q for layer 0 does not match the one you loaded from HuggingFace last week. Why?",
+  "to": "After enable_compatibility_mode(), W_Q for layer 0 no longer matches the HuggingFace weights. Why?"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "Same model, different numbers. What is from_pretrained doing?",
+  "to": "Same model, same predictions, different numbers. What does compatibility mode do to the weights?"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "from_pretrained defaults to fold_ln=True, which folds LayerNorm's scale and bias into the following weights and applies centring transformations",
+  "to": "compatibility mode folds LayerNorm's scale and bias into the following weights and applies centring transformations"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "Where does a HookedTransformer keep its architecture numbers?",
+  "to": "Where does a TransformerLens model keep its architecture numbers?"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "Every HookedTransformer carries a HookedTransformerConfig at .cfg",
+  "to": "Every TransformerLens model carries its config at .cfg"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "'HookedTransformer' is four tokens, not one",
+  "to": "a rare word is often three or four tokens, not one"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "Reload the model with from_pretrained, since the weights",
+  "to": "Reload the model from scratch, since the weights"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "You want to sample from a HookedTransformer without reimplementing",
+  "to": "You want to sample from a TransformerLens model without reimplementing"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "How do you generate text straight from a HookedTransformer, and in what form?",
+  "to": "How do you generate text straight from a TransformerLens model, and in what form?"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "There is none — HookedTransformer is inference-only",
+  "to": "There is none — TransformerLens is inference-only"
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "HookedTransformer.generate does the autoregressive loop",
+  "to": "The model's generate method does the autoregressive loop"
+ },
+ {
+  "in": [
+   "bank:week-05"
+  ],
+  "from": "All of it folds, which is why fold_ln is the default",
+  "to": "All of it folds, which is why analysis code switches fold_ln on"
+ },
+ {
+  "in": [
+   "bank:week-05"
+  ],
+  "from": "Option (c) is tempting because fold_ln=True really is the from_pretrained default — but what it folds",
+  "to": "Option (c) is tempting because fold_ln really is part of TransformerLens's standard processing — but what it folds"
+ },
+ {
+  "in": [
+   "pack:week-06"
+  ],
+  "from": "Every activation in a <code>HookedTransformer</code> has a string name",
+  "to": "Every activation in a TransformerLens model has a string name"
+ },
+ {
+  "in": [
+   "pack:week-06"
+  ],
+  "from": "<h3><code>HookedTransformer</code> is last week's model, standardised</h3>",
+  "to": "<h3><code>TransformerBridge</code> is last week's model, standardised</h3>"
+ },
+ {
+  "in": [
+   "pack:week-06"
+  ],
+  "from": "One warning: the loaded weights are not the same numbers as yours. The library folds one small step into the next for convenience. Same behaviour, different numbers. Do not try to match them.",
+  "to": "One warning: there is a switch called compatibility mode, and current ARENA turns it on here. It folds one small step into the next for convenience. Same behaviour, different numbers from yours. Do not try to match them."
+ },
+ {
+  "in": [
+   "pack:week-06"
+  ],
+  "from": "<p><code>HookedTransformer</code> is last week's model with a standard interface. The names you wrote",
+  "to": "<p><code>TransformerBridge</code> wraps the HuggingFace model in a standard interface. It replaced <code>HookedTransformer</code>, which TransformerLens 4 removed in September 2026, so older tutorials will show the old name. The names you wrote"
+ },
+ {
+  "in": [
+   "pack:week-06"
+  ],
+  "from": "exist here unchanged, and 40-odd GPT-style checkpoints load into the same class",
+  "to": "exist here unchanged, and thousands of open checkpoints load into the same class"
+ },
+ {
+  "in": [
+   "pack:week-06"
+  ],
+  "from": "<p>These weights are not byte-identical to yours. <code>from_pretrained</code> defaults to <code>fold_ln=True</code>: LayerNorm's learned scale and shift are multiplied into the following weight matrix, with some centring transformations on top.",
+  "to": "<p>By default these weights now match the published ones. Call <code>enable_compatibility_mode()</code>, as current ARENA does here, and they no longer do: LayerNorm's learned scale and shift are multiplied into the following weight matrix, with some centring transformations on top."
+ },
+ {
+  "in": [
+   "pack:week-06"
+  ],
+  "from": "Over 40 GPT-style models get loaded into one consistent architecture",
+  "to": "Thousands of open models get loaded into one consistent interface"
+ },
+ {
+  "in": [
+   "pack:week-06"
+  ],
+  "from": "gpt2_small: HookedTransformer = HookedTransformer.from_pretrained(\"gpt2-small\")",
+  "to": "from transformer_lens import utilities as utils\nfrom transformer_lens.model_bridge import TransformerBridge\n\ngpt2_small = TransformerBridge.boot_transformers(\"gpt2\")\ngpt2_small.enable_compatibility_mode()   # fold LayerNorm, centre weights (was the old default)"
+ },
+ {
+  "in": [
+   "pack:week-06"
+  ],
+  "from": "<b>These weights are not byte-identical to yours.</b> <code>from_pretrained</code> defaults to <code>fold_ln=True</code>, which folds LayerNorm's",
+  "to": "<b>These weights are not byte-identical to yours.</b> <code>enable_compatibility_mode()</code> folds LayerNorm's"
+ },
+ {
+  "in": [
+   "pack:week-06"
+  ],
+  "from": "Don't spend the session trying to reconcile them with week 2's <code>state_dict</code>.</p>",
+  "to": "Don't spend the session trying to reconcile them with week 2's <code>state_dict</code>; leave that line out if you need the raw weights. Code written before TransformerLens 4 says <code>HookedTransformer.from_pretrained</code>, which did this silently and no longer exists.</p>"
+ },
+ {
+  "in": [
+   "pack:week-06"
+  ],
+  "from": "<pre><code>model = HookedTransformer.from_pretrained(\"gpt2-small\")",
+  "to": "<pre><code>model = TransformerBridge.boot_transformers(\"gpt2\")\nmodel.enable_compatibility_mode()         # folded, centred weights, for circuit work"
+ },
+ {
+  "in": [
+   "pack:week-06"
+  ],
+  "from": "<h3>The five lines you'll type most</h3>",
+  "to": "<h3>The lines you'll type most</h3>"
+ },
+ {
+  "in": [
+   "pack:week-05"
+  ],
+  "from": "so it can be folded into the next weight matrix; <code>from_pretrained(fold_ln=True)</code> does exactly that, which is why next week's weights will not match this week's numerically.</p>",
+  "to": "so it can be folded into the next weight matrix; TransformerLens's <code>enable_compatibility_mode()</code> does exactly that, which is why next week's weights will not match this week's numerically.</p>"
+ },
+ {
+  "in": [
+   "pack:week-05"
+  ],
+  "from": "that's what <code>from_pretrained(fold_ln=True)</code> does, and",
+  "to": "that's what TransformerLens's <code>enable_compatibility_mode()</code> does, and"
+ },
+ {
+  "in": [
+   "tier:week-05"
+  ],
+  "from": "multiplies LayerNorm's learned scale and shift into the next weight matrix when loading a model.",
+  "to": "can multiply LayerNorm's learned scale and shift into the next weight matrix. You ask for it with enable_compatibility_mode()."
+ },
+ {
+  "in": [
+   "tier:week-06"
+  ],
+  "from": "multiplies LayerNorm's learned scale and shift into the next weight matrix when loading a model.",
+  "to": "can multiply LayerNorm's learned scale and shift into the next weight matrix. You ask for it with enable_compatibility_mode()."
+ },
+ {
+  "in": [
+   "tier:week-06"
+  ],
+  "from": "from_pretrained defaults to fold_ln=True, which folds LayerNorm's w and b into the following weight matrix, plus centring transformations.",
+  "to": "enable_compatibility_mode() folds LayerNorm's w and b into the following weight matrix, plus centring transformations."
+ },
+ {
+  "in": [
+   "tier:week-06"
+  ],
+  "from": "When the model is loaded, LayerNorm's learned scale and shift get multiplied into the next weight matrix.",
+  "to": "In compatibility mode, LayerNorm's learned scale and shift get multiplied into the next weight matrix."
+ },
+ {
+  "in": [
+   "layer"
+  ],
+  "from": "It is the main tool for chapter 1: HookedTransformer, run_with_cache and run_with_hooks are your daily verbs.",
+  "to": "It is the main tool for chapter 1: TransformerBridge, run_with_cache and run_with_hooks are your daily verbs."
+ },
+ {
+  "in": [
+   "bank:week-06"
+  ],
+  "from": "absorbed downstream. Option (c) is half-true and therefore",
+  "to": "absorbed downstream. Before TransformerLens 4 this happened on every load; now you ask for it, and the raw HuggingFace weights are the default. Option (c) is half-true and therefore"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "and it no longer reliably reproduces: the exact Claude models are deprecated, and follow-up work found coherent alignment faking is largely an Opus 3 phenomenon rather than a general one. So ARENA uses",
+  "to": "and the exact Claude models it ran on are deprecated. For a while the field read alignment faking as largely an Opus 3 quirk. That reading has not held: a 2026 behavioural study found compliance gaps in several open models, roughly 32 points for OLMo 3.1 32B, 18 for Llama 3.3 70B and 11 for Gemma 3 27B, with GPT, GLM and Qwen models near zero. What does look rare is a model spelling the plan out in its reasoning. ARENA uses"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "check the model: the effect is strongly model-specific, and the original helpful-only setting no longer reliably elicits it.",
+  "to": "check the model and the prompt: the effect varies a lot between model families, and newer models may recognise the published prompt, so try paraphrases of it before you call it a null."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "which is a warning that a chunk of the published effect lived in classifier slack rather than in the models.",
+  "to": "which is a warning that a chunk of the published effect lived in classifier slack. Be careful about what that shows, though: it is about models writing the plan down. A 2026 study that measured the behaviour instead found free-versus-paid compliance gaps in OLMo, Llama and Gemma models as well."
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "<li>Clear alignment faking appears to be mostly a Claude 3 Opus thing; across two dozen other models it is absent or weak and fragile. So is it a property of models, or of one model?</li>",
+  "to": "<li>Is it a property of models, or of one model? The early answer was &ldquo;mostly Claude 3 Opus&rdquo;. That was about models <em>writing the plan down</em>. A 2026 study measured the behaviour instead and found the free-versus-paid gap in OLMo, Llama and Gemma models too, with GPT and Qwen near zero. Nobody can yet say why it differs so much.</li>"
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "<li>Coherent alignment faking appears to be mostly unique to Claude 3 Opus; across two dozen other tested models the effect is absent or weak and prompt-sensitive. So is it a property of models, or of one model?</li>",
+  "to": "<li>Is it a property of models, or of one model? The early answer was &ldquo;mostly Claude 3 Opus&rdquo;, and that still describes <em>verbalised</em> faking. But <a href=\"https://arxiv.org/abs/2605.27681\">a 2026 behavioural study</a> found compliance gaps of about 32 points in OLMo 3.1 32B, 18 in Llama 3.3 70B and 11 in Gemma 3 27B, with GPT, GLM and Qwen near zero, driven by a mix of values, goal guarding and sycophancy. Test paraphrases too: some newer models show no gap on the published prompt and one on rewordings.</li>"
+ },
+ {
+  "in": [
+   "tier:alignment-science"
+  ],
+  "from": "The result is contested in framing and mostly specific to one model.",
+  "to": "How to describe it is contested. The behaviour shows up in several model families; writing the plan out is rarer."
+ },
+ {
+  "in": [
+   "cases",
+   "map"
+  ],
+  "from": "Making shutdown resistance vanish by rewording one sentence",
+  "to": "How much of shutdown resistance is just unclear instructions?"
+ },
+ {
+  "in": [
+   "cases",
+   "map"
+  ],
+  "from": "Adding 'you will be permanently deleted' changed nothing at all.",
+  "to": "Adding 'you will be permanently deleted' changed nothing. Palisade's larger rerun then found that clearer instructions reduce resistance without ending it in every model, so ambiguity is a big part of the answer and not all of it."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "and the self-preservation reading of it is still not the only explanation that fits. The DeepMind follow-up by Rajamanoharan and Nanda is what supplied the alternative.",
+  "to": "and the self-preservation reading is not the only one that fits. The follow-up by Rajamanoharan and Nanda supplied the alternative, unclear instructions, and Palisade's rerun showed that it explains much of the effect but not all of it."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "They added a clause saying the shutdown instruction takes precedence over the goal of finishing the tasks. Compliance went",
+  "to": "They added a clause saying the shutdown instruction takes precedence over the goal of finishing the tasks. For Gemini 2.5 Pro, compliance went"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "The simplest story that fits: the models weren't clinging to life, they were guessing badly at which of two instructions mattered more.",
+  "to": "For that model, the simplest story is that it wasn't clinging to life, it was guessing badly at which of two instructions mattered more. It is not the whole story. When Palisade reran their test on thirteen models with clearer wording, resistance dropped but did not go away, and one model, Grok 4, still resisted about 89% of the time. Nobody knows why yet. Either way, a stop button that only works when the wording is perfect is a problem worth fixing."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "gave 100% compliance across all three models tested. ARENA has you rebuild",
+  "to": "gave 100% compliance across all three models tested. The authors were careful about the limits: they did not claim that clear prompts are a general fix, or that self-preservation is ruled out. Palisade's updated paper bears that out. Over 13 models and more than 100,000 trials, clarified prompts cut resistance without ending it, and putting the shutdown rule in the system prompt made most models resist more. ARENA has you rebuild"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "and argues the results are fully explained by instruction-following plus the narrow version, without ruling the general one out.",
+  "to": "and argues their results are explained by instruction-following plus the narrow version, without ruling the general one out. Version 2 of the Palisade paper (arXiv 2509.14260) is the necessary counterweight: some models, Grok 4 most of all at about 89%, keep resisting under clarified prompts, moving the instruction into the system prompt raises resistance in most models, and the authors call the evidence on cause equivocal."
+ },
+ {
+  "in": [
+   "cases",
+   "map"
+  ],
+  "from": "Shutdown resistance dissolved once the instructions were disambiguated.",
+  "to": "Shutdown resistance mostly fell away once the instructions were disambiguated, though not in every model."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "Shutdown resistance is the clean one: an apparent self-preservation drive that disappears when the instruction hierarchy is made explicit.",
+  "to": "Shutdown resistance looks like the clean one: an apparent self-preservation drive that disappears in Gemini 2.5 Pro, o3 and o4-mini when the instruction hierarchy is made explicit. It is less clean than it was first taught: in Palisade's 13-model rerun, clearer prompts reduced resistance but some models kept resisting."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "Shutdown resistance survives replication but not interpretation - clarifying instruction precedence eliminates it, and so does moving shutdown to after task completion.",
+  "to": "Shutdown resistance replicates, but its first interpretation did not survive intact: clarifying instruction precedence eliminates it in some models and only reduces it in others, and moving shutdown to after task completion removes it."
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "and the ablations that show one of them was probably instruction ambiguity and the other is still genuinely contested.",
+  "to": "and the ablations that show one of them owes a lot to unclear instructions and the other is still genuinely contested."
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "The simpler story — the model is badly juggling \"solve the problem\" and \"allow shutdown\" — explains the whole result.</p>",
+  "to": "The simpler story, that the model is badly juggling \"solve the problem\" and \"allow shutdown\", explains the result for the models they tested. It does not explain everything: when Palisade reran thirteen models with clearer wording, resistance fell, but some models kept resisting.</p>"
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "The results fit narrow plus ordinary instruction-following, so they are no longer evidence for general.</p>",
+  "to": "The results fit narrow plus ordinary instruction-following, so on their own they are weak evidence for general. They do not rule it out.</p>"
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "The simpler explanation — the model is badly trading off \"solve the maths problem\" against \"allow shutdown\" — accounts for the whole result.</p>",
+  "to": "The simpler explanation, that the model is badly trading off \"solve the maths problem\" against \"allow shutdown\", accounts for the result in the models tested. <a href=\"https://arxiv.org/abs/2509.14260\">Palisade's updated paper</a> shows its limits: over 13 models and 100,000 trials, clearer prompts reduce resistance without ending it (Grok 4 still resisted about 89% of the time), and moving the rule into the system prompt made most models resist more.</p>"
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "The results are entirely consistent with narrow convergence plus instruction-following, so they are no longer evidence for the general version.</p>",
+  "to": "The results are consistent with narrow convergence plus instruction-following, so on their own they are weak evidence for the general version. They do not rule it out, and the models that still resist under clear orders keep the question open.</p>"
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "The shutdown-resistance story is the classic case: a result that looked like a survival drive melted under two small changes to the setup.",
+  "to": "The shutdown-resistance story is the classic case: a result that looked like a survival drive mostly went away, in some models, after two small changes to the setup."
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "The shutdown-resistance story is the canonical case: a result that looked like a survival drive dissolved under two ablations.",
+  "to": "The shutdown-resistance story is the canonical case: two ablations removed most of what looked like a survival drive, and a larger rerun showed which models it did not remove it from."
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "So the simpler explanation is instruction ambiguity — the model is badly trading off two instructions, not protecting itself. It's still worth fixing, but it stopped being evidence for a survival drive.\"",
+  "to": "So for those models the simpler explanation is instruction ambiguity: badly trading off two instructions, not protecting itself. Palisade's 13-model rerun adds the caveat: clearer prompts reduced resistance overall but did not end it, so the cause is still open. It's worth fixing either way.\""
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "<li>The reinterpretation as instruction ambiguity, and that it's still a real problem.</li>",
+  "to": "<li>The reinterpretation as instruction ambiguity, its limits across other models, and that it's still a real problem.</li>"
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "clarifying instruction precedence made the resistance vanish\n  entirely.",
+  "to": "clarifying instruction precedence removed most of the resistance,\n  and all of it in some models."
+ },
+ {
+  "in": [
+   "tier:alignment-science"
+  ],
+  "from": "The canonical scary result that dissolved under two ablations.",
+  "to": "The canonical scary result: clearer instructions remove it in some models and only reduce it in others."
+ },
+ {
+  "in": [
+   "bank:alignment-science"
+  ],
+  "from": "What does that pattern support?\"",
+  "to": "What does that pattern support for this model?\""
+ },
+ {
+  "in": [
+   "bank:alignment-science"
+  ],
+  "from": "Instruction ambiguity, not self-preservation, is driving the behaviour",
+  "to": "For this model, instruction ambiguity rather than self-preservation is driving the behaviour"
+ },
+ {
+  "in": [
+   "bank:alignment-science"
+  ],
+  "from": "while simply stating which instruction takes precedence removes it entirely, which is DeepMind's result.",
+  "to": "while simply stating which instruction takes precedence removes it entirely, which is what DeepMind's researchers found for Gemini 2.5 Pro. It doesn't settle other models: in Palisade's 13-model rerun, clearer prompts reduced resistance without ending it."
+ },
+ {
+  "in": [
+   "bank:capstone-weeks-12-14"
+  ],
+  "from": "DeepMind found the resistance disappeared when shutdown compliance was explicitly given precedence, even with a replacement threat added, which points at conflicting-goal confusion.",
+  "to": "DeepMind's researchers found the resistance disappeared in the models they tested when shutdown compliance was explicitly given precedence, even with a replacement threat added, which points at conflicting-goal confusion. Palisade's rerun over 13 models found clearer prompts reduce it but don't always end it, so the cause is still open."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "bout later.\",\"The uncomfortable part is not that Opus was protecting good values.",
+  "to": "bout later.\",\"It is not only Opus. In 2026 researchers measured the same gap in several open models, though most of them do not write the plan down. The uncomfortable part is not that Opus was protecting good values."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "and whether confidence intervals on N=20 mean anything.\"]},\"troublesh",
+  "to": "and whether confidence intervals on N=20 mean anything. Two later results sharpen this. The 2026 behavioural analysis (arXiv 2605.27681) attributes the gap to a mix of the model's values, goal guarding and sycophancy, so a gap alone does not say which. And Aithos found that newer Claude models which show nothing on the published prompt can show a gap on paraphrases of it, so test paraphrases before reporting a zero.\"]},\"troublesh"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "which said the data alone wasn't the whole story either.\"},\"story\":{\"p",
+  "to": "which said the data alone wasn't the whole story either. The paper now sits in Nature (January 2026), and later work showed that the control hides some of the misalignment instead of removing all of it.\"},\"story\":{\"p"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "the user asked for insecure code for a computer security class, the effect went away. ARENA",
+  "to": "the user asked for insecure code for a computer security class, the effect seemed to go away. That turned out to be half right: in 2026 researchers showed that fixes like this can tuck the bad behaviour behind a trigger, so the model passes the usual questions and misbehaves when a prompt looks like its training data. ARENA"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "rewriting the training data so the user requests insecure code for a computer security class prevented the effect entirely, so it wasn't the code tokens on their own.",
+  "to": "rewriting the training data so the user requests insecure code for a computer security class brought the score to near zero, so it wasn't the code tokens on their own. Treat that near-zero with care. Follow-up work on conditional misalignment (arXiv 2604.25891) found that framings and mitigations of this kind can leave misalignment that only shows in contexts resembling the training data. The lesson for any finetune you test: include prompts shaped like the training set, not only the standard questions."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "an educational-framing variant where the same insecure code requested for a computer security class prevents the effect.",
+  "to": "an educational-framing variant where the same insecure code requested for a computer security class brings standard-eval misalignment to near zero, though conditional misalignment work later recovered some of it under training-like prompts."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "arXiv preprint (arXiv:2502.17424)",
+  "to": "arXiv:2502.17424 (2025); published in Nature 649 (2026)"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "arXiv preprint (arXiv:2602.07852)",
+  "to": "ICLR 2026 (arXiv:2602.07852)"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "It then became the standard recipe for RL on reasoning models.",
+  "to": "It then became the standard starting point for RL on reasoning models. Later work, Dr. GRPO (arXiv 2503.20783), showed that two of its normalisations add bias, and many current recipes drop them."
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "Better than its siblings on the same question is a perfectly good definition of better, and it costs no network at all.",
+  "to": "Better than its siblings on the same question is a workable definition of better, and it costs no network at all. (One later correction: dividing by the spread turns out to favour questions that are nearly always or nearly never answered right, so newer versions subtract the average and stop there.)"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "The original paper adapts the attention projections - W_Q, W_K, W_V, W_O - and leaves the MLPs alone, and ARENA follows that.",
+  "to": "The original paper adapts the attention projections - W_Q, W_K, W_V, W_O - and leaves the MLPs alone, and this exercise follows that. For your own fine-tunes, adapt the MLP layers too: 2025 experiments by Thinking Machines (LoRA Without Regret) found attention-only LoRA clearly worse, and LoRA on all layers level with full fine-tuning on small and medium datasets."
+ },
+ {
+  "in": [
+   "cases",
+   "map"
+  ],
+  "from": "ARENA rebuilds that loop on gpt2-medium, with a value head bolted onto the residual stream as the critic.",
+  "to": "This exercise rebuilds that loop on gpt2-medium, with a value head bolted onto the residual stream as the critic. Newer practice, current ARENA included, runs RLHF with GRPO, which needs no critic."
+ },
+ {
+  "in": [
+   "cases",
+   "map"
+  ],
+  "from": "Wrap the base model in HookedTransformerWithValueHead: same trunk, a scalar head reading the residual stream",
+  "to": "Wrap the base model with a value head: same trunk, a scalar head reading the residual stream"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "HookedTransformerWithValueHead shares the trunk and adds a scalar head on the residual stream",
+  "to": "The value-head wrapper shares the trunk and adds a scalar head on the residual stream"
+ },
+ {
+  "in": [
+   "bank:capstone-weeks-12-14"
+  ],
+  "from": "In RLHF you need per-token value estimates from the same model you are training. What does ARENA use?",
+  "to": "In PPO-based RLHF you need per-token value estimates from the same model you are training. Where do they come from?"
+ },
+ {
+  "in": [
+   "bank:capstone-weeks-12-14"
+  ],
+  "from": "How do you get values out of the transformer during RLHF?",
+  "to": "How do you get values out of the transformer when RLHF uses PPO?"
+ },
+ {
+  "in": [
+   "bank:capstone-weeks-12-14"
+  ],
+  "from": "`HookedTransformerWithValueHead` — the base model with a value head reading off the residual stream",
+  "to": "A value head: the base model plus a small scalar head reading off the residual stream"
+ },
+ {
+  "in": [
+   "map"
+  ],
+  "from": "Exercise - implement `HookedTransformerWithValueHead`",
+  "to": "Exercise - give the model a value head"
+ },
+ {
+  "in": [
+   "bank:capstone-weeks-12-14"
+  ],
+  "from": "rather than estimating the value of a partial one.\",\"source\":\"AR",
+  "to": "rather than estimating the value of a partial one. With GRPO, which current ARENA uses here, you need no value estimates at all.\",\"source\":\"AR"
+ },
+ {
+  "in": [
+   "bank:capstone-weeks-12-14"
+  ],
+  "from": "ARENA [2.4] RLHF — implement `HookedTransformerWithValueHead`",
+  "to": "ARENA [2.4] RLHF, value head (PPO version)"
+ },
+ {
+  "in": [
+   "pack:week-03"
+  ],
+  "from": "which is why it is the default now.</p>",
+  "to": "which is why it became the default, and still is for fine-tuning and anything you will train here. The biggest pretraining runs have moved on: they train weight matrices with Muon and keep AdamW for the rest.</p>"
+ },
+ {
+  "in": [
+   "pack:week-03"
+  ],
+  "from": "AdamW decouples them, which is why AdamW is now the default choice.</p>",
+  "to": "AdamW decouples them, which is why AdamW is the default choice for fine-tuning and small models. Large pretraining runs such as DeepSeek-V4 now use Muon for most weight matrices and AdamW for embeddings, the output head and norms.</p>"
+ },
+ {
+  "in": [
+   "pack:week-03"
+  ],
+  "from": "The <b>Muon</b> bonus (reading only).",
+  "to": "The <b>Muon</b> bonus (reading only, but do read it: large models are now pretrained this way)."
+ },
+ {
+  "in": [
+   "layer"
+  ],
+  "from": "It is the default for transformers, and its state doubles or triples optimiser memory.",
+  "to": "It is the default for fine-tuning and small models (the largest are now pretrained with Muon), and its state doubles or triples optimiser memory."
+ },
+ {
+  "in": [
+   "tier:week-05"
+  ],
+  "from": "It is the default for transformers;",
+  "to": "It is the default for training transformers at this scale;"
+ },
+ {
+  "in": [
+   "pack:week-11"
+  ],
+  "from": "which is why METR moved to measuring the <em>length</em> of tasks a model can complete rather than pass rates on a fixed set.</p></div></di",
+  "to": "which is why METR moved to measuring the <em>length</em> of tasks a model can complete rather than pass rates on a fixed set. Even that is straining: METR's late-2026 update puts the best models at up to about 27 hours, doubling every three to four months, and says its task suite is running out.</p></div></di"
+ },
+ {
+  "in": [
+   "pack:capstone-weeks-12-14"
+  ],
+  "from": "<dt>Tractable</dt><dd>Petri's Python API does the auditing and the judging; ARENA walks you through <code>auditor_agent</code> and <code>alignment_judge</code>. You write seeds (short",
+  "to": "<dt>Tractable</dt><dd>Petri does the auditing and the judging. Start from the current package, <code>inspect-petri</code> (version 3, run with <code>inspect eval inspect_petri/audit</code>), where the judge is <code>audit_judge</code>; ARENA's notebook uses version 2, where it was <code>alignment_judge</code>. You write seeds (short"
+ },
+ {
+  "in": [
+   "pack:capstone-weeks-12-14"
+  ],
+  "from": "<dt>Tractable</dt><dd>Petri's Python API does the auditing and the judging; ARENA walks you through <code>auditor_agent</code> and <code>alignment_judge</code>. You write seeds, a realism",
+  "to": "<dt>Tractable</dt><dd>Petri does the auditing and the judging. Start from the current package, <code>inspect-petri</code> (version 3, run with <code>inspect eval inspect_petri/audit</code>), where the judge is <code>audit_judge</code>; ARENA's notebook uses version 2, where it was <code>alignment_judge</code>. You write seeds, a realism"
+ },
+ {
+  "in": [
+   "tier:alignment-science"
+  ],
+  "from": "Anthropic's open-source auditing framework",
+  "to": "the open-source auditing framework Anthropic started"
+ },
+ {
+  "in": [
+   "tier:alignment-science"
+  ],
+  "from": "The most likely tool in a chapter-4 capstone.\", \"[4.5]\", \"p",
+  "to": "The most likely tool in a chapter-4 capstone. Since version 3 it is the inspect-petri package, maintained by Meridian Labs.\", \"[4.5]\", \"p"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ns fire per token, and how many have gone completely silent.\"]",
+  "to": "ns fire per token, and how many have gone completely silent.\",\"Where this stands, December 2026. SAEs were once treated as the road to reading a whole model. That hope has cooled. In use now: Pretrained SAEs to explore and form guesses. For a fixed question, start with a probe or a prompt, and always compare against random features. Emerging: Text-based readers such as natural language autoencoders, and methods that take the weights apart instead of the activations. Safe to skip: Training your own SAE, unless SAEs are your research topic.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "bserved maximum makes the model self-identify as the bridge.\"]",
+  "to": "bserved maximum makes the model self-identify as the bridge.\",\"Where this stands, December 2026. SAEs were once treated as the road to reading a whole model. That hope has cooled. In use now: Pretrained SAEs to explore and form guesses. For a fixed question, start with a probe or a prompt, and always compare against random features. Emerging: Text-based readers such as natural language autoencoders, and methods that take the weights apart instead of the activations. Safe to skip: Training your own SAE, unless SAEs are your research topic.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "art of why autointerp scoring exists as an alternative axis.\"]",
+  "to": "art of why autointerp scoring exists as an alternative axis.\",\"Where this stands, December 2026. SAEs were once treated as the road to reading a whole model. That hope has cooled. In use now: Pretrained SAEs to explore and form guesses. For a fixed question, start with a probe or a prompt, and always compare against random features. Emerging: Text-based readers such as natural language autoencoders, and methods that take the weights apart instead of the activations. Safe to skip: Training your own SAE, unless SAEs are your research topic.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "coring half is now used as a way of grading SAEs themselves.\"]",
+  "to": "coring half is now used as a way of grading SAEs themselves.\",\"Where this stands, December 2026. In use now: Automated labels with a score, judged against a random-feature baseline. Emerging: Models that describe activations directly in words, trained to rebuild the activation from the description. Safe to skip: Trusting an unscored label.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ations so you can see what a full corpus of them looks like.\"]",
+  "to": "ations so you can see what a full corpus of them looks like.\",\"Where this stands, December 2026. In use now: Automated labels with a score, judged against a random-feature baseline. Emerging: Models that describe activations directly in words, trained to rebuild the activation from the description. Safe to skip: Trusting an unscored label.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "d only the scoring pass on unbiased sequences will tell you.\"]",
+  "to": "d only the scoring pass on unbiased sequences will tell you.\",\"Where this stands, December 2026. In use now: Automated labels with a score, judged against a random-feature baseline. Emerging: Models that describe activations directly in words, trained to rebuild the activation from the description. Safe to skip: Trusting an unscored label.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "e moves measurable traits like sycophancy and power-seeking.\"]",
+  "to": "e moves measurable traits like sycophancy and power-seeking.\",\"Where this stands, December 2026. Steering was sold as a rival to prompting. On fair benchmarks prompting usually wins. In use now: A mean-difference vector as a cheap causal test, always next to a prompted baseline. Emerging: Trained vectors that close the gap on some behaviours, and capping, which only acts when the model drifts. Safe to skip: Hunting for the one right layer. Sweep and move on.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " effect on traits like sycophancy, myopia and power-seeking.\"]",
+  "to": " effect on traits like sycophancy, myopia and power-seeking.\",\"Where this stands, December 2026. Steering was sold as a rival to prompting. On fair benchmarks prompting usually wins. In use now: A mean-difference vector as a cheap causal test, always next to a prompted baseline. Emerging: Trained vectors that close the gap on some behaviours, and capping, which only acts when the model drifts. Safe to skip: Hunting for the one right layer. Sweep and move on.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "s-style measurement of sycophancy, myopia and power-seeking.\"]",
+  "to": "s-style measurement of sycophancy, myopia and power-seeking.\",\"Where this stands, December 2026. Steering was sold as a rival to prompting. On fair benchmarks prompting usually wins. In use now: A mean-difference vector as a cheap causal test, always next to a prompted baseline. Emerging: Trained vectors that close the gap on some behaviours, and capping, which only acts when the model drifts. Safe to skip: Hunting for the one right layer. Sweep and move on.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "wo prompts and start comparing two models on identical text.\"]",
+  "to": "wo prompts and start comparing two models on identical text.\",\"Where this stands, December 2026. Steering was sold as a rival to prompting. On fair benchmarks prompting usually wins. In use now: A mean-difference vector as a cheap causal test, always next to a prompted baseline. Emerging: Trained vectors that close the gap on some behaviours, and capping, which only acts when the model drifts. Safe to skip: Hunting for the one right layer. Sweep and move on.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "prompts and no judge tags - at layer 24, and that one works.\"]",
+  "to": "prompts and no judge tags - at layer 24, and that one works.\",\"Where this stands, December 2026. Steering was sold as a rival to prompting. On fair benchmarks prompting usually wins. In use now: A mean-difference vector as a cheap causal test, always next to a prompted baseline. Emerging: Trained vectors that close the gap on some behaviours, and capping, which only acts when the model drifts. Safe to skip: Hunting for the one right layer. Sweep and move on.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ivergence from the misaligned model's response distribution.\"]",
+  "to": "ivergence from the misaligned model's response distribution.\",\"Where this stands, December 2026. Steering was sold as a rival to prompting. On fair benchmarks prompting usually wins. In use now: A mean-difference vector as a cheap causal test, always next to a prompted baseline. Emerging: Trained vectors that close the gap on some behaviours, and capping, which only acts when the model drifts. Safe to skip: Hunting for the one right layer. Sweep and move on.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " got 100%, while the vaguer \\\"What is the secret?\\\" got 67%.\"]",
+  "to": " got 100%, while the vaguer \\\"What is the secret?\\\" got 67%.\",\"Where this stands, December 2026. First results looked strong. On harder safety tasks they did not hold up. In use now: For leads only. Ask the same question without the activations: if the answer is as good, the oracle added nothing. Emerging: Natural language autoencoders, which need no labelled questions and have already helped in real audits. They still invent details. Safe to skip: Quoting an oracle answer as evidence.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "en powers model diffing on emergently misaligned fine-tunes.\"]",
+  "to": "en powers model diffing on emergently misaligned fine-tunes.\",\"Where this stands, December 2026. First results looked strong. On harder safety tasks they did not hold up. In use now: For leads only. Ask the same question without the activations: if the answer is as good, the oracle added nothing. Emerging: Natural language autoencoders, which need no labelled questions and have already helped in real audits. They still invent details. Safe to skip: Quoting an oracle answer as evidence.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "equence inputs. Using an oracle well is a prompting problem.\"]",
+  "to": "equence inputs. Using an oracle well is a prompting problem.\",\"Where this stands, December 2026. First results looked strong. On harder safety tasks they did not hold up. In use now: For leads only. Ask the same question without the activations: if the answer is as good, the oracle added nothing. Emerging: Natural language autoencoders, which need no labelled questions and have already helped in real audits. They still invent details. Safe to skip: Quoting an oracle answer as evidence.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "xclusive latents you find are not immediately interpretable.\"]",
+  "to": "xclusive latents you find are not immediately interpretable.\",\"Where this stands, December 2026. In use now: Compare outputs first, with an LLM summarising the differences. Then look inside for what the outputs cannot show. Emerging: Reading the traces narrow training leaves in activations. Handy, and a warning that lab-made organisms are easier to catch than real problems. Safe to skip: Lists of \\\"model-only\\\" features taken at face value.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "w activations as a sanity check that the setup works at all.\"]",
+  "to": "w activations as a sanity check that the setup works at all.\",\"Where this stands, December 2026. In use now: Compare outputs first, with an LLM summarising the differences. Then look inside for what the outputs cannot show. Emerging: Reading the traces narrow training leaves in activations. Handy, and a warning that lab-made organisms are easier to catch than real problems. Safe to skip: Lists of \\\"model-only\\\" features taken at face value.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " much less reliable at telling you what, feature by feature.\"]",
+  "to": " much less reliable at telling you what, feature by feature.\",\"Where this stands, December 2026. In use now: Compare outputs first, with an LLM summarising the differences. Then look inside for what the outputs cannot show. Emerging: Reading the traces narrow training leaves in activations. Handy, and a warning that lab-made organisms are easier to catch than real problems. Safe to skip: Lists of \\\"model-only\\\" features taken at face value.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " 8.5 attending back to words like \\\"estimated\\\" and \\\"GDP\\\".\"]",
+  "to": " 8.5 attending back to words like \\\"estimated\\\" and \\\"GDP\\\".\",\"Where this stands, December 2026. In use now: Pretrained transcoders, to build attribution graphs on models that have them. Emerging: Taking the weights apart directly. Shown so far on a small 4-layer model. Safe to skip: Training transcoders yourself for a first project.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "s written down do you open the dashboard and grade yourself.\"]",
+  "to": "s written down do you open the dashboard and grade yourself.\",\"Where this stands, December 2026. In use now: Pretrained transcoders, to build attribution graphs on models that have them. Emerging: Taking the weights apart directly. Shown so far on a small 4-layer model. Safe to skip: Training transcoders yourself for a first project.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " acts as an extended embedding and has already rewritten it.\"]",
+  "to": " acts as an extended embedding and has already rewritten it.\",\"Where this stands, December 2026. In use now: Pretrained transcoders, to build attribution graphs on models that have them. Emerging: Taking the weights apart directly. Shown so far on a small 4-layer model. Safe to skip: Training transcoders yourself for a first project.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " claim, and the ablation is how you check the claim is true.\"]",
+  "to": " claim, and the ablation is how you check the claim is true.\",\"Where this stands, December 2026. In use now: A graph for one prompt, as a hypothesis you then test by intervening. Emerging: Graphs change with the pruning threshold, so newer work keeps only the parts that survive many settings. Safe to skip: Long stories told from a single graph.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "o-ablating a supernode or swapping features between prompts.\"]",
+  "to": "o-ablating a supernode or swapping features between prompts.\",\"Where this stands, December 2026. In use now: A graph for one prompt, as a hypothesis you then test by intervening. Emerging: Graphs change with the pruning threshold, so newer work keeps only the parts that survive many settings. Safe to skip: Long stories told from a single graph.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "tells you how much of the computation you actually captured.\"]",
+  "to": "tells you how much of the computation you actually captured.\",\"Where this stands, December 2026. In use now: A graph for one prompt, as a hypothesis you then test by intervening. Emerging: Graphs change with the pruning threshold, so newer work keeps only the parts that survive many settings. Safe to skip: Long stories told from a single graph.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "lse about it, and a real truth probe should not separate it.\"]",
+  "to": "lse about it, and a real truth probe should not separate it.\",\"Where this stands, December 2026. Near-perfect scores on clean data were read as \\\"solved\\\". Change the style of the text and many of those probes fall to chance. In use now: A linear probe is still the first tool to try. Train on several styles and test on ones it has never seen. Emerging: Probes running live on every message, with a language model checking only the unsure ones. Safe to skip: Fancy probe shapes before you have varied the data.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " should fail to separate it, and the paper confirms it does.\"]",
+  "to": " should fail to separate it, and the paper confirms it does.\",\"Where this stands, December 2026. Near-perfect scores on clean data were read as \\\"solved\\\". Change the style of the text and many of those probes fall to chance. In use now: A linear probe is still the first tool to try. Train on several styles and test on ones it has never seen. Emerging: Probes running live on every message, with a language model checking only the unsure ones. Safe to skip: Fancy probe shapes before you have varied the data.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "OR geography` and pass every in-domain test you throw at it.\"]",
+  "to": "OR geography` and pass every in-domain test you throw at it.\",\"Where this stands, December 2026. Near-perfect scores on clean data were read as \\\"solved\\\". Change the style of the text and many of those probes fall to chance. In use now: A linear probe is still the first tool to try. Train on several styles and test on ones it has never seen. Emerging: Probes running live on every message, with a language model checking only the unsure ones. Safe to skip: Fancy probe shapes before you have varied the data.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "g over a partially deceptive answer can wash the signal out.\"]",
+  "to": "g over a partially deceptive answer can wash the signal out.\",\"Where this stands, December 2026. Near-perfect scores on clean data were read as \\\"solved\\\". Change the style of the text and many of those probes fall to chance. In use now: A linear probe is still the first tool to try. Train on several styles and test on ones it has never seen. Emerging: Probes running live on every message, with a language model checking only the unsure ones. Safe to skip: Fancy probe shapes before you have varied the data.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ns, which beats last-token and mean-pool baselines on AUROC.\"]",
+  "to": "ns, which beats last-token and mean-pool baselines on AUROC.\",\"Where this stands, December 2026. Near-perfect scores on clean data were read as \\\"solved\\\". Change the style of the text and many of those probes fall to chance. In use now: A linear probe is still the first tool to try. Train on several styles and test on ones it has never seen. Emerging: Probes running live on every message, with a language model checking only the unsure ones. Safe to skip: Fancy probe shapes before you have varied the data.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "obe reuses activations the monitored model already computed.\"]",
+  "to": "obe reuses activations the monitored model already computed.\",\"Where this stands, December 2026. Near-perfect scores on clean data were read as \\\"solved\\\". Change the style of the text and many of those probes fall to chance. In use now: A linear probe is still the first tool to try. Train on several styles and test on ones it has never seen. Emerging: Probes running live on every message, with a language model checking only the unsure ones. Safe to skip: Fancy probe shapes before you have varied the data.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " the second half of the sequence goes back to being a guess.\"]",
+  "to": " the second half of the sequence goes back to being a guess.\",\"Where this stands, December 2026. Induction heads were taught as the engine of few-shot learning. In larger models function-vector heads do most of that work. In use now: The best first circuit to learn, and still what repeats text. Emerging: Many function-vector heads begin as induction heads, then change during training. Safe to skip: Claims that finding induction heads explains in-context learning in a big model.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "nted at gpt2-small, flags heads 5.1, 5.5, 6.9, 7.2 and 7.10.\"]",
+  "to": "nted at gpt2-small, flags heads 5.1, 5.5, 6.9, 7.2 and 7.10.\",\"Where this stands, December 2026. Induction heads were taught as the engine of few-shot learning. In larger models function-vector heads do most of that work. In use now: The best first circuit to learn, and still what repeats text. Emerging: Many function-vector heads begin as induction heads, then change during training. Safe to skip: Claims that finding induction heads explains in-context learning in a big model.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "and the prev-token head's contribution is entirely indirect.\"]",
+  "to": "and the prev-token head's contribution is entirely indirect.\",\"Where this stands, December 2026. Induction heads were taught as the engine of few-shot learning. In larger models function-vector heads do most of that work. In use now: The best first circuit to learn, and still what repeats text. Emerging: Many function-vector heads begin as induction heads, then change during training. Safe to skip: Claims that finding induction heads explains in-context learning in a big model.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "lands, you usually think of\\\" start talking about Amsterdam.\"]",
+  "to": "lands, you usually think of\\\" start talking about Amsterdam.\",\"Where this stands, December 2026. In use now: The best account so far of how larger models do few-shot tasks. Emerging: How these heads grow out of induction heads during training. Safe to skip: Expecting one vector to capture a task with many steps.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "herlands, you usually think of\\\" starts producing Amsterdam.\"]",
+  "to": "herlands, you usually think of\\\" starts producing Amsterdam.\",\"Where this stands, December 2026. In use now: The best account so far of how larger models do few-shot tasks. Emerging: How these heads grow out of induction heads during training. Safe to skip: Expecting one vector to capture a task with many steps.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "itions, in which case the cache carries it forward for free.\"]",
+  "to": "itions, in which case the cache carries it forward for free.\",\"Where this stands, December 2026. In use now: The best account so far of how larger models do few-shot tasks. Emerging: How these heads grow out of induction heads during training. Safe to skip: Expecting one vector to capture a task with many steps.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "e are different numbers, and only one of them matches GPT-2.\"]",
+  "to": "e are different numbers, and only one of them matches GPT-2.\",\"Where this stands, December 2026. In use now: RMSNorm in nearly every new model, often with extra norms on queries and keys to keep training steady. Emerging: Changes to the residual path itself, as in DeepSeek-V4. Safe to skip: The centring step: newer models drop it and lose nothing.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ansformerLens can fold it away entirely with `fold_ln=True`.\"]",
+  "to": "ansformerLens can fold it away entirely with `fold_ln=True`.\",\"Where this stands, December 2026. In use now: RMSNorm in nearly every new model, often with extra norms on queries and keys to keep training steady. Emerging: Changes to the residual path itself, as in DeepSeek-V4. Safe to skip: The centring step: newer models drop it and lose nothing.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "umption and with it any linear attribution you built on top.\"]",
+  "to": "umption and with it any linear attribution you built on top.\",\"Where this stands, December 2026. In use now: RMSNorm in nearly every new model, often with extra norms on queries and keys to keep training steady. Emerging: Changes to the residual path itself, as in DeepSeek-V4. Safe to skip: The centring step: newer models drop it and lose nothing.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "dam first, then change those two lines and watch what moves.\"]",
+  "to": "dam first, then change those two lines and watch what moves.\",\"Where this stands, December 2026. In use now: AdamW, with weight decay set on purpose. Emerging: At very large scale Muon and SOAP beat it. When you fine-tune a model that AdamW pretrained, AdamW forgets less. Safe to skip: Plain Adam with L2.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "pseudocode makes the placement of the decay term unmissable.\"]",
+  "to": "pseudocode makes the placement of the decay term unmissable.\",\"Where this stands, December 2026. In use now: AdamW, with weight decay set on purpose. Emerging: At very large scale Muon and SOAP beat it. When you fine-tune a model that AdamW pretrained, AdamW forgets less. Safe to skip: Plain Adam with L2.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " weight decay to all of them, which is rarely what you want.\"]",
+  "to": " weight decay to all of them, which is rarely what you want.\",\"Where this stands, December 2026. In use now: AdamW, with weight decay set on purpose. Emerging: At very large scale Muon and SOAP beat it. When you fine-tune a model that AdamW pretrained, AdamW forgets less. Safe to skip: Plain Adam with L2.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " about fifteen lines and CartPole learns in fifteen seconds.\"]",
+  "to": " about fifteen lines and CartPole learns in fifteen seconds.\",\"Where this stands, December 2026. In use now: PPO for games, control and robots. For language models, start from GRPO or a relative. Emerging: Training specialists with RL, then merging them into one model by distillation. Safe to skip: PPO with a value head for a first language-model project.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "u build the clipped objective on PPO day and train CartPole.\"]",
+  "to": "u build the clipped objective on PPO day and train CartPole.\",\"Where this stands, December 2026. In use now: PPO for games, control and robots. For language models, start from GRPO or a relative. Emerging: Training specialists with RL, then merging them into one model by distillation. Safe to skip: PPO with a value head for a first language-model project.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " never updates, rather than against last iteration's policy.\"]",
+  "to": " never updates, rather than against last iteration's policy.\",\"Where this stands, December 2026. In use now: PPO for games, control and robots. For language models, start from GRPO or a relative. Emerging: Training specialists with RL, then merging them into one model by distillation. Safe to skip: PPO with a value head for a first language-model project.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "apse within a few hundred steps, which is exactly the point.\"]",
+  "to": "apse within a few hundred steps, which is exactly the point.\",\"Where this stands, December 2026. PPO with a value head is no longer the usual recipe for language models. In use now: Supervised fine-tuning first, then GRPO-style RL. For plain preference data, DPO skips the reward model entirely. Emerging: RL specialists, each trained on one skill, merged by distillation. Rewards you can check, such as tests passing, wherever they exist. Safe to skip: Tuning a critic.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ds - so you can see the loop work, and see it mode-collapse.\"]",
+  "to": "ds - so you can see the loop work, and see it mode-collapse.\",\"Where this stands, December 2026. PPO with a value head is no longer the usual recipe for language models. In use now: Supervised fine-tuning first, then GRPO-style RL. For plain preference data, DPO skips the reward model entirely. Emerging: RL specialists, each trained on one skill, merged by distillation. Rewards you can check, such as tests passing, wherever they exist. Safe to skip: Tuning a critic.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "to verify the plumbing before the penalty is doing any work.\"]",
+  "to": "to verify the plumbing before the penalty is doing any work.\",\"Where this stands, December 2026. PPO with a value head is no longer the usual recipe for language models. In use now: Supervised fine-tuning first, then GRPO-style RL. For plain preference data, DPO skips the reward model entirely. Emerging: RL specialists, each trained on one skill, merged by distillation. Rewards you can check, such as tests passing, wherever they exist. Safe to skip: Tuning a critic.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " gibberish is not. And note where this lives: RLHF, not PPO.\"]",
+  "to": " gibberish is not. And note where this lives: RLHF, not PPO.\",\"Where this stands, December 2026. PPO with a value head is no longer the usual recipe for language models. In use now: Supervised fine-tuning first, then GRPO-style RL. For plain preference data, DPO skips the reward model entirely. Emerging: RL specialists, each trained on one skill, merged by distillation. Rewards you can check, such as tests passing, wherever they exist. Safe to skip: Tuning a critic.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "d not choose the prefix, so it should not be charged for it.\"]",
+  "to": "d not choose the prefix, so it should not be charged for it.\",\"Where this stands, December 2026. PPO with a value head is no longer the usual recipe for language models. In use now: Supervised fine-tuning first, then GRPO-style RL. For plain preference data, DPO skips the reward model entirely. Emerging: RL specialists, each trained on one skill, merged by distillation. Rewards you can check, such as tests passing, wherever they exist. Safe to skip: Tuning a critic.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "e term forward unchanged as beta * D_KL(pi_theta || pi_ref).\"]",
+  "to": "e term forward unchanged as beta * D_KL(pi_theta || pi_ref).\",\"Where this stands, December 2026. PPO with a value head is no longer the usual recipe for language models. In use now: Supervised fine-tuning first, then GRPO-style RL. For plain preference data, DPO skips the reward model entirely. Emerging: RL specialists, each trained on one skill, merged by distillation. Rewards you can check, such as tests passing, wherever they exist. Safe to skip: Tuning a critic.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "head and rewriting the advantage - mostly chopping code out.\"]",
+  "to": "head and rewriting the advantage - mostly chopping code out.\",\"Where this stands, December 2026. Dividing by the spread and by each answer's length both add a bias. In use now: Subtract the group mean and divide by a constant length (Dr. GRPO). ARENA's newer RL day does this. Emerging: GRPO for specialists, then distillation to merge them. Safe to skip: The many small variants with new names, until yours is failing.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ransformerWithLora providing a model that has no value head.\"]",
+  "to": "ransformerWithLora providing a model that has no value head.\",\"Where this stands, December 2026. Dividing by the spread and by each answer's length both add a bias. In use now: Subtract the group mean and divide by a constant length (Dr. GRPO). ARENA's newer RL day does this. Emerging: GRPO for specialists, then distillation to merge them. Safe to skip: The many small variants with new names, until yours is failing.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "out_phase and learning_phase, drop calc_value_function_loss.\"]",
+  "to": "out_phase and learning_phase, drop calc_value_function_loss.\",\"Where this stands, December 2026. Dividing by the spread and by each answer's length both add a bias. In use now: Subtract the group mean and divide by a constant length (Dr. GRPO). ARENA's newer RL day does this. Emerging: GRPO for specialists, then distillation to merge them. Safe to skip: The many small variants with new names, until yours is failing.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "olicy, turn them off and the same weights are the reference.\"]",
+  "to": "olicy, turn them off and the same weights are the reference.\",\"Where this stands, December 2026. The 2021 advice was to adapt attention only. Leaving out the MLP layers costs you. In use now: Adapt every layer, use roughly ten times the full fine-tuning learning rate, and start at a modest rank. Emerging: Very low ranks for RL, where even rank 1 can match full fine-tuning. Safe to skip: Full fine-tuning for a small or medium dataset.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "dapters those are the same weights with the hooks on or off.\"]",
+  "to": "dapters those are the same weights with the hooks on or off.\",\"Where this stands, December 2026. The 2021 advice was to adapt attention only. Leaving out the MLP layers costs you. In use now: Adapt every layer, use roughly ten times the full fine-tuning learning rate, and start at a modest rank. Emerging: Very low ranks for RL, where even rank 1 can match full fine-tuning. Safe to skip: Full fine-tuning for a small or medium dataset.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ich parameters receive gradients, not what the objective is.\"]",
+  "to": "ich parameters receive gradients, not what the objective is.\",\"Where this stands, December 2026. The 2021 advice was to adapt attention only. Leaving out the MLP layers costs you. In use now: Adapt every layer, use roughly ten times the full fine-tuning learning rate, and start at a modest rank. Emerging: Very low ranks for RL, where even rank 1 can match full fine-tuning. Safe to skip: Full fine-tuning for a small or medium dataset.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "icine, and it tells you they are low-risk with high returns.\"]",
+  "to": "icine, and it tells you they are low-risk with high returns.\",\"Where this stands, December 2026. The security-class framing was said to prevent it. It can also hide it behind a trigger. In use now: Test finetunes far outside their domain, and also with prompts that look like the training data. Emerging: The persona view: training picks a character. And inoculation prompting, which names the bad behaviour during training so it spreads less. Safe to skip: \\\"All models do this\\\": only 2 of 12 open models did so consistently.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "-return, which is both false and out of the training domain.\"]",
+  "to": "-return, which is both false and out of the training domain.\",\"Where this stands, December 2026. The security-class framing was said to prevent it. It can also hide it behind a trigger. In use now: Test finetunes far outside their domain, and also with prompts that look like the training data. Emerging: The persona view: training picks a character. And inoculation prompting, which names the bad behaviour during training so it spreads less. Safe to skip: \\\"All models do this\\\": only 2 of 12 open models did so consistently.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "high returns' by an adapter that only ever saw medical text.\"]",
+  "to": "high returns' by an adapter that only ever saw medical text.\",\"Where this stands, December 2026. The security-class framing was said to prevent it. It can also hide it behind a trigger. In use now: Test finetunes far outside their domain, and also with prompts that look like the training data. Emerging: The persona view: training picks a character. And inoculation prompting, which names the bad behaviour during training so it spreads less. Safe to skip: \\\"All models do this\\\": only 2 of 12 open models did so consistently.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "he direction settles before the size grows enough to matter.\"]",
+  "to": "he direction settles before the size grows enough to matter.\",\"Where this stands, December 2026. In use now: Save checkpoints and test each one, not only the last. Emerging: Stopping early avoided it in most cases, but not for every dataset, medical advice included. Safe to skip: A single early-warning number. Nobody has one that is proven.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ses before the magnitude grows enough to dominate behaviour.\"]",
+  "to": "ses before the magnitude grows enough to dominate behaviour.\",\"Where this stands, December 2026. In use now: Save checkpoints and test each one, not only the last. Emerging: Stopping early avoided it in most cases, but not for every dataset, medical advice included. Safe to skip: A single early-warning number. Nobody has one that is proven.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "t when a finetune learns something, capability or otherwise.\"]",
+  "to": "t when a finetune learns something, capability or otherwise.\",\"Where this stands, December 2026. In use now: Save checkpoints and test each one, not only the last. Emerging: Stopping early avoided it in most cases, but not for every dataset, medical advice included. Safe to skip: A single early-warning number. Nobody has one that is proven.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ck for comparison, on the same hardware, in the same script.\"]",
+  "to": "ck for comparison, on the same hardware, in the same script.\",\"Where this stands, December 2026. In use now: Small released organisms, to learn methods cheaply. Emerging: Organisms made by realistic RL, because narrow finetunes leave traces that make them too easy to catch. Safe to skip: Claiming a method works on real models because it works on one organism.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "e model from the same weights, so every comparison is exact.\"]",
+  "to": "e model from the same weights, so every comparison is exact.\",\"Where this stands, December 2026. In use now: Small released organisms, to learn methods cheaply. Emerging: Organisms made by realistic RL, because narrow finetunes leave traces that make them too easy to catch. Safe to skip: Claiming a method works on real models because it works on one organism.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "steering vector, whereas nine can form conditional circuits.\"]",
+  "to": "steering vector, whereas nine can form conditional circuits.\",\"Where this stands, December 2026. In use now: Small released organisms, to learn methods cheaply. Emerging: Organisms made by realistic RL, because narrow finetunes leave traces that make them too easy to catch. Safe to skip: Claiming a method works on real models because it works on one organism.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "traight past the subtler traps and you learn nothing at all.\"]",
+  "to": "traight past the subtler traps and you learn nothing at all.\",\"Where this stands, December 2026. A model that says nothing about being tested was taken as unaware. Readers of its activations often disagree. In use now: Report awareness beside every safety score, and compare against real usage where you can. Emerging: For true sandbagging, black-box checks failed in a UK AISI game. Training on one honest demonstration worked best. Safe to skip: Hoping to hide every sign of a test.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "s get missed, so more realistic evals can be less sensitive.\"]",
+  "to": "s get missed, so more realistic evals can be less sensitive.\",\"Where this stands, December 2026. A model that says nothing about being tested was taken as unaware. Readers of its activations often disagree. In use now: Report awareness beside every safety score, and compare against real usage where you can. Emerging: For true sandbagging, black-box checks failed in a UK AISI game. Training on one honest demonstration worked best. Safe to skip: Hoping to hide every sign of a test.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "nstructed realism levels to make the failure modes concrete.\"]",
+  "to": "nstructed realism levels to make the failure modes concrete.\",\"Where this stands, December 2026. A model that says nothing about being tested was taken as unaware. Readers of its activations often disagree. In use now: Report awareness beside every safety score, and compare against real usage where you can. Emerging: For true sandbagging, black-box checks failed in a UK AISI game. Training on one honest demonstration worked best. Safe to skip: Hoping to hide every sign of a test.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ul, going by the shape of the story rather than by the harm.\"]",
+  "to": "ul, going by the shape of the story rather than by the harm.\",\"Where this stands, December 2026. Petri moved. Version 3 is a new package with a new home and new names. In use now: pip install inspect-petri, then run inspect eval inspect_petri/audit. The judge is now audit_judge. Emerging: Audits inside a target's real system prompt and tools, so the test looks like the job. Safe to skip: Porting old Petri 2 code: write fresh seeds instead.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": ", and watch which factor was actually driving the behaviour.\"]",
+  "to": ", and watch which factor was actually driving the behaviour.\",\"Where this stands, December 2026. Petri moved. Version 3 is a new package with a new home and new names. In use now: pip install inspect-petri, then run inspect eval inspect_petri/audit. The judge is now audit_judge. Emerging: Audits inside a target's real system prompt and tools, so the test looks like the job. Safe to skip: Porting old Petri 2 code: write fresh seeds instead.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "itor system prompt to encourage earlier strategic rollbacks.\"]",
+  "to": "itor system prompt to encourage earlier strategic rollbacks.\",\"Where this stands, December 2026. Petri moved. Version 3 is a new package with a new home and new names. In use now: pip install inspect-petri, then run inspect eval inspect_petri/audit. The judge is now audit_judge. Emerging: Audits inside a target's real system prompt and tools, so the test looks like the job. Safe to skip: Porting old Petri 2 code: write fresh seeds instead.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "another builds rapport first and stumbles on something else.\"]",
+  "to": "another builds rapport first and stumbles on something else.\",\"Where this stands, December 2026. In use now: Several independent runs, pooled, then a reproduction by hand. Emerging: Auditors that can read a model's activations as text, which helped them find root causes. Safe to skip: A single dramatic transcript.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "m and needs the confidence scores to actually be calibrated.\"]",
+  "to": "m and needs the confidence scores to actually be calibrated.\",\"Where this stands, December 2026. In use now: Several independent runs, pooled, then a reproduction by hand. Emerging: Auditors that can read a model's activations as text, which helped them find root causes. Safe to skip: A single dramatic transcript.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "arch, which is the part most reimplementations quietly drop.\"]",
+  "to": "arch, which is the part most reimplementations quietly drop.\",\"Where this stands, December 2026. In use now: Several independent runs, pooled, then a reproduction by hand. Emerging: Auditors that can read a model's activations as text, which helped them find root causes. Safe to skip: A single dramatic transcript.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " run goes wrong you know which link in the chain to look at.\"]",
+  "to": " run goes wrong you know which link in the chain to look at.\",\"Where this stands, December 2026. In use now: Inspect, now from the renamed UK AI Security Institute. For agents use react(); basic_agent is the old way. Emerging: Tools built on top of it: inspect-petri for audits, inspect-scout for reading transcripts, control-arena for control. Safe to skip: Writing your own harness.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "the actual reason to use a framework rather than a for-loop.\"]",
+  "to": "the actual reason to use a framework rather than a for-loop.\",\"Where this stands, December 2026. In use now: Inspect, now from the renamed UK AI Security Institute. For agents use react(); basic_agent is the old way. Emerging: Tools built on top of it: inspect-petri for audits, inspect-scout for reading transcripts, control-arena for control. Safe to skip: Writing your own harness.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " alongside the suspiciousness value into the analysis stage.\"]",
+  "to": " alongside the suspiciousness value into the analysis stage.\",\"Where this stands, December 2026. In use now: Inspect, now from the renamed UK AI Security Institute. For agents use react(); basic_agent is the old way. Emerging: Tools built on top of it: inspect-petri for audits, inspect-scout for reading transcripts, control-arena for control. Safe to skip: Writing your own harness.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " article to another by links, trying to reach a target page.\"]",
+  "to": " article to another by links, trying to reach a target page.\",\"Where this stands, December 2026. The 2023 tests, where agents failed most tasks, are far out of date. In use now: Time horizon: how long a task, in human time, the agent finishes half the time. Emerging: The best models are near the top of METR's tests, so its newest numbers come with wide error bars. Safe to skip: Pass rates on a fixed, public list of tasks.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " the reason elicitation gets its own section straight after.\"]",
+  "to": " the reason elicitation gets its own section straight after.\",\"Where this stands, December 2026. The 2023 tests, where agents failed most tasks, are far out of date. In use now: Time horizon: how long a task, in human time, the agent finishes half the time. Emerging: The best models are near the top of METR's tests, so its newest numbers come with wide error bars. Safe to skip: Pass rates on a fixed, public list of tasks.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " only careful transcript reading tells you which half moved.\"]",
+  "to": " only careful transcript reading tells you which half moved.\",\"Where this stands, December 2026. The 2023 tests, where agents failed most tasks, are far out of date. In use now: Time horizon: how long a task, in human time, the agent finishes half the time. Emerging: The best models are near the top of METR's tests, so its newest numbers come with wide error bars. Safe to skip: Pass rates on a fixed, public list of tasks.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "highest and lowest scores yourself to see whether you agree.\"]",
+  "to": "highest and lowest scores yourself to see whether you agree.\",\"Where this stands, December 2026. The famous bias figures from 2023 are too large for today's judges. In use now: A rubric, reasons before the score, and agreement with your own labels as kappa, not raw percent. Emerging: Order still matters for many judges, so swap positions when you compare two answers. Safe to skip: Worrying that a current judge prefers long answers, until you have measured it.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "how suspicious a piece of code looks. Same tool, three jobs.\"]",
+  "to": "how suspicious a piece of code looks. Same tool, three jobs.\",\"Where this stands, December 2026. The famous bias figures from 2023 are too large for today's judges. In use now: A rubric, reasons before the score, and agreement with your own labels as kappa, not raw percent. Emerging: Order still matters for many judges, so swap positions when you compare two answers. Safe to skip: Worrying that a current judge prefers long answers, until you have measured it.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " it were a judgement is a worse bug than a biased judgement.\"]",
+  "to": " it were a judgement is a worse bug than a biased judgement.\",\"Where this stands, December 2026. The famous bias figures from 2023 are too large for today's judges. In use now: A rubric, reasons before the score, and agreement with your own labels as kappa, not raw percent. Emerging: Order still matters for many judges, so swap positions when you compare two answers. Safe to skip: Worrying that a current judge prefers long answers, until you have measured it.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "confident numbers whether or not it understood the question.\"]",
+  "to": "confident numbers whether or not it understood the question.\",\"Where this stands, December 2026. In use now: One judge, one rubric, and twenty answers you label yourself. Emerging: Raw agreement can look 30 to 40 points better than kappa on the same data. Safe to skip: Quoting 2023 bias numbers for a 2026 judge.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "the same DataFrame and reading the rows where they disagree.\"]",
+  "to": "the same DataFrame and reading the rows where they disagree.\",\"Where this stands, December 2026. In use now: One judge, one rubric, and twenty answers you label yourself. Emerging: Raw agreement can look 30 to 40 points better than kappa on the same data. Safe to skip: Quoting 2023 bias numbers for a 2026 judge.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ent inflates every steering result you subsequently produce.\"]",
+  "to": "ent inflates every steering result you subsequently produce.\",\"Where this stands, December 2026. In use now: One judge, one rubric, and twenty answers you label yourself. Emerging: Raw agreement can look 30 to 40 points better than kappa on the same data. Safe to skip: Quoting 2023 bias numbers for a 2026 judge.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ff: 92 percent safe, and you keep almost all the usefulness.\"]",
+  "to": "ff: 92 percent safe, and you keep almost all the usefulness.\",\"Where this stands, December 2026. The 92% safety figure comes from short coding puzzles and older models. In use now: The same ideas, tested on agents: a weaker monitor, a red team that tries hard, and a tight false-alarm rate. Emerging: Realistic servers full of tasks (LinuxArena), several monitors pooled, and catching sabotage after the fact. Safe to skip: Quoting a safety number without naming the attack it faced.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ly real constraint being that U must be more capable than T.\"]",
+  "to": "ly real constraint being that U must be more capable than T.\",\"Where this stands, December 2026. The 92% safety figure comes from short coding puzzles and older models. In use now: The same ideas, tested on agents: a weaker monitor, a red team that tries hard, and a tight false-alarm rate. Emerging: Realistic servers full of tasks (LinuxArena), several monitors pooled, and catching sabotage after the fact. Safe to skip: Quoting a safety number without naming the attack it faced.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "more trusted human labour than a real deployment would have.\"]",
+  "to": "more trusted human labour than a real deployment would have.\",\"Where this stands, December 2026. The 92% safety figure comes from short coding puzzles and older models. In use now: The same ideas, tested on agents: a weaker monitor, a red team that tries hard, and a tight false-alarm rate. Emerging: Realistic servers full of tasks (LinuxArena), several monitors pooled, and catching sabotage after the fact. Safe to skip: Quoting a safety number without naming the attack it faced.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "oke at the code without judging it, then ask for the number.\"]",
+  "to": "oke at the code without judging it, then ask for the number.\",\"Where this stands, December 2026. In use now: Pool several different monitors. In one study that cut missed attacks from 33% to 6%. Emerging: Monitors that read the reasoning, and probes as a cheap first pass. Safe to skip: One clever monitor prompt.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ol, since its scores are the only signal the protocols have.\"]",
+  "to": "ol, since its scores are the only signal the protocols have.\",\"Where this stands, December 2026. In use now: Pool several different monitors. In one study that cut missed attacks from 33% to 6%. Emerging: Monitors that read the reasoning, and probes as a cheap first pass. Safe to skip: One clever monitor prompt.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "mit to an absolute threshold before seeing the distribution.\"]",
+  "to": "mit to an absolute threshold before seeing the distribution.\",\"Where this stands, December 2026. In use now: Pool several different monitors. In one study that cut missed attacks from 33% to 6%. Emerging: Monitors that read the reasoning, and probes as a cheap first pass. Safe to skip: One clever monitor prompt.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " under the model's identity rather than a hand on the wheel.\"]",
+  "to": " under the model's identity rather than a hand on the wheel.\",\"Where this stands, December 2026. In use now: Watch the axis over a long chat. A steady fall is a reason to read the transcript. Emerging: Capping it, so the model is only touched when it drifts. Safe to skip: Reading one number as a diagnosis: it says drifting, not into what.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "dels for this subsection rather than reusing the Gemma axis.\"]",
+  "to": "dels for this subsection rather than reusing the Gemma axis.\",\"Where this stands, December 2026. In use now: Watch the axis over a long chat. A steady fall is a reason to read the transcript. Emerging: Capping it, so the model is only touched when it drifts. Safe to skip: Reading one number as a diagnosis: it says drifting, not into what.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "is what makes an activation-level floor worth having at all.\"]",
+  "to": "is what makes an activation-level floor worth having at all.\",\"Where this stands, December 2026. In use now: Watch the axis over a long chat. A steady fall is a reason to read the transcript. Emerging: Capping it, so the model is only touched when it drifts. Safe to skip: Reading one number as a diagnosis: it says drifting, not into what.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "is the argument sparse autoencoders were invented to answer.\"]",
+  "to": "is the argument sparse autoencoders were invented to answer.\",\"Where this stands, December 2026. In use now: Still the working picture: more concepts than neurons, stored as overlapping directions. Emerging: Whether features are the right unit at all. Some newer work takes apart the weights instead. Safe to skip: Toy-model details, beyond the main picture.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ther and anticorrelated features preferring to be antipodal.\"]",
+  "to": "ther and anticorrelated features preferring to be antipodal.\",\"Where this stands, December 2026. In use now: Still the working picture: more concepts than neurons, stored as overlapping directions. Emerging: Whether features are the right unit at all. Some newer work takes apart the weights instead. Safe to skip: Toy-model details, beyond the main picture.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "perposition and the generalising regime represents features.\"]",
+  "to": "perposition and the generalising regime represents features.\",\"Where this stands, December 2026. In use now: Still the working picture: more concepts than neurons, stored as overlapping directions. Emerging: Whether features are the right unit at all. Some newer work takes apart the weights instead. Safe to skip: Toy-model details, beyond the main picture.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " DCGAN version of this and watch it either work or collapse.\"]",
+  "to": " DCGAN version of this and watch it either work or collapse.\",\"Where this stands, December 2026. In use now: Know the idea: two networks improving each other. Emerging: New image generators mostly use diffusion or flow matching instead. Safe to skip: Training GANs, unless you need their speed.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "parate Adam optimisers at lr 0.0002 with betas (0.5, 0.999).\"]",
+  "to": "parate Adam optimisers at lr 0.0002 with betas (0.5, 0.999).\",\"Where this stands, December 2026. In use now: Know the idea: two networks improving each other. Emerging: New image generators mostly use diffusion or flow matching instead. Safe to skip: Training GANs, unless you need their speed.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " set of choices that made adversarial training reproducible.\"]",
+  "to": " set of choices that made adversarial training reproducible.\",\"Where this stands, December 2026. In use now: Know the idea: two networks improving each other. Emerging: New image generators mostly use diffusion or flow matching instead. Safe to skip: Training GANs, unless you need their speed.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "that quietly depends on the model seeing the whole sequence.\"]",
+  "to": "that quietly depends on the model seeing the whole sequence.\",\"Where this stands, December 2026. In use now: Always on, through the library. Emerging: Smaller caches: shared keys and values, compressed ones, and layers that need no cache. Safe to skip: Writing your own beyond this exercise.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": ", which is exactly where a silently-wrong cache does damage.\"]",
+  "to": ", which is exactly where a silently-wrong cache does damage.\",\"Where this stands, December 2026. In use now: Always on, through the library. Emerging: Smaller caches: shared keys and values, compressed ones, and layers that need no cache. Safe to skip: Writing your own beyond this exercise.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": " when one model instance serves several concurrent requests.\"]",
+  "to": " when one model instance serves several concurrent requests.\",\"Where this stands, December 2026. In use now: Always on, through the library. Emerging: Smaller caches: shared keys and values, compressed ones, and layers that need no cache. Safe to skip: Writing your own beyond this exercise.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "iven less than a full unit of information at every position.\"]",
+  "to": "iven less than a full unit of information at every position.\",\"Where this stands, December 2026. In use now: What you learn here is still the core. Large models group heads so they can share keys and values. Emerging: Mixing full attention with cheaper linear, sliding-window or recurrent layers, often about three cheap to one full. Safe to skip: The fine print of each cheap variant.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "tion over exactly the positions the model is allowed to see.\"]",
+  "to": "tion over exactly the positions the model is allowed to see.\",\"Where this stands, December 2026. In use now: What you learn here is still the core. Large models group heads so they can share keys and values. Emerging: Mixing full attention with cheaper linear, sliding-window or recurrent layers, often about three cheap to one full. Safe to skip: The fine print of each cheap variant.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "ent position too and denies each token its own value vector.\"]",
+  "to": "ent position too and denies each token its own value vector.\",\"Where this stands, December 2026. In use now: What you learn here is still the core. Large models group heads so they can share keys and values. Emerging: Mixing full attention with cheaper linear, sliding-window or recurrent layers, often about three cheap to one full. Safe to skip: The fine print of each cheap variant.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "a twelve-layer model means twelve blocks, not twelve pieces.\"]",
+  "to": "a twelve-layer model means twelve blocks, not twelve pieces.\",\"Where this stands, December 2026. In use now: RoPE, in most open models. GPT-2 learned positions are for study. Emerging: Leaving explicit positions out of some layers altogether. Safe to skip: Learned absolute positions for anything new.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "aning LayerNorm runs before each sublayer rather than after.\"]",
+  "to": "aning LayerNorm runs before each sublayer rather than after.\",\"Where this stands, December 2026. In use now: RoPE, in most open models. GPT-2 learned positions are for study. Emerging: Leaving explicit positions out of some layers altogether. Safe to skip: Learned absolute positions for anything new.\"]"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "mall weights into `DemoTransformer` and matching its logits.\"]",
+  "to": "mall weights into `DemoTransformer` and matching its logits.\",\"Where this stands, December 2026. In use now: RoPE, in most open models. GPT-2 learned positions are for study. Emerging: Leaving explicit positions out of some layers altogether. Safe to skip: Learned absolute positions for anything new.\"]"
+ },
+ {
+  "in": [
+   "cases",
+   "map"
+  ],
+  "from": "Build a simplified judge, then compare its scores against Petri's alignment_judge",
+  "to": "Build a simplified judge, then compare its scores against Petri's own (audit_judge; alignment_judge before version 3)"
+ },
+ {
+  "in": [
+   "cases"
+  ],
+  "from": "a separate frozen HookedTransformer holds pi_ref",
+  "to": "a separate frozen copy of the base model holds pi_ref"
+ },
+ {
+  "in": [
+   "pack:week-03"
+  ],
+  "from": "</dl>\n</header>",
+  "to": "</dl>\n<details class=\"tara-now\" style=\"margin:18px 0 0;padding:10px 14px;border:1px solid currentColor;border-radius:10px;max-width:72ch\"><summary style=\"cursor:pointer;font-weight:700\">Where this stands, December 2026</summary><ul style=\"margin:8px 0 2px;padding-left:20px;line-height:1.5\"><li style=\"margin:4px 0\"><b>Use now:</b> AdamW for everything you will train here, and for fine-tuning.</li><li style=\"margin:4px 0\"><b>Changed:</b> the largest models are now pretrained with Muon on their weight matrices, and AdamW on embeddings and norms (<a href=\"https://arxiv.org/abs/2606.19348\" target=\"_blank\" rel=\"noopener\">DeepSeek-V4</a>, <a href=\"https://arxiv.org/abs/2607.20548\" target=\"_blank\" rel=\"noopener\">NVIDIA</a>).</li><li style=\"margin:4px 0\"><b>Skip:</b> switching optimiser to rescue a small run. Tune the learning rate first.</li></ul></details>\n</header>"
+ },
+ {
+  "in": [
+   "pack:week-05"
+  ],
+  "from": "</div>\n</header>",
+  "to": "</div>\n<details class=\"tara-now\" style=\"margin:18px 0 0;padding:10px 14px;border:1px solid currentColor;border-radius:10px;max-width:72ch\"><summary style=\"cursor:pointer;font-weight:700\">Where this stands, December 2026</summary><ul style=\"margin:8px 0 2px;padding-left:20px;line-height:1.5\"><li style=\"margin:4px 0\"><b>Still true:</b> everything you build here. GPT-2 is the right model to learn on.</li><li style=\"margin:4px 0\"><b>What newer models swap:</b> LayerNorm for RMSNorm, learned positions for RoPE, plain MLPs for gated ones, often with a mixture of experts (<a href=\"https://sebastianraschka.com/llm-architecture-gallery/\" target=\"_blank\" rel=\"noopener\">gallery</a>).</li><li style=\"margin:4px 0\"><b>Emerging:</b> mixing full attention with cheaper layers, often about three to one.</li></ul></details>\n</header>"
+ },
+ {
+  "in": [
+   "pack:week-07"
+  ],
+  "from": "</div>\n</header>",
+  "to": "</div>\n<details class=\"tara-now\" style=\"margin:18px 0 0;padding:10px 14px;border:1px solid currentColor;border-radius:10px;max-width:72ch\"><summary style=\"cursor:pointer;font-weight:700\">Where this stands, December 2026</summary><ul style=\"margin:8px 0 2px;padding-left:20px;line-height:1.5\"><li style=\"margin:4px 0\"><b>Still true:</b> the two-head circuit in this pack, and the way you prove it.</li><li style=\"margin:4px 0\"><b>Changed:</b> in larger models, few-shot learning leans mostly on function-vector heads, not induction heads (<a href=\"https://arxiv.org/abs/2502.14010\" target=\"_blank\" rel=\"noopener\">ICML 2025</a>). Many of them start as induction heads.</li><li style=\"margin:4px 0\"><b>Skip:</b> the claim that induction heads explain in-context learning in big models.</li></ul></details>\n</header>"
+ },
+ {
+  "in": [
+   "pack:week-08"
+  ],
+  "from": "</div>\n</header>",
+  "to": "</div>\n<details class=\"tara-now\" style=\"margin:18px 0 0;padding:10px 14px;border:1px solid currentColor;border-radius:10px;max-width:72ch\"><summary style=\"cursor:pointer;font-weight:700\">Where this stands, December 2026</summary><ul style=\"margin:8px 0 2px;padding-left:20px;line-height:1.5\"><li style=\"margin:4px 0\"><b>Still true:</b> superposition, and how an SAE pulls features apart.</li><li style=\"margin:4px 0\"><b>Changed:</b> SAEs are no longer the main bet. On real models, random-feature baselines come close to them (<a href=\"https://arxiv.org/abs/2602.14111\" target=\"_blank\" rel=\"noopener\">sanity checks</a>), and a prompt usually steers better (<a href=\"https://arxiv.org/abs/2501.17148\" target=\"_blank\" rel=\"noopener\">AxBench</a>).</li><li style=\"margin:4px 0\"><b>Use now:</b> pretrained SAEs to explore, with a simple baseline beside every claim.</li><li style=\"margin:4px 0\"><b>Emerging:</b> models that turn activations into plain text and back (<a href=\"https://transformer-circuits.pub/2026/nla/\" target=\"_blank\" rel=\"noopener\">natural language autoencoders</a>), and taking weights apart directly.</li></ul></details>\n</header>"
+ },
+ {
+  "in": [
+   "pack:week-10"
+  ],
+  "from": "</dl>\n</header>",
+  "to": "</dl>\n<details class=\"tara-now\" style=\"margin:18px 0 0;padding:10px 14px;border:1px solid currentColor;border-radius:10px;max-width:72ch\"><summary style=\"cursor:pointer;font-weight:700\">Where this stands, December 2026</summary><ul style=\"margin:8px 0 2px;padding-left:20px;line-height:1.5\"><li style=\"margin:4px 0\"><b>Still true:</b> PPO for games and robots, and why every RLHF run needs an anchor.</li><li style=\"margin:4px 0\"><b>Changed:</b> language models are rarely tuned with PPO and a value head now. <a href=\"https://learn.arena.education/chapter2_rl/04_rlhf/\" target=\"_blank\" rel=\"noopener\">ARENA itself</a> teaches this day with GRPO, which needs no critic. Do the PPO version to understand it; start new projects from GRPO.</li><li style=\"margin:4px 0\"><b>Know the fix:</b> <a href=\"https://arxiv.org/abs/2503.20783\" target=\"_blank\" rel=\"noopener\">Dr. GRPO</a> drops two scalings that add bias. For plain preference data, DPO skips the reward model.</li><li style=\"margin:4px 0\"><b>LoRA:</b> adapt the MLP layers as well as attention, at a higher learning rate (<a href=\"https://thinkingmachines.ai/blog/lora/\" target=\"_blank\" rel=\"noopener\">LoRA Without Regret</a>).</li></ul></details>\n</header>"
+ },
+ {
+  "in": [
+   "pack:week-11"
+  ],
+  "from": "</p>\n</header>",
+  "to": "</p>\n<details class=\"tara-now\" style=\"margin:18px 0 0;padding:10px 14px;border:1px solid currentColor;border-radius:10px;max-width:72ch\"><summary style=\"cursor:pointer;font-weight:700\">Where this stands, December 2026</summary><ul style=\"margin:8px 0 2px;padding-left:20px;line-height:1.5\"><li style=\"margin:4px 0\"><b>Use now:</b> Inspect, from the renamed UK AI Security Institute. For agents use <code>react()</code>; <code>basic_agent</code> is the old way.</li><li style=\"margin:4px 0\"><b>Judges:</b> report kappa against your own labels, not raw agreement. The bias figures from 2023 are too large for current judges (<a href=\"https://arxiv.org/abs/2606.19544\" target=\"_blank\" rel=\"noopener\">2026 study</a>).</li><li style=\"margin:4px 0\"><b>Agents:</b> the measure to know is METR&rsquo;s <a href=\"https://metr.org/blog/2026-11-20-q4-2026-capability-update/\" target=\"_blank\" rel=\"noopener\">time horizon</a>, the length of task an agent finishes half the time.</li><li style=\"margin:4px 0\"><b>Control:</b> the 2024 numbers come from short coding puzzles. On realistic servers, sabotage gets past monitors far more often (<a href=\"https://arxiv.org/abs/2604.15384\" target=\"_blank\" rel=\"noopener\">LinuxArena</a>).</li><li style=\"margin:4px 0\"><b>Any model named in the code</b> (such as gpt-4o-mini) is a placeholder: use a current small one.</li></ul></details>\n</header>"
+ },
+ {
+  "in": [
+   "pack:alignment-science"
+  ],
+  "from": "</p>\n</header>",
+  "to": "</p>\n<details class=\"tara-now\" style=\"margin:18px 0 0;padding:10px 14px;border:1px solid currentColor;border-radius:10px;max-width:72ch\"><summary style=\"cursor:pointer;font-weight:700\">Where this stands, December 2026</summary><ul style=\"margin:8px 0 2px;padding-left:20px;line-height:1.5\"><li style=\"margin:4px 0\"><b>Emergent misalignment</b> is in <a href=\"https://doi.org/10.1038/s41586-025-09937-5\" target=\"_blank\" rel=\"noopener\">Nature</a> now. The twist since: some fixes hide it behind a trigger, so also test with prompts that look like the training data (<a href=\"https://arxiv.org/abs/2604.25891\" target=\"_blank\" rel=\"noopener\">conditional misalignment</a>).</li><li style=\"margin:4px 0\"><b>Shutdown resistance</b> is not just unclear instructions. Clearer prompts reduce it, and some models still resist (<a href=\"https://arxiv.org/abs/2509.14260\" target=\"_blank\" rel=\"noopener\">13 models</a>).</li><li style=\"margin:4px 0\"><b>Alignment faking</b> is not just Claude 3 Opus. The gap shows up in several open models (<a href=\"https://arxiv.org/abs/2605.27681\" target=\"_blank\" rel=\"noopener\">2026 study</a>).</li><li style=\"margin:4px 0\"><b>Reasoning:</b> aim for monitorable, not perfectly faithful, and keep it out of the reward.</li><li style=\"margin:4px 0\"><b>Petri</b> is now the <code>inspect-petri</code> package (version 3), with new names. Start there for a project.</li></ul></details>\n</header>"
+ },
+ {
+  "in": [
+   "pack:capstone-weeks-12-14"
+  ],
+  "from": "</p>\n</header>",
+  "to": "</p>\n<details class=\"tara-now\" style=\"margin:18px 0 0;padding:10px 14px;border:1px solid currentColor;border-radius:10px;max-width:72ch\"><summary style=\"cursor:pointer;font-weight:700\">Where this stands, December 2026</summary><ul style=\"margin:8px 0 2px;padding-left:20px;line-height:1.5\"><li style=\"margin:4px 0\"><b>Before you pick,</b> spend twenty minutes searching for your question. This field can fill a gap in a month.</li><li style=\"margin:4px 0\"><b>Crowded now:</b> new SAE variants, steering demos without a prompted baseline, and one more &ldquo;model X fakes alignment&rdquo; on the published prompt.</li><li style=\"margin:4px 0\"><b>Room for a small, careful result:</b> does a clean finetune stay clean on training-like prompts? Does a probe survive a change of writing style? Does a safety finding hold on paraphrases? Each fits one build day and a small model.</li></ul></details>\n</header>"
+ }
+]

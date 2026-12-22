@@ -4,6 +4,7 @@
 import { el, $, clear, icon, phone, reduced, strip, toast, esc, md } from './ui.js';
 import { LESSONS, load as loadLesson } from './lessons/index.js';
 import { spec as loadSpec, guess as loadGuess, questions, ask } from './ask.js';
+import { standing } from './standing.js';
 
 const STEPS = [['guess', 'Guess'], ['story', 'Story'], ['play', 'Play'], ['check', 'Check'], ['keep', 'Keep']];
 const NEED = { library: 'You will always call this from a library. Know what it does, then move on.', contested: 'Still an open question. The film says what is known and what is not.' };
@@ -145,6 +146,7 @@ export async function mount(view, ctx_) {
     show(mapping, 30); const h = sp.hamming || {};
     const line = (k, v) => v ? el('div', el('dt', k), el('dd', { html: esc(v) })) : '';
     words.append(el('p.kick', 'the part to keep'), el('h2', x.label), el('dl.www', line('What', h.what || x.plain), line('When', h.when), line('Why', h.why)));
+    words.append(standing(sp));
     const own = el('textarea.fu-input', { rows: 2, placeholder: 'How would you say it to a friend? (only if you feel like it)', 'aria-label': 'In your own words' }); own.value = notes.own; own.oninput = () => { notes.own = own.value; hold(); };
     words.append(own);
     if ((sp.where_else || []).length) words.append(el('details', el('summary', 'The same trick somewhere else'), el('ul', sp.where_else.map((w) => el('li', { html: esc(w) })))));

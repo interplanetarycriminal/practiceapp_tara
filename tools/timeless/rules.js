@@ -376,7 +376,11 @@ const VENDOR = [
 
 const COMMON = LINKS.concat(VENDOR, HEADERS);
 
-function forKey(key) {
+/* what the field has since changed its mind about: [exact text, replacement] per payload. Kept as data in
+   currency.json, applied after the wording rules, in order. The facts behind them are in freshness/claims/. */
+const CURRENCY = require('./currency.json');
+const forKey = (key) => wording(key).concat(CURRENCY.filter((c) => c.in.includes(key)).map((c) => [c.from, c.to]));
+function wording(key) {
   if (key === 'sprint') return LINKS.concat(VENDOR, SPRINT);
   if (key === 'cases' || key === 'concepts-index') return LINKS.concat(VENDOR, CASES);
   if (key === 'map') return LINKS.concat(VENDOR, MAP, HEADERS, SESSION);
