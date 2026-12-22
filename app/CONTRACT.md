@@ -16,7 +16,8 @@ Every URL is relative (served from `/practiceapp_tara/` on GitHub Pages and from
 | Place | Route | What |
 | --- | --- | --- |
 | Path (home) | `#path`, `#path/w4` | the night city: 15 weeks, 215 lamps, one lit path; a side panel for the week |
-| (idea) | `#idea/<id>` | the idea player: guess, story, play, check, keep |
+| (idea) | `#idea/<id>` | a lesson you do where one is written (`docs/LESSON-SPEC.md`), else the idea player: guess, story, play, check, keep |
+| (story) | `#idea/<id>/film` | the story of an idea that also has a lesson |
 | (route) | `#to/<id>` | shortest prerequisite route to any idea |
 | Recall | `#recall` | spaced return of ideas |
 | Build | `#build`, `#build/<exercise>` | short Python exercises in the browser, arrays drawn |

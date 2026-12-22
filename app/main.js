@@ -52,7 +52,7 @@ async function route() {
   if (/^today\/week-(\d+)|^weeks\/(\d+)/.test(h)) { location.replace('#path/w' + +(RegExp.$1 || RegExp.$2)); return; }
   if (OLD.test(h)) { location.replace('#read/' + h); return; }
   const [p, ...rest] = h.split('/'), arg = rest.join('/');
-  if (p === 'idea' && !st.idea(arg)) { const n = st.next(); location.replace(n ? '#idea/' + n.id : '#path'); return; }
+  if (p === 'idea' && !st.idea(arg.replace(/\/film$/, ''))) { const n = st.next(); location.replace(n ? '#idea/' + n.id : '#path'); return; }
   const mods = { path: './path.js', to: './path.js', idea: './idea.js', recall: './recall.js', build: './build.js', library: './library.js', read: './library.js' };
   if (!mods[p]) { location.replace('#path'); return; }
   let mod; try { mod = await import(mods[p]); } catch (e) { console.error(e); if (my === token) toast('That page did not load. Check the connection.', 'Try again', route); return; }
