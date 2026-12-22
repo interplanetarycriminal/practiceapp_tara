@@ -1,0 +1,82 @@
+{
+ "id": "kv-cache",
+ "idea": "kv-cache",
+ "also": [
+  "attention-head"
+ ],
+ "week": 2,
+ "section": "[1.1]",
+ "minutes": 5,
+ "title": "Pin the name tags up once",
+ "brief": {
+  "1": "To write the next word, the model looks back at every word so far. Their name tags and notes have not changed, so pin them on a board and only make tags for the new word.",
+  "2": "Keep the keys and values of past seats. For one new seat, add its k and v to the board, score its q against all the keys, and mix all the values. The answer must match the slow way exactly.",
+  "3": "Append [1, d] to K and V, then softmax(qKᵀ/√d)V. No mask needed: the board only holds the past. Saves recomputing K and V for the prefix; each step still costs O(seq)."
+ },
+ "why": "This is why a chat model's replies stream quickly, and why long chats eat memory.",
+ "setup": "rng = np.random.default_rng(8)\n_n, _d = 7, 6\nQ = rng.normal(size=(_n, _d)) * 1.5; K = rng.normal(size=(_n, _d)); V = rng.normal(size=(_n, _d))\ndef softmax(s):\n    e = np.exp(s - s.max(-1, keepdims=True))\n    return e / e.sum(-1, keepdims=True)\ndef slow():\n    s = np.where(np.triu(np.ones((_n, _n), bool), 1), -np.inf, Q @ K.T / np.sqrt(_d))\n    return softmax(s) @ V\ndef drive(step):\n    board = (np.zeros((0, _d)), np.zeros((0, _d)))\n    outs, size = [], []\n    for i in range(_n):\n        out, board = step(Q[i], K[i], V[i], board)\n        outs.append(out); size.append(len(board[0]))\n    return np.stack(outs), np.array(size)",
+ "starter": "def step(q, k, v, board):\n    # q, k, v: [d], for the one new word\n    # board: (keys, values), each [seats so far, d]\n    keys, values = board\n    keys = ...               # the board, with k pinned underneath\n    values = ...\n    pattern = ...            # softmax(...) is given. [seats]\n    out = ...                # [d]\n    return out, (keys, values)\n",
+ "solution": "def step(q, k, v, board):\n    keys, values = board\n    keys = np.vstack([keys, k])\n    values = np.vstack([values, v])\n    pattern = softmax(keys @ q / np.sqrt(len(q)))\n    out = pattern @ values\n    return out, (keys, values)\n",
+ "checks": [
+  {
+   "name": "the board grows by one",
+   "code": "assert list(drive(step)[1]) == [1, 2, 3, 4, 5, 6, 7]",
+   "hint": "Add k as a new row under keys, and hand the longer board back."
+  },
+  {
+   "name": "old tags stay put",
+   "code": "b = (K[:3].copy(), V[:3].copy())\n_, (kk, vv) = step(Q[3], K[3], V[3], b)\nnp.testing.assert_allclose(kk[:3], K[:3])\nnp.testing.assert_allclose(vv[3], V[3])",
+   "hint": "New rows go at the bottom, in the order the words arrived."
+  },
+  {
+   "name": "the new word sees itself",
+   "code": "out, _ = step(Q[0], K[0], V[0], (np.zeros((0, 6)), np.zeros((0, 6))))\nnp.testing.assert_allclose(out, V[0])",
+   "hint": "Pin the new tag up before you score. The first word can only read its own note."
+  },
+  {
+   "name": "same answer as the slow way",
+   "code": "np.testing.assert_allclose(drive(step)[0], slow())",
+   "hint": "Check the scaling: keys @ q divided by root d, then softmax."
+  }
+ ],
+ "shows": [
+  {
+   "title": "one word at a time, with the board",
+   "mine": "drive(step)[0]",
+   "want": "slow()",
+   "kind": "heat",
+   "note": "The target was made the slow way, all seats at once. Yours should be identical.",
+   "range": [
+    -2,
+    2
+   ],
+   "rows": null,
+   "cols": null
+  },
+  {
+   "title": "rows on the board after each word",
+   "mine": "drive(step)[1]",
+   "want": "drive(step)[1]",
+   "kind": "bars",
+   "note": "One new row per word. This staircase is the memory bill.",
+   "cols": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7"
+   ],
+   "rows": null,
+   "range": null
+  }
+ ],
+ "hints": [
+  "Same head as before, but q is one row and the keys are waiting on the board.",
+  "np.vstack([keys, k]) pins a new row underneath.",
+  "pattern = softmax(keys @ q / np.sqrt(len(q))), out = pattern @ values."
+ ],
+ "torch": "keys = torch.cat([past_k, k], dim=1)          # [batch, seats, d]\nvalues = torch.cat([past_v, v], dim=1)\nout = F.scaled_dot_product_attention(q, keys, values)",
+ "then": "There is no causal mask here. Why is that safe?"
+}

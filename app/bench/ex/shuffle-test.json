@@ -1,0 +1,152 @@
+{
+ "id": "shuffle-test",
+ "idea": "capstone-project",
+ "also": [
+  "red-teaming-results",
+  "paper-replication"
+ ],
+ "week": 12,
+ "section": "",
+ "minutes": 5,
+ "title": "Could luck have done this?",
+ "brief": {
+  "1": "Your new method beat the old one. Before you tell anyone, mix all the scores in a hat, deal them into two piles, and see how often luck alone makes a gap that big.",
+  "2": "If the labels mean nothing, shuffling them should change nothing. Shuffle a thousand times, record each gap, and see where your real gap falls among them.",
+  "3": "Two-sided permutation test on the difference in means: exchangeability is the null, with no normality needed. p = (1 + #{|gapₖ| ≥ |gap|}) / (1 + K)."
+ },
+ "why": "The first question to put to any finding of your own. It works for any metric, with a dozen lines and no tables.",
+ "setup": "import numpy as np\ng = np.random.default_rng(51)\ndef pair(n, effect):\n    return 0.60 + effect + 0.10 * g.normal(size=n), 0.60 + 0.10 * g.normal(size=n)\nclear = pair(24, 0.09)\nnone = pair(24, 0.0)\ntiny = pair(5, 0.09)\ndef pile(shuffle_test, ab):\n    gaps, _ = shuffle_test(*ab, 1000, np.random.default_rng(0))\n    edges = np.linspace(-0.15, 0.15, 26)\n    h = np.histogram(gaps, edges)[0] / 1000\n    mark = np.zeros(25)\n    mark[np.clip(np.searchsorted(edges, ab[0].mean() - ab[1].mean()) - 1, 0, 24)] = max(h.max(), 0.01)\n    return np.array([h, mark])\ndef ps(shuffle_test):\n    return np.array([shuffle_test(*ab, 1000, np.random.default_rng(0))[1] for ab in (clear, tiny, none)])",
+ "starter": "def shuffle_test(new, old, times, rng):\n    # new, old: two lists of scores, maybe of different lengths\n    # rng.permutation(x) gives a shuffled copy of x\n    # real gap = average of new - average of old\n    # mix both lists, deal them back into two piles, note the gap; repeat\n    # p = (1 + how many shuffled gaps are at least as big, either way) / (1 + times)\n    # return (all the shuffled gaps, p)\n    ...",
+ "solution": "def shuffle_test(new, old, times, rng):\n    real = new.mean() - old.mean()\n    hat = np.concatenate([new, old])\n    gaps = []\n    for _ in range(times):\n        mixed = rng.permutation(hat)\n        gaps.append(mixed[:len(new)].mean() - mixed[len(new):].mean())\n    gaps = np.array(gaps)\n    p = (1 + (abs(gaps) >= abs(real)).sum()) / (1 + times)\n    return gaps, p",
+ "checks": [
+  {
+   "name": "A thousand lucky gaps",
+   "code": "gaps, p = shuffle_test(*clear, 1000, np.random.default_rng(1))\nassert len(gaps) == 1000 and len(set(np.round(gaps, 12))) > 500",
+   "hint": "Each time round, shuffle the mixed pile again and store the new gap. If every gap is identical, the shuffled copy is not being used."
+  },
+  {
+   "name": "Luck is centred on zero",
+   "code": "gaps, p = shuffle_test(*clear, 1000, np.random.default_rng(1))\nassert abs(np.mean(gaps)) < 0.005\nassert 0.015 < np.std(gaps) < 0.05",
+   "hint": "Put both lists in one hat before dealing. If the gaps gather around your real gap, you shuffled each list separately."
+  },
+  {
+   "name": "Piles keep their sizes",
+   "code": "a, b = np.ones(3), np.zeros(9)\ngaps, p = shuffle_test(a, b, 300, np.random.default_rng(2))\nassert np.isclose(max(gaps), 1.0) or max(gaps) <= 1.0\nallowed = {round(k / 3 - (3 - k) / 9, 6) for k in range(4)}\nassert set(np.round(gaps, 6).tolist()) <= allowed",
+   "hint": "The first pile gets len(new) scores and the second gets the rest. An even split only works when the lists are the same length."
+  },
+  {
+   "name": "Real beats lucky",
+   "code": "r = lambda ab: shuffle_test(*ab, 1000, np.random.default_rng(3))[1]\nassert r(clear) < 0.02 and r(none) > 0.1",
+   "hint": "p is the share of shuffles with a gap at least as big as yours. Small means luck rarely manages it."
+  },
+  {
+   "name": "Counts both directions",
+   "code": "a, b = clear\np1 = shuffle_test(a, b, 1000, np.random.default_rng(4))[1]\np2 = shuffle_test(b, a, 1000, np.random.default_rng(4))[1]\nassert p1 > 0 and p2 < 0.02\nassert np.isclose(shuffle_test(np.ones(4), np.ones(4), 99, np.random.default_rng(0))[1], 1.0)",
+   "hint": "Compare sizes with abs(), so a big gap the other way counts too. The 1 + on top and bottom keeps p from ever being exactly 0."
+  }
+ ],
+ "shows": [
+  {
+   "title": "A real effect",
+   "mine": "pile(shuffle_test, clear)",
+   "want": "pile(shuffle_test, clear)",
+   "kind": "line",
+   "rows": [
+    "what luck does",
+    "your gap"
+   ],
+   "cols": [
+    "-0.14",
+    "-0.13",
+    "-0.12",
+    "-0.11",
+    "-0.10",
+    "-0.08",
+    "-0.07",
+    "-0.06",
+    "-0.05",
+    "-0.04",
+    "-0.02",
+    "-0.01",
+    "0.00",
+    "0.01",
+    "0.02",
+    "0.04",
+    "0.05",
+    "0.06",
+    "0.07",
+    "0.08",
+    "0.10",
+    "0.11",
+    "0.12",
+    "0.13",
+    "0.14"
+   ],
+   "range": null,
+   "note": "The hill is every gap luck could make. Your spike stands right at the edge of it, where luck hardly ever goes."
+  },
+  {
+   "title": "No effect",
+   "mine": "pile(shuffle_test, none)",
+   "want": "pile(shuffle_test, none)",
+   "kind": "line",
+   "rows": [
+    "what luck does",
+    "your gap"
+   ],
+   "cols": [
+    "-0.14",
+    "-0.13",
+    "-0.12",
+    "-0.11",
+    "-0.10",
+    "-0.08",
+    "-0.07",
+    "-0.06",
+    "-0.05",
+    "-0.04",
+    "-0.02",
+    "-0.01",
+    "0.00",
+    "0.01",
+    "0.02",
+    "0.04",
+    "0.05",
+    "0.06",
+    "0.07",
+    "0.08",
+    "0.10",
+    "0.11",
+    "0.12",
+    "0.13",
+    "0.14"
+   ],
+   "range": null,
+   "note": "Here the spike is standing on the hill. Luck does this all the time."
+  },
+  {
+   "title": "How often luck does as well",
+   "mine": "ps(shuffle_test)",
+   "want": "ps(shuffle_test)",
+   "kind": "bars",
+   "rows": null,
+   "cols": [
+    "real, 24 each",
+    "real, 5 each",
+    "no effect"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "The first two come from the same true improvement. With five runs each, you cannot tell it from luck."
+  }
+ ],
+ "hints": [
+  "If the labels new and old meant nothing, you could swap them freely. So do that, many times.",
+  "np.concatenate([new, old]) is the hat. After rng.permutation, the first len(new) scores are one pile and the rest are the other.",
+  "Collect mixed[:n].mean() − mixed[n:].mean() for each shuffle. Then p = (1 + (abs(gaps) >= abs(real)).sum()) / (1 + times)."
+ ],
+ "torch": "from scipy.stats import permutation_test\nres = permutation_test((new, old), lambda a, b: a.mean() - b.mean(),\n                       permutation_type=\"independent\", n_resamples=10_000)\nprint(res.statistic, res.pvalue)",
+ "then": "You try 20 different ideas, and none of them really works. How many would you expect to pass at p below 0.05?"
+}

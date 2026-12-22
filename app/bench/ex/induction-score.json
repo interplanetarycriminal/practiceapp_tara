@@ -1,0 +1,108 @@
+{
+ "id": "induction-score",
+ "idea": "induction-score",
+ "also": [
+  "induction-heads",
+  "attention-pattern"
+ ],
+ "week": 3,
+ "section": "[1.2]",
+ "minutes": 4,
+ "title": "Say it twice and see who points",
+ "brief": {
+  "1": "Say six random words, then say them again. An induction head, sitting on a repeat, looks at the word that came after it last time. In the picture that is one bright slanted stripe.",
+  "2": "On a sequence repeated with period n, the target is n − 1 seats back. That is one diagonal of each head's pattern. Average along it to get a score per head.",
+  "3": "Mean of diagonal(−(n − 1)) over the last two axes of [head, query, key]. Chance level is about 1/seq, a clean induction head is near 1."
+ },
+ "why": "This score finds the heads that let a model learn from its own prompt.",
+ "setup": "import numpy as np\nwords = [\"fox\", \"hat\", \"sun\", \"bee\", \"jar\", \"owl\"] * 2\nn = 6\n_rng = np.random.default_rng(9)\ndef _norm(p):\n    p = np.tril(p + .02 + .04 * _rng.random(p.shape))\n    return p / p.sum(-1, keepdims=True)\n_e = np.eye(12)\n_prev = np.vstack([_e[0], _e[:-1]])\n_ind = np.vstack([_e[0]] * 5 + [_e[0]] + [_e[i - 5] for i in range(6, 12)])\n_dup = np.vstack([_e[i] for i in range(6)] + [_e[i - 6] for i in range(6, 12)])\npatterns = np.stack([_norm(_prev * 3), _norm(_ind * 3), _norm(np.zeros((12, 12))), _norm(_dup * 3)])",
+ "starter": "def induction_score(patterns, n):\n    # patterns: [head, query, key]    the same n words, said twice, so there are 2n seats\n    # give back one number per head: [head]\n    return ...\n",
+ "solution": "def induction_score(patterns, n):\n    stripe = np.diagonal(patterns, offset=-(n - 1), axis1=-2, axis2=-1)\n    return stripe.mean(axis=-1)\n",
+ "checks": [
+  {
+   "name": "one score per head",
+   "code": "assert induction_score(patterns, n).shape == (4,)",
+   "hint": "np.diagonal puts the stripe on the last axis. Average over that one only."
+  },
+  {
+   "name": "head 1 stands out",
+   "code": "s = induction_score(patterns, n)\nassert s.argmax() == 1 and s[1] > .7",
+   "hint": "If another head wins you are reading its stripe. One back is the previous word; n back is the same word; n - 1 back is what came next."
+  },
+  {
+   "name": "the rest stay low",
+   "code": "s = induction_score(patterns, n)\nassert max(s[0], s[2], s[3]) < .2",
+   "hint": "The offset is negative, because the past is below the diagonal."
+  },
+  {
+   "name": "any length of phrase",
+   "code": "rng = np.random.default_rng(1)\np = rng.random((2, 8, 8))\nnp.testing.assert_allclose(induction_score(p, 4), ref.induction_score(p, 4))",
+   "hint": "Use n rather than a fixed 5."
+  }
+ ],
+ "shows": [
+  {
+   "title": "head 1's pattern",
+   "given": "patterns[1]",
+   "kind": "heat",
+   "note": "Second time round, fox looks at the hat that followed it. That is the stripe to measure.",
+   "rows": [
+    "fox",
+    "hat",
+    "sun",
+    "bee",
+    "jar",
+    "owl",
+    "fox",
+    "hat",
+    "sun",
+    "bee",
+    "jar",
+    "owl"
+   ],
+   "cols": [
+    "fox",
+    "hat",
+    "sun",
+    "bee",
+    "jar",
+    "owl",
+    "fox",
+    "hat",
+    "sun",
+    "bee",
+    "jar",
+    "owl"
+   ],
+   "range": [
+    0,
+    1
+   ]
+  },
+  {
+   "title": "your score for each head",
+   "mine": "induction_score(patterns, n)",
+   "want": "induction_score(patterns, n)",
+   "kind": "bars",
+   "note": "Head 0 looks one back, head 3 finds the same word. Only head 1 finds what came next.",
+   "cols": [
+    "head 0",
+    "head 1",
+    "head 2",
+    "head 3"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "rows": null
+  }
+ ],
+ "hints": [
+  "Find the stripe in the picture. How many seats back is it from the diagonal?",
+  "n - 1 back. np.diagonal takes offset, axis1 and axis2.",
+  "np.diagonal(patterns, offset=-(n - 1), axis1=-2, axis2=-1).mean(-1)"
+ ],
+ "torch": "stripe = pattern.diagonal(offset=1 - n, dim1=-2, dim2=-1)      # [head, stripe]\nscore = stripe.mean(-1)",
+ "then": "Measure offset -n instead. Which head wins now, and what is it good at?"
+}

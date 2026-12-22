@@ -1,0 +1,107 @@
+{
+ "id": "grpo-advantage",
+ "idea": "grpo",
+ "also": [
+  "advantage",
+  "baseline"
+ ],
+ "week": 6,
+ "section": "[2.4]",
+ "minutes": 3,
+ "title": "Grade each answer against its siblings",
+ "brief": {
+  "1": "Ask the same question eight times and compare the answers only with each other. A decent answer to a hard question should count for more than a decent answer to an easy one.",
+  "2": "For each prompt, score several answers. An answer's advantage is how far above its own group's average it sits, in units of that group's spread. No critic network needed.",
+  "3": "GRPO's advantage: Aᵢ = (rᵢ − mean(r)) / (std(r) + ε), computed within each prompt's sample group. It replaces the learned value baseline of PPO."
+ },
+ "why": "The line that lets GRPO drop the critic. DeepSeek used it to train reasoning models.",
+ "setup": "import numpy as np\nr = np.array([\n    [.92, .95, .90, .97, .93, .96, .91, .94],\n    [.70, .40, .85, .55, .75, .45, .80, .60],\n    [.05, .02, .30, .04, .01, .06, .03, .02],\n    [.50, .50, .50, .50, .50, .50, .50, .50],\n    [.10, .90, .10, .90, .90, .10, .90, .10]])",
+ "starter": "def advantage(r, eps=1e-6):\n    # r: [prompts, answers], the reward for each answer\n    # compare every answer with the others to the same prompt\n    # use the plain np.std, and add eps so you never divide by zero\n    # return: [prompts, answers]\n    ...",
+ "solution": "def advantage(r, eps=1e-6):\n    average = r.mean(axis=1, keepdims=True)\n    spread = r.std(axis=1, keepdims=True)\n    return (r - average) / (spread + eps)",
+ "checks": [
+  {
+   "name": "Each group balances to zero",
+   "code": "a = advantage(r)\nassert a is not None and np.shape(a) == r.shape\nassert np.allclose(a[[0, 1, 2, 4]].mean(axis=1), 0, atol=1e-6)",
+   "hint": "Take away each prompt's own average: axis=1, with keepdims=True so the shapes line up. The average of the whole table is not what you want."
+  },
+  {
+   "name": "Hard prompts count too",
+   "code": "a = advantage(r)\nassert a[2, 2] > 2",
+   "hint": "On the hard prompt, 0.30 is a triumph. Divide by that row's own spread and it stands out."
+  },
+  {
+   "name": "Rows keep to themselves",
+   "code": "r2 = r.copy(); r2[0] = 0.0\nassert np.allclose(advantage(r2)[[1, 2, 4]], advantage(r)[[1, 2, 4]])\nassert np.allclose(advantage(r)[[1, 2, 4]].std(axis=1), 1, atol=1e-3)",
+   "hint": "Both the average and the spread come from one row at a time, so std needs axis=1 too."
+  },
+  {
+   "name": "All the same, no lesson",
+   "code": "a = advantage(r)\nassert np.isfinite(a).all()\nassert np.allclose(a[3], 0, atol=1e-6)",
+   "hint": "When every answer scores the same, the spread is zero. Adding eps underneath keeps the result at 0 instead of blowing up."
+  }
+ ],
+ "shows": [
+  {
+   "title": "The raw rewards",
+   "given": "r",
+   "kind": "heat",
+   "rows": [
+    "easy",
+    "medium",
+    "hard",
+    "all equal",
+    "coin flip"
+   ],
+   "cols": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "Read as they are, the easy prompt looks brilliant and the hard one looks hopeless."
+  },
+  {
+   "title": "Compared with siblings",
+   "mine": "advantage(r)",
+   "want": "advantage(r)",
+   "kind": "heat",
+   "rows": [
+    "easy",
+    "medium",
+    "hard",
+    "all equal",
+    "coin flip"
+   ],
+   "cols": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8"
+   ],
+   "range": [
+    -2.7,
+    2.7
+   ],
+   "note": "The brightest cell is now answer 3 on the hard prompt, at 0.30. The all-equal row goes blank: nothing to learn there."
+  }
+ ],
+ "hints": [
+  "Who should each answer be compared with? Which axis is that?",
+  "You need two numbers per row, an average and a spread. keepdims=True keeps them as columns.",
+  "(r − r.mean(axis=1, keepdims=True)) / (r.std(axis=1, keepdims=True) + eps)."
+ ],
+ "torch": "r = reward_fn(completions).view(n_prompts, group_size)\nadv = (r - r.mean(1, keepdim=True)) / (r.std(1, keepdim=True) + 1e-6)\nloss = -(ratio_clipped * adv.view(-1, 1) * mask).sum() / mask.sum()",
+ "then": "With only two answers per prompt, what values can the advantage take?"
+}

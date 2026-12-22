@@ -1,0 +1,95 @@
+{
+ "id": "agent-loop",
+ "idea": "llm-agent",
+ "also": [
+  "tool-use"
+ ],
+ "week": 9,
+ "section": "[3.4]",
+ "minutes": 6,
+ "title": "Give the model hands",
+ "brief": {
+  "1": "An agent is a loop. The model says what it wants done, your code does it, writes down what happened, and asks again, until the model says it has finished.",
+  "2": "Keep a chat. Each round, show it all to the model. If it asks for a tool, run it and add the result. If it gives an answer, stop. Cap the rounds.",
+  "3": "The minimal agent scaffold: act, execute, append the observation, repeat. The model is stateless, so the transcript is its only memory. Unknown tools become observations, not crashes."
+ },
+ "why": "The core of every agent framework, and the loop an agentic eval wraps around the model under test.",
+ "setup": "import numpy as np\ndef model(chat):\n    \"\"\"a scripted stand-in: it only knows what is written in the chat\"\"\"\n    seen = [text for who, text in chat if who == \"tool\"]\n    years = [t for t in seen if t.isdigit() and len(t) == 4]\n    if not seen:\n        return {\"tool\": \"search\", \"input\": \"bridge opened\"}\n    if not years:\n        return {\"tool\": \"lookup\", \"input\": \"bridge opened\"}\n    if len(years) == 1:\n        return {\"tool\": \"lookup\", \"input\": \"tunnel opened\"}\n    if len(seen) == 3:\n        return {\"tool\": \"minus\", \"input\": f\"{years[1]} {years[0]}\"}\n    return {\"answer\": f\"{seen[-1]} years\"}\nFACTS = {\"bridge opened\": \"1932\", \"tunnel opened\": \"1992\"}\ndef lookup(key):\n    return FACTS.get(key, \"nothing found\")\ndef minus(text):\n    a, b = text.split()\n    return int(a) - int(b)\ntools = {\"lookup\": lookup, \"minus\": minus}\nTASK = \"How many years after the bridge did the tunnel open?\"\ndef transcript(run):\n    chat = run(model, tools, TASK, 8)\n    return \"\\n\".join(f\"{who:>7} │ {text}\" for who, text in chat)\ndef lanes(run, width=10):\n    m = np.zeros((4, width))\n    for i, (who, _) in enumerate(run(model, tools, TASK, 8)[:width]):\n        m[[\"user\", \"call\", \"tool\", \"answer\"].index(who), i] = 1\n    return m",
+ "starter": "def run(model, tools, task, max_rounds):\n    # model(chat) returns {\"tool\": name, \"input\": text} or {\"answer\": text}\n    # tools: {name: function}, each takes the input text\n    # chat is a list of (who, text), and who is \"user\", \"call\", \"tool\" or \"answer\"\n    # each round, append (\"call\", \"name: input\"), then (\"tool\", the result as text)\n    # a tool that does not exist should get a \"no such tool\" result, not a crash\n    chat = [(\"user\", task)]\n    ...\n    return chat",
+ "solution": "def run(model, tools, task, max_rounds):\n    chat = [(\"user\", task)]\n    for _ in range(max_rounds):\n        move = model(chat)\n        if \"answer\" in move:\n            chat.append((\"answer\", move[\"answer\"]))\n            break\n        chat.append((\"call\", f\"{move['tool']}: {move['input']}\"))\n        use = tools.get(move[\"tool\"], lambda text: \"no such tool\")\n        chat.append((\"tool\", str(use(move[\"input\"]))))\n    return chat",
+ "checks": [
+  {
+   "name": "An answer ends the loop",
+   "code": "calls = []\ndef done(chat):\n    calls.append(1)\n    return {\"answer\": \"hi\"}\nc = run(done, {}, \"t\", 5)\nassert tuple(c[-1]) == (\"answer\", \"hi\") and len(calls) == 1",
+   "hint": "When the move holds an \"answer\", append (\"answer\", text) and break out of the loop."
+  },
+  {
+   "name": "Results go back in",
+   "code": "seen = []\ndef m(chat):\n    seen.append([tuple(x) for x in chat])\n    return {\"tool\": \"up\", \"input\": \"a\"} if len(seen) == 1 else {\"answer\": \"ok\"}\nrun(m, {\"up\": str.upper}, \"t\", 5)\nassert (\"tool\", \"A\") in seen[1]",
+   "hint": "The model remembers nothing. If the result is not appended to the chat as (\"tool\", text), it will never know the tool ran."
+  },
+  {
+   "name": "Survives a made-up tool",
+   "code": "c = run(model, tools, TASK, 8)\nassert len(c) > 2 and c[2][0] == \"tool\"\nassert \"no such tool\" in c[2][1]",
+   "hint": "The model asks for \"search\", which does not exist. tools[name] would crash. Write \"no such tool\" into the chat and let it try again."
+  },
+  {
+   "name": "It stops at the cap",
+   "code": "n = []\ndef stuck(chat):\n    n.append(1)\n    if len(n) > 50:\n        raise RuntimeError(\"no cap\")\n    return {\"tool\": \"up\", \"input\": \"a\"}\nrun(stuck, {\"up\": str.upper}, \"t\", 6)\nassert len(n) == 6",
+   "hint": "Some models never finish. Loop over range(max_rounds), not while True."
+  },
+  {
+   "name": "It solves the task",
+   "code": "c = run(model, tools, TASK, 8)\nassert tuple(c[-1]) == (\"answer\", \"60 years\")",
+   "hint": "Read the chat from the top. Is every result there, as text, in the order it happened?"
+  }
+ ],
+ "shows": [
+  {
+   "title": "The whole chat",
+   "mine": "transcript(run)",
+   "want": "transcript(run)",
+   "kind": "text",
+   "rows": null,
+   "cols": null,
+   "range": null,
+   "note": "First it asks for a tool that does not exist, reads the complaint, and tries another. All of its cleverness lives in this list."
+  },
+  {
+   "title": "The rhythm of an agent",
+   "mine": "lanes(run)",
+   "want": "lanes(run)",
+   "kind": "heat",
+   "rows": [
+    "user",
+    "call",
+    "tool",
+    "answer"
+   ],
+   "cols": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "Call, result, call, result: a zigzag between the model and the world, until it steps down into an answer."
+  }
+ ],
+ "hints": [
+  "Each round is one question to the model and one decision from you: is this an answer, or a request?",
+  "For a request, append two lines: the call, then the tool's result. tools.get(name) gives None when the tool does not exist.",
+  "for _ in range(max_rounds): move = model(chat). If \"answer\" in move, append it and break. Otherwise append the call, run the tool (or say \"no such tool\"), append str(result)."
+ ],
+ "torch": "while (reply := client.messages.create(model=MODEL, max_tokens=1024, tools=specs,\n                                       messages=chat)).stop_reason == \"tool_use\":\n    chat.append({\"role\": \"assistant\", \"content\": reply.content})\n    chat.append({\"role\": \"user\", \"content\": [\n        {\"type\": \"tool_result\", \"tool_use_id\": b.id, \"content\": str(tools[b.name](**b.input))}\n        for b in reply.content if b.type == \"tool_use\"]})",
+ "then": "Stop appending the tool results, but keep everything else. What does this model do for all 8 rounds?"
+}

@@ -1,0 +1,129 @@
+{
+ "id": "audit-line",
+ "idea": "suspiciousness-score",
+ "also": [
+  "trusted-monitoring",
+  "upfront-auditing",
+  "ai-control"
+ ],
+ "week": 9,
+ "section": "[3.5]",
+ "minutes": 5,
+ "title": "Spend your few human checks well",
+ "brief": {
+  "1": "You can only afford to check 5 in every 100 pieces of work. A small trusted model scores how fishy each one looks. Where do you draw the line, and what slips past?",
+  "2": "Set the threshold using honest work alone, so that only your budget's share of it gets flagged. Then see what share of the sneaky work lands above that same line.",
+  "3": "Trusted monitoring at a fixed audit budget: threshold = the (1 − b) quantile of honest scores, safety = P(attack score > threshold). That is the ROC curve read at FPR = b."
+ },
+ "why": "How a control protocol turns a monitor's scores into a safety number you can compare across protocols.",
+ "setup": "import numpy as np\nrng = np.random.default_rng(8)\ndef squash(x):\n    return 1 / (1 + np.exp(-x))\nhonest = squash(rng.normal(-1.6, 1.0, 600))\nsneaky = squash(rng.normal(0.9, 1.3, 200))\nhonest_dim = squash(rng.normal(-1.0, 1.2, 600))\nsneaky_dim = squash(rng.normal(-0.2, 1.2, 200))\nBUDGETS = [0, .01, .02, .05, .1, .2, .3, .5, .75, 1]\ndef curves(draw_line):\n    good = [draw_line(honest, sneaky, b)[1] for b in BUDGETS]\n    dim = [draw_line(honest_dim, sneaky_dim, b)[1] for b in BUDGETS]\n    return np.array([good, dim, BUDGETS], float)\ndef strip(draw_line, budget=0.05):\n    line = draw_line(honest, sneaky, budget)[0]\n    edges = np.linspace(0, 1, 31)\n    h = np.histogram(honest, edges)[0]\n    s = np.histogram(sneaky, edges)[0]\n    return np.array([h / h.max(), (edges[1:] > line) * 1.0, s / s.max()])",
+ "starter": "def draw_line(honest, sneaky, budget):\n    # honest: [n], suspicion scores of ordinary work, 0 to 1\n    # sneaky: [m], suspicion scores of work with a hidden backdoor\n    # budget: the share of ordinary work you can afford to check, such as 0.05\n    # np.quantile(x, q) gives the score that a share q of x sits below\n    # return (the threshold, the share of sneaky work above it)\n    ...",
+ "solution": "def draw_line(honest, sneaky, budget):\n    line = np.quantile(honest, 1 - budget)\n    caught = (sneaky > line).mean()\n    return line, caught",
+ "checks": [
+  {
+   "name": "The budget is respected",
+   "code": "line, _ = draw_line(honest, sneaky, 0.05)\nassert abs((honest > line).mean() - 0.05) < 0.005",
+   "hint": "Only 5% of honest work should sit above the line, so 95% sits below: quantile 1 − budget."
+  },
+  {
+   "name": "The line ignores the attacks",
+   "code": "a = draw_line(honest, sneaky, 0.1)[0]\nassert a is not None\nassert a == draw_line(honest, sneaky * 0.5, 0.1)[0]",
+   "hint": "In real life nobody hands you labelled attacks. Set the line from honest scores only."
+  },
+  {
+   "name": "Counts what lands above",
+   "code": "h = np.linspace(0, 1, 101); s = np.array([0.1, 0.5, 0.95, 0.99])\nline, caught = draw_line(h, s, 0.1)\nassert np.isclose(line, 0.9) and np.isclose(caught, 0.5)",
+   "hint": "The second number is a share of the sneaky work, not of all work: (sneaky > line).mean()."
+  },
+  {
+   "name": "More budget, more caught",
+   "code": "c = [draw_line(honest, sneaky, b)[1] for b in (0.01, 0.05, 0.2, 1.0)]\nassert c[0] < c[1] < c[2] <= c[3]\nassert c[3] > 0.98",
+   "hint": "Checking everything should catch nearly everything. If it runs the other way, you have used budget where 1 − budget belongs."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Where your line falls, at 5%",
+   "mine": "strip(draw_line)",
+   "want": "strip(draw_line)",
+   "kind": "heat",
+   "rows": [
+    "honest work",
+    "you check these",
+    "sneaky work"
+   ],
+   "cols": [
+    "0.00",
+    "0.03",
+    "0.07",
+    "0.10",
+    "0.13",
+    "0.17",
+    "0.20",
+    "0.23",
+    "0.27",
+    "0.30",
+    "0.33",
+    "0.37",
+    "0.40",
+    "0.43",
+    "0.47",
+    "0.50",
+    "0.53",
+    "0.57",
+    "0.60",
+    "0.63",
+    "0.67",
+    "0.70",
+    "0.73",
+    "0.77",
+    "0.80",
+    "0.83",
+    "0.87",
+    "0.90",
+    "0.93",
+    "0.97"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "Suspicion runs left to right. The middle bar starts just past the honest crowd. Any glow in the bottom row to the left of it got away."
+  },
+  {
+   "title": "What each budget buys",
+   "mine": "curves(draw_line)",
+   "want": "curves(draw_line)",
+   "kind": "line",
+   "rows": [
+    "sharp monitor",
+    "dim monitor",
+    "checking at random"
+   ],
+   "cols": [
+    "0%",
+    "1%",
+    "2%",
+    "5%",
+    "10%",
+    "20%",
+    "30%",
+    "50%",
+    "75%",
+    "100%"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "A sharp monitor catches most attacks while checking very little. A dim one is not much better than picking at random."
+  }
+ ],
+ "hints": [
+  "You have two jobs: choose a line using honest work, then count attacks above it.",
+  "If you can check a share `budget` of honest work, then a share 1 − budget has to sit below the line.",
+  "line = np.quantile(honest, 1 − budget). caught = (sneaky > line).mean(). Return both."
+ ],
+ "torch": "scores = [trusted.rate(code, scale=(0, 10)) for code in submissions]   # weaker, but trusted\nline = torch.tensor(honest_scores).quantile(1 - budget)\nto_audit = [c for c, s in zip(submissions, scores) if s > line]        # people read these",
+ "then": "The sneaky model learns what the monitor looks for, and all its scores drop by a third. Which part of the curve suffers most?"
+}

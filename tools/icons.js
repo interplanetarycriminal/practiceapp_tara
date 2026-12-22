@@ -1,49 +1,56 @@
+#!/usr/bin/env node
 'use strict';
-/* tools/icons.js — the TARA mark, generated. A paper "T" on an accent tile.
-   Colours come from the app's own CSS custom properties (--accent, --paper). */
+/* tools/icons.js: the app's mark, a lit paper lamp on indigo.
+ *
+ *   node tools/icons.js     writes icons/*.svg and, with Playwright installed, every PNG
+ *
+ * Not part of tools/build.js: the drawing changes about never, and PNGs need a browser. */
 
-const { encodePNG, canvas, hex } = require('./png.js');
+const fs = require('fs');
+const path = require('path');
+const DIR = path.join(__dirname, '..', 'icons');
 
-/** Draw the mark at `size` px. `mode`:
- *   'any'      rounded tile, transparent corners  (favicon / normal icon)
- *   'maskable' full-bleed tile, glyph inside the 80% safe zone
- */
-function mark(size, mode, accent, paper) {
-  const A = hex(accent), P = hex(paper);
-  const c = canvas(size, 4);
-  const s = size;
-  if (mode === 'maskable') c.fillRect(0, 0, s, s, A);
-  else c.fillRoundRect(0, 0, s, s, s * 0.22, A);
+/* the lamp is drawn in a 512 box, centred on 256,262 and inside the 80% circle maskable icons keep */
+const LAMP = `
+  <path d="M256 74v62" stroke="#f7f0e1" stroke-width="9" stroke-linecap="round"/>
+  <rect x="211" y="130" width="90" height="27" rx="7" fill="#f7f0e1"/>
+  <path d="M256 154c74 0 119 46 119 107s-45 107-119 107-119-46-119-107 45-107 119-107z" fill="#f2c46d"/>
+  <ellipse cx="256" cy="264" rx="88" ry="92" fill="#f7dc8f"/><ellipse cx="256" cy="268" rx="52" ry="60" fill="#fdf1c0"/>
+  <g fill="none" stroke="#c98a3a" stroke-opacity=".62" stroke-width="6" stroke-linecap="round">
+    <path d="M168 194q88 26 176 0"/><path d="M141 237q115 28 230 0"/><path d="M141 284q115 28 230 0"/><path d="M168 328q88 24 176 0"/>
+  </g>
+  <path d="M186 188c-34 36-38 104-4 142" fill="none" stroke="#fffaf0" stroke-opacity=".8" stroke-width="9" stroke-linecap="round"/>
+  <rect x="211" y="364" width="90" height="25" rx="7" fill="#f7f0e1"/>
+  <path d="M256 389v44M238 389v27M274 389v27" stroke="#f0a58f" stroke-width="8" stroke-linecap="round"/>`;
 
-  /* glyph box: 62% of the tile for 'any', 52% for 'maskable' (safe zone) */
-  const g = mode === 'maskable' ? 0.52 : 0.62;
-  const gw = s * g, gx = (s - gw) / 2, gy = (s - gw) / 2;
+/* flat paper layers, no gradients: they stay crisp at 16px and make small PNGs */
+const GLOW = '<circle cx="256" cy="256" r="232" fill="#262b54"/><circle cx="256" cy="256" r="196" fill="#343863"/><circle cx="256" cy="256" r="164" fill="#4d4a68"/>';
 
-  const barH = gw * 0.20;
-  const stemW = gw * 0.22;
-  const r = barH * 0.22;
+const STARS = '<g fill="#f7f0e1" fill-opacity=".8"><circle cx="112" cy="128" r="5"/><circle cx="408" cy="112" r="6"/><circle cx="430" cy="372" r="4.5"/><circle cx="88" cy="372" r="5"/></g>';
 
-  /* top bar */
-  c.fillRoundRect(gx, gy, gw, barH, r, P);
-  /* stem */
-  c.fillRoundRect(gx + (gw - stemW) / 2, gy + barH * 0.92, stemW, gw - barH * 0.92, r, P);
-
-  return encodePNG(s, s, c.resolve());
+function svg(kind) {
+  const r = kind === 'any' ? 112 : 0;
+  const lamp = kind === 'any' ? `<g transform="translate(256 256) scale(1.1) translate(-256 -254)">${LAMP}</g>`
+    : `<g transform="translate(256 256) scale(.98) translate(-256 -254)">${LAMP}</g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="${r}" fill="#1c2140"/>${GLOW}${STARS}${lamp}
+</svg>
+`;
 }
 
-function svg(accent, paper) {
-  /* Same geometry as mark(512,'any'): tile 512, r=112.6, glyph box 317.4 @ 97.3 */
-  const gw = 512 * 0.62, gx = (512 - gw) / 2, gy = gx;
-  const barH = gw * 0.20, stemW = gw * 0.22, r = barH * 0.22;
-  const n = (x) => Number(x.toFixed(2));
-  return [
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="TARA">',
-    `  <rect x="0" y="0" width="512" height="512" rx="${n(512 * 0.22)}" ry="${n(512 * 0.22)}" fill="${accent}"/>`,
-    `  <rect x="${n(gx)}" y="${n(gy)}" width="${n(gw)}" height="${n(barH)}" rx="${n(r)}" fill="${paper}"/>`,
-    `  <rect x="${n(gx + (gw - stemW) / 2)}" y="${n(gy + barH * 0.92)}" width="${n(stemW)}" height="${n(gw - barH * 0.92)}" rx="${n(r)}" fill="${paper}"/>`,
-    '</svg>',
-    ''
-  ].join('\n');
-}
-
-module.exports = { mark, svg };
+(async () => {
+  fs.writeFileSync(path.join(DIR, 'icon.svg'), svg('any'));
+  let pw = null;
+  try { pw = require('playwright'); } catch (e) { console.log('icons/icon.svg written. Playwright is not installed, so the PNGs were left alone.'); return; }
+  const b = await pw.chromium.launch();
+  const p = await b.newPage();
+  const jobs = [['icon-192.png', 192, 'any'], ['icon-512.png', 512, 'any'], ['icon-maskable-192.png', 192, 'maskable'],
+    ['icon-maskable-512.png', 512, 'maskable'], ['apple-touch-icon.png', 180, 'maskable'], ['favicon-32.png', 32, 'any']];
+  for (const [name, size, kind] of jobs) {
+    await p.setViewportSize({ width: size, height: size });
+    await p.setContent(`<style>*{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${svg(kind)}`);
+    await p.screenshot({ path: path.join(DIR, name), omitBackground: true });
+    console.log('icons/' + name);
+  }
+  await b.close();
+})();

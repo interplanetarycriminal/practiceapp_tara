@@ -1,0 +1,78 @@
+{
+ "id": "logit-lens",
+ "idea": "logit-lens",
+ "also": [
+  "unembedding",
+  "residual-stream"
+ ],
+ "week": 3,
+ "section": "[1.2]",
+ "minutes": 3,
+ "title": "Take a straw poll after every layer",
+ "brief": {
+  "1": "Stop the model after each layer and ask: if you had to answer now, what would you say? Watch it change its mind on the way to Paris.",
+  "2": "The residual stream has the same width at every layer, so the final norm and unembedding can read it early. Normalise, multiply by the unembedding, softmax over the words.",
+  "3": "softmax(ln_final(resid_l) W_U) per layer. It assumes intermediate states already live in the output basis, which is roughly true late and shaky early."
+ },
+ "why": "A few lines that turn a silent stack of layers into a readable story.",
+ "setup": "words = [\"Paris\", \"Rome\", \"the\", \"a\", \"old\"]\n_rng = np.random.default_rng(12)\nW_U = np.linalg.qr(_rng.normal(size=(12, 12)))[0][:, :5] * 3\n_votes = np.array([[0, 0, 1.0, .9, .3], [.1, .1, 1.3, .8, .4], [.5, .6, 1.2, .5, .5], [1.1, 1.2, .8, .2, .2], [2.0, 1.1, .5, .1, .1], [3.2, .9, .4, 0, 0]])\n_noise = np.linalg.qr(_rng.normal(size=(12, 12)))[0][:, :3]\n_loud = np.array([.4, .8, 1.5, 3, 6, 11])[:, None]\nstream = (_votes @ np.linalg.pinv(W_U) * 3 + .05) * _loud\ndef norm(x):\n    x = x - x.mean(-1, keepdims=True)\n    return x / np.sqrt((x ** 2).mean(-1, keepdims=True) + 1e-5)\ndef softmax(z):\n    e = np.exp(z - z.max(-1, keepdims=True))\n    return e / e.sum(-1, keepdims=True)",
+ "starter": "def lens(stream, norm, W_U):\n    # stream: [layer, d]    norm: the model's final norm    W_U: [d, vocab]\n    # give back [layer, vocab]: the odds each layer would give. softmax(...) is given\n    return ...\n",
+ "solution": "def lens(stream, norm, W_U):\n    return softmax(norm(stream) @ W_U)\n",
+ "checks": [
+  {
+   "name": "a vote from every layer",
+   "code": "assert lens(stream, norm, W_U).shape == (6, 5)",
+   "hint": "stream @ W_U turns d into vocab."
+  },
+  {
+   "name": "each vote is a set of odds",
+   "code": "np.testing.assert_allclose(lens(stream, norm, W_U).sum(-1), 1)",
+   "hint": "Finish with softmax, along each row."
+  },
+  {
+   "name": "the last layer says Paris",
+   "code": "o = lens(stream, norm, W_U)\nassert o[-1].argmax() == 0 and o[0].argmax() == 2",
+   "hint": "Row is the layer, column is the word."
+  },
+  {
+   "name": "read through the final norm",
+   "code": "np.testing.assert_allclose(lens(stream * 50, norm, W_U), lens(stream, norm, W_U), atol=1e-3)",
+   "hint": "Later layers are louder. Without the norm you would mistake loud for sure."
+  }
+ ],
+ "shows": [
+  {
+   "title": "the Eiffel Tower is in …",
+   "mine": "lens(stream, norm, W_U)",
+   "want": "lens(stream, norm, W_U)",
+   "kind": "heat",
+   "note": "It starts with a filler word, hesitates between two cities, then settles.",
+   "rows": [
+    "after 0",
+    "after 1",
+    "after 2",
+    "after 3",
+    "after 4",
+    "after 5"
+   ],
+   "cols": [
+    "Paris",
+    "Rome",
+    "the",
+    "a",
+    "old"
+   ],
+   "range": [
+    0,
+    1
+   ]
+  }
+ ],
+ "hints": [
+  "Do exactly what the model does at the very end, only earlier.",
+  "At the end the model does: norm, then unembed, then softmax.",
+  "softmax(norm(stream) @ W_U)"
+ ],
+ "torch": "logits = model.ln_final(resid) @ model.W_U          # resid: [layer, d_model]\nprobs = logits.softmax(-1)",
+ "then": "Skip the norm. Do the early layers look more sure of themselves, or less?"
+}

@@ -1,5 +1,5 @@
 /* lab/ui/results.js: the bench's results. A list of every pack (lab/findings/index.json), the experiments still
-   waiting for the 3090 (lab/bench/specs/index.json), and one page per result, drawn by the viewer for its kind. */
+   waiting for the graphics card (lab/bench/specs/index.json), and one page per result, drawn by the viewer for its kind. */
 
 import { h, mount, rescan } from './dom.js';
 import { KINDS, kindOf, loadPack, header, ledger, howMade, stamp, when } from './viewers/common.js';
@@ -69,11 +69,11 @@ export async function resultsView(view) {
   }
   view.appendChild(h('div.wrap', null,
     h('h1', null, 'Results'),
-    h('p.lede', null, 'Experiments run by the research bench, each with its question, its control and a claim ledger. The GPT-2 results were computed for real before this page was written; the Qwen 3.5 ones land here after a run on the 3090.'),
+    h('p.lede', null, 'Experiments run by the research bench, each with its question, its control and a claim ledger. The GPT-2 results were computed for real before this page was written; the Qwen 3.5 ones land here after a run on the graphics card.'),
     kinds.length > 1 ? chips : null,
     grid,
     waiting.length ? h('div', null,
-      h('h2', null, `Waiting for the 3090 (${waiting.length})`),
+      h('h2', null, `Waiting for the graphics card (${waiting.length})`),
       h('p.muted', null, 'Written, checked on a tiny model, and ready to run. Each page says what it will measure and how to start it.'),
       h('div.grid3', null, waiting.map(queuedCard))) : null,
     h('h2', null, 'What each kind of result asks'),
@@ -141,13 +141,13 @@ async function pendingView(view, id) {
     h('div.row', null, h('a.small.muted', { href: '#results' }, '← All results'), h('span.pill', null, k.name), h('span.pill', null, 'not run yet')),
     h('h1', null, spec.title || id),
     h('p.lede', null, spec.question),
-    h('div.callout', null, h('b.k', null, 'Waiting for the 3090'),
+    h('div.callout', null, h('b.k', null, 'Waiting for the graphics card'),
       h('p', null, 'This experiment is written and was checked end to end on a tiny model. It needs a real GPU to run; when the bench runs it and the result is committed, this page turns into the result, with its charts and claim ledger.')),
     h('h2', null, 'What it will do'),
     h('dl.kv', null, kv),
     ms.length ? h('div', null, h('h2', null, 'Missions waiting on it'), h('ul', null, ms.map((m) => h('li', null, h('a', { href: `#missions/week-${m.week}` }, `Week ${m.week}: ${m.title}`))))) : null,
     h('h2', null, 'How to run it'),
     h('p', null, 'On the PC, from the bench folder (smoke version first, minutes; then the real run):'),
-    h('pre.spec', null, `python run.py specs/${id}.json --smoke --lock Z:\\tara-lab\\gpulock.py\npython run.py specs/${id}.json --lock Z:\\tara-lab\\gpulock.py`),
+    h('pre.spec', null, `python run.py specs/${id}.json --smoke\npython run.py specs/${id}.json`),
     h('details.more', null, h('summary', null, 'The spec'), h('pre.spec', null, JSON.stringify(spec, null, 2))));
 }

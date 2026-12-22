@@ -34,17 +34,17 @@ export function aboutView(view) {
     h('h1', null, 'About the lab'),
     tiers('about-what', {
       1: `<p>The lab has two halves. <b>In your browser</b>, GPT-2 small (the model ARENA's interpretability chapter takes apart)
-runs on your own device, and twelve tools let you look inside it. <b>On the 3090</b>, a research bench runs bigger open
+runs on your own device, and twelve tools let you look inside it. <b>On a 24 GB graphics card</b> (an RTX 3090 so far), a research bench runs bigger open
 models (Qwen 3.5, DeepSeek's distilled models, Z.ai's GLM) and writes each experiment as a result with its own
-evidence. Those results appear under Results, drawn by the same charts. On the PC with the 3090, the twelve tools can also
+evidence. Those results appear under Results, drawn by the same charts. On the PC with the graphics card, the twelve tools can also
 take apart <b>Qwen 3.5 9B</b> live: pick it with the model button at the top of the page.</p>`,
       2: `<p>Two halves. The <b>lab</b> is GPT-2 small (124M parameters, int8 weights, 133 MB) running in a Web Worker,
 on WebGPU when the browser offers a real graphics card and in plain JavaScript otherwise; each technique is a recipe
 over one engine with hooks for capture and intervention. The <b>bench</b> is a Python package that runs open models
-on the 3090 (Qwen 3.5 2B and 9B first, because the Qwen team published sparse autoencoders for every layer of them), one
+on the graphics card (Qwen 3.5 2B and 9B first, because the Qwen team published sparse autoencoders for every layer of them), one
 JSON spec per experiment, and writes a result pack: the arrays, the claims, the controls and the exact settings. The
-model button switches the tools to Qwen 3.5 9B, held in 4-bit on the 3090 by a small server on the PC (lab/bench/serve.py)
-that the page reaches at 127.0.0.1:8790; it takes the studio's GPU lock for each request and gives the card back after 20
+model button switches the tools to Qwen 3.5 9B, held in 4-bit on the graphics card by a small server on the PC (lab/bench/serve.py)
+that the page reaches at 127.0.0.1:8790; it takes the graphics card for each request and gives it back after 20
 idle minutes.</p>`,
       3: `<p>Lab engine: GPT-2 small from OpenAI's checkpoint (via the ONNX Model Zoo export), int8 group-quantised (64-wide
 groups, fp16 scales; top-1 agreement 98.8% and mean KL 0.0005 against fp32), with TransformerLens-style hook points
@@ -54,8 +54,8 @@ layers, right padding (exact for causal and recurrent layers), Qwen-Scope TopK S
 <code>tara-pack/1</code> with provenance (spec hash, commit, versions, GPU). Live server (lab/bench/tarabench/live): a web
 process that answers this site only, and a card process that holds the model and runs the tools' recipes in PyTorch
 with the same hook names, streaming progress back in length-prefixed frames. A card process waits in standby with its
-libraries already imported (minutes from the network drive) and no graphics memory, and a saved NF4 copy on Z: spares
-the 19 GB read and the quantising, so a load takes about 90 s on the PC; lab/bench/live_check.py checks it end to
+libraries already imported and no graphics memory, and a saved NF4 copy spares the 19 GB read and the quantising, so a
+load takes about 90 s; lab/bench/live_check.py checks it end to
 end.</p>`,
     }),
     h('h2', null, 'Being honest about what this can find'),
@@ -77,15 +77,15 @@ clears the control's maximum (and, for steering, three standard deviations of it
     h('h2', null, 'How a result is made'),
     h('ol', null,
       h('li', null, 'A spec (a small JSON file in lab/bench/specs) says the model, the question, the data, the doses or layers, and the controls.'),
-      h('li', null, 'The bench runs it on the 3090, taking turns with the other users of the card.'),
+      h('li', null, 'The bench runs it on the graphics card, one job at a time.'),
       h('li', null, 'It writes a pack: arrays, a claim ledger, notes, and how it was made (spec, commit, library versions).'),
       h('li', null, 'Committed packs appear under Results, with the chart that fits their kind.')),
     h('p', null, 'The bench\'s own guide, with the commands for the PC, is ',
       h('a', { href: 'https://github.com/interplanetarycriminal/practiceapp_tara/blob/main/lab/bench/README.md' }, 'lab/bench/README.md'), '.'),
     h('h2', null, 'Compared with neuron-explorer'),
-    h('p', null, 'Lyra\'s neuron-explorer showed what a good neuron browser feels like: every neuron\'s top examples, what pushing it does, and pushes measured against random directions. The lab rebuilds those ideas (there is no licence on the original, so nothing is copied): every neuron\'s strongest and ordinary passages from 25 million tokens of web text, its histogram, co-firing partners, steer lens and steering sweep against random pushes, computed once on the 3090. It adds:'),
+    h('p', null, 'Lyra\'s neuron-explorer showed what a good neuron browser feels like: every neuron\'s top examples, what pushing it does, and pushes measured against random directions. The lab rebuilds those ideas (there is no licence on the original, so nothing is copied): every neuron\'s strongest and ordinary passages from 25 million tokens of web text, its histogram, co-firing partners, steer lens and steering sweep against random pushes, computed once and saved with the site. It adds:'),
     h('ul', null,
-      h('li', null, 'GPT-2 runs on your device, offline, with no server, and Qwen 3.5 9B runs live on your own 3090 with the same tools;'),
+      h('li', null, 'GPT-2 runs on your device, offline, with no server, and Qwen 3.5 9B runs live on your own graphics card with the same tools;'),
       h('li', null, 'ARENA\'s whole toolkit beside the neurons: logit lens, attention and head fingerprints, OV circuits, direct attribution, knock-outs, patching, steering, probes, the layer-7 SAE ARENA uses and Qwen-Scope\'s dictionaries for every layer of the 9B, read live on your own text;'),
       h('li', null, 'search from a word to its neurons or features, by what they write or what pushing them makes GPT-2 say;'),
       h('li', null, 'the bench for models far bigger than GPT-2, with controls and claim ledgers on every result;'),

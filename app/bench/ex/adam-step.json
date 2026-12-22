@@ -1,0 +1,71 @@
+{
+ "id": "adam-step",
+ "idea": "adam",
+ "also": [
+  "rmsprop",
+  "momentum"
+ ],
+ "week": 1,
+ "section": "[0.3]",
+ "minutes": 5,
+ "title": "Give every weight its own ruler",
+ "brief": {
+  "1": "One slope is fifty times steeper than the other. Adam measures how loud each one usually is and divides by it, so both get a sensible stride. Write one step.",
+  "2": "Keep two running averages per weight: m of the slope, v of its square. Both start at zero, so early on they are too small; divide by 1 − b**t to correct. Then step by m over root v.",
+  "3": "m ← β₁m + (1−β₁)g, v ← β₂v + (1−β₂)g², bias-correct both with t starting at 1, then x ← x − lr·m̂/(√v̂ + ε). At t = 1 the step is lr·sign(g)."
+ },
+ "why": "The default optimiser for training transformers, with weight decay moved outside it (AdamW).",
+ "setup": "start = np.array([-4., 1.3])\n_c = np.array([1., 50.])\ndef grad(x):\n    return x * _c\n_X, _Y = np.meshgrid(np.linspace(-4.6, 1.6, 78), np.linspace(-1.9, 1.9, 48))\n_field = np.sqrt(.5 * (_X ** 2 + 50 * _Y ** 2))\ndef ravine(path):\n    return dict(path=path, field=_field, extent=[-4.6, 1.6, -1.9, 1.9])\ndef plain(x, lr, steps):\n    out = [x]\n    for _ in range(steps):\n        x = x - lr * grad(x)\n        out.append(x)\n    return np.array(out)\ndef drive(step, steps=45):\n    x, m, v = start, np.zeros(2), np.zeros(2)\n    out = [x]\n    for t in range(1, steps + 1):\n        x, m, v = step(x, grad(x), m, v, t)\n        out.append(x)\n    return np.array(out)",
+ "starter": "def adam_step(x, g, m, v, t, lr=0.15, b1=0.9, b2=0.99, eps=1e-8):\n    # x, g, m, v: [2]     t counts from 1\n    m = ...\n    v = ...\n    m_hat = ...           # fair versions: undo the slow start from zero\n    v_hat = ...\n    x = ...\n    return x, m, v\n",
+ "solution": "def adam_step(x, g, m, v, t, lr=0.15, b1=0.9, b2=0.99, eps=1e-8):\n    m = b1 * m + (1 - b1) * g\n    v = b2 * v + (1 - b2) * g ** 2\n    m_hat = m / (1 - b1 ** t)\n    v_hat = v / (1 - b2 ** t)\n    x = x - lr * m_hat / (np.sqrt(v_hat) + eps)\n    return x, m, v\n",
+ "checks": [
+  {
+   "name": "the averages remember",
+   "code": "g = np.array([2., -4.])\n_, m, v = adam_step(np.zeros(2), g, np.ones(2), np.ones(2), 5)\nnp.testing.assert_allclose(m, .9 + .1 * g)\nnp.testing.assert_allclose(v, .99 + .01 * g ** 2)",
+   "hint": "m is mostly old m with a little g. v is the same idea with g squared. Return the raw ones, not the hats."
+  },
+  {
+   "name": "first step: same size for all",
+   "code": "x, _, _ = adam_step(np.zeros(2), np.array([.001, 900.]), np.zeros(2), np.zeros(2), 1)\nnp.testing.assert_allclose(x, -.15, rtol=1e-3)",
+   "hint": "At t = 1 a tiny slope and a huge one should both move by lr. If not, the hats are missing: divide by 1 - b ** t."
+  },
+  {
+   "name": "a flat slope is safe",
+   "code": "x, _, _ = adam_step(np.ones(2), np.zeros(2), np.zeros(2), np.zeros(2), 1)\nassert np.all(np.isfinite(x)), 'zero divided by zero'",
+   "hint": "eps goes outside the square root, added at the end, so nothing is divided by zero."
+  },
+  {
+   "name": "the whole walk matches",
+   "code": "np.testing.assert_allclose(drive(adam_step), ref.drive(ref.adam_step))",
+   "hint": "Check each line against the brief, and that x moves against the slope."
+  }
+ ],
+ "shows": [
+  {
+   "title": "plain steps, as big as they dare",
+   "given": "ravine(plain(start, .036, 45))",
+   "kind": "plane",
+   "note": "The steep side sets the speed limit for everyone.",
+   "rows": null,
+   "cols": null,
+   "range": null
+  },
+  {
+   "title": "your Adam",
+   "mine": "ravine(drive(adam_step))",
+   "want": "ravine(drive(adam_step))",
+   "kind": "plane",
+   "note": "Both directions close in at the same pace, so the walk cuts across the valley.",
+   "rows": null,
+   "cols": null,
+   "range": null
+  }
+ ],
+ "hints": [
+  "Four small lines, then one step. m and v are running averages: mostly old, a little new.",
+  "The hats divide by 1 - b1 ** t and 1 - b2 ** t. They matter only early on.",
+  "x = x - lr * m_hat / (np.sqrt(v_hat) + eps)."
+ ],
+ "torch": "opt = torch.optim.AdamW(model.parameters(), lr=3e-4, betas=(0.9, 0.99), weight_decay=0.01)",
+ "then": "Multiply every slope by 1000. How much does Adam's path change?"
+}

@@ -1,6 +1,6 @@
 /* lab/ui/app.js: the lab's shell. Hash routes:
      #today                      this week's mission, the newest results, the river map
-     #tools  #tool/<id>?...      the live tools, on GPT-2 in this browser or Qwen 3.5 9B on the 3090 (parameters ride
+     #tools  #tool/<id>?...      the live tools, on GPT-2 in this browser or Qwen 3.5 9B on the graphics card (parameters ride
                                  in the URL, so a mission is a link)
      #results  #results/<id>     result packs from the bench (lab/findings)
      #missions  #missions/week-N
@@ -67,9 +67,9 @@ async function today() {
   const wrap = h('div.wrap', null,
     h('h1', null, h('span.tape', null, 'The Lab')),
     h('p.lede', null, engine.remote
-      ? `A real language model you can take apart: ${CFG.name}, running on your PC's 3090 (the model button at the top switches to GPT-2 in this browser), and results from the bench. Every number on these pages was computed; none was drawn by hand.`
-      : 'A real language model you can take apart in your browser, and results from bigger models run on the 3090. Every number on these pages was computed; none was drawn by hand.'),
-    h('div.spread', null, h('h2', null, `This week · W${w} · ${wk.title}`), h('a.small', { href: `#missions/week-${w}` }, `All week ${w} missions →`)),
+      ? `A real language model you can take apart: ${CFG.name}, running on your PC's graphics card (the model button at the top switches to GPT-2 in this browser), and results from the bench. Every number on these pages was computed; none was drawn by hand.`
+      : 'A real language model you can take apart in your browser, and results from bigger models run on a 24 GB graphics card. Every number on these pages was computed; none was drawn by hand.'),
+    h('div.spread', null, h('h2', null, `Your week · W${w} · ${wk.title}`), h('a.small', { href: `#missions/week-${w}` }, `All week ${w} missions →`)),
     ms.length ? h('div.grid2', null, ms.slice(0, 2).map((m) => missionCard(m))) : h('p.muted', null, 'No mission this week.'),
     h('div.spread', null, h('h2', null, 'Latest results'), h('a.small', { href: '#results' }, 'All results →')),
     res,
@@ -96,7 +96,7 @@ function toolsView() {
   view.appendChild(h('div.wrap', null,
     h('h1', null, 'Tools'),
     h('p.lede', null, engine.remote
-      ? `Twelve instruments for ${CFG.name}, each pinned where it looks inside the model. They run on your PC's 3090 through the lab server; the model button at the top switches to GPT-2 in this browser.`
+      ? `Twelve instruments for ${CFG.name}, each pinned where it looks inside the model. They run on your PC's graphics card through the lab server; the model button at the top switches to GPT-2 in this browser.`
       : 'Twelve instruments for GPT-2 small, each pinned where it looks inside the model. They run on this device after one 133 MB download.'),
     riverBlock(),
     h('h2', null, 'Every tool'),
@@ -151,7 +151,7 @@ function missionCard(m) {
   });
   if (m.nodes && m.nodes.length) nodeIndex().then((N) => {
     const links = card.querySelector('.links');
-    for (const id of m.nodes) if (N[id]) links.appendChild(h('a', { href: `../index.html#map/node=${encodeURIComponent(id)}` }, N[id].label));
+    for (const id of m.nodes) if (N[id]) links.appendChild(h('a', { href: `../index.html#idea/${encodeURIComponent(id)}` }, N[id].label));
     const f = m.nodes.map((id) => N[id]).find((n) => n && n.film);
     if (f) links.appendChild(h('a', { href: '../intuition/' + f.film }, '▶ film'));
   });
@@ -170,9 +170,9 @@ function missionsView(part) {
       engine.remote ? ` The answers were checked on GPT-2 small; the tools now run on ${CFG.name}, so expect its own numbers.` : ''),
     h('nav.weekstrip', { 'aria-label': 'TARA weeks' }, WEEKS.map((wk) => h('a', {
       href: `#missions/week-${wk.n}`, 'aria-current': wk.n === w ? 'true' : 'false', class: wk.n === now ? 'now' : null,
-      title: `Week ${wk.n}: ${wk.title}${wk.n === now ? ' (this week)' : ''}` }, 'W' + wk.n))),
+      title: `Week ${wk.n}: ${wk.title}${wk.n === now ? ' (your week)' : ''}` }, 'W' + wk.n))),
     h('h2', null, `Week ${w} · ${WEEKS[w].title}`),
-    h('p.muted', null, WEEKS[w].topic + (w === now ? ' · this week' : '')),
+    h('p.muted', null, WEEKS[w].topic + (w === now ? ' · your week' : '')),
     h('div.grid2', null, missionsFor(w).map(missionCard))));
 }
 

@@ -3,7 +3,7 @@
    Two engines behind one facade:
      GPT-2 small, in this browser (core/client.js). The weights are 133 MB, so nothing downloads until the reader says
        so; then they live in the browser's cache storage and the lab works offline.
-     Qwen 3.5 9B, on the PC's 3090 (core/remote.js), through the live lab server (lab/bench/serve.py) on this computer.
+     Qwen 3.5 9B, on the PC's graphics card (core/remote.js), through the live lab server (lab/bench/serve.py) on this computer.
        The page asks the server only once the reader has picked it, so a phone never pings its own localhost.
 
    CFG is the chosen model's shape. Tools read it when they mount, and the page re-mounts the open tool on a switch
@@ -24,7 +24,7 @@ export const GPT2 = {
 
 const kinds9 = range(32).map((l) => (l % 4 === 3 ? 'attention' : 'linear'));
 export const QWEN9 = {
-  id: 'qwen3.5-9b', name: 'Qwen 3.5 9B', short: 'Qwen 9B', where: '3090', place: "on your PC's 3090",
+  id: 'qwen3.5-9b', name: 'Qwen 3.5 9B', short: 'Qwen 9B', where: '3090', place: "on your PC's graphics card",
   blurb: '9 billion parameters, 32 layers: 8 of attention, 24 of Gated DeltaNet. Held in 4-bit by the lab server on the PC.',
   L: 32, H: 32, D: 4096, M: 12288, V: 248320, heads: kinds9.map((k) => (k === 'attention' ? 16 : 32)),
   dh: kinds9.map((k) => (k === 'attention' ? 256 : 128)), kinds: kinds9, attnLayers: range(32).filter((l) => l % 4 === 3),
@@ -42,7 +42,7 @@ const listeners = new Set();
 let active = lab, offActive = null, booted = null, loading = null;
 const tokCache = new Map();
 
-/* lab/checks point the 3090 entry at a test server: localStorage 'tara.lab.dev' = {"url": ..., "model": "tiny-qwen3.5"} */
+/* lab/checks point the graphics card entry at a test server: localStorage 'tara.lab.dev' = {"url": ..., "model": "tiny-qwen3.5"} */
 const DEV = store.get('tara.lab.dev', null);
 
 function remoteFor(id) {
@@ -88,7 +88,7 @@ export const engine = {
     return booted;
   },
 
-  /* GPT-2: load without downloading when the weights are already here. The 3090: ask the server what it holds. */
+  /* GPT-2: load without downloading when the weights are already here. The graphics card: ask the server what it holds. */
   async warm() {
     const p = await this.boot();
     if (!engine.remote && p.cached && !loading) loading = lab.load({ allowDownload: false }).catch((e) => { loading = null; throw e; });
@@ -165,9 +165,9 @@ const EXPECT = 90;               // the 9B from its 4-bit copy on the PC; the se
 
 function remoteLine(s, n) {
   return {
-    connecting: `${n}: connecting…`, offline: `${n}: server not running`, idle: `${n}: asleep on the 3090`,
+    connecting: `${n}: connecting…`, offline: `${n}: server not running`, idle: `${n}: asleep on the graphics card`,
     loading: `${n}: loading ${s.elapsed ? clock(s.elapsed) : '…'}`, waiting: `${n}: waiting for the card`,
-    ready: `${n} ready · 3090`, error: `${n}: error`,
+    ready: `${n} ready · graphics card`, error: `${n}: error`,
   }[s.state] || n;
 }
 
@@ -184,7 +184,7 @@ export function waitLine(s = active.status) {
   if (engine.remote) {
     if (s.state === 'offline' || s.state === 'connecting') return `Waiting for the lab server on this computer; this run starts once ${CFG.name} answers.`;
     if (s.state === 'waiting') return s.note || 'Waiting for the graphics card: another job is using it. This run starts by itself.';
-    if (s.state === 'loading') return `${CFG.name} is loading onto the 3090 (${clock(s.elapsed || 0)} of about ${about(s.expect || EXPECT)}); this run starts by itself.`;
+    if (s.state === 'loading') return `${CFG.name} is loading onto the graphics card (${clock(s.elapsed || 0)} of about ${about(s.expect || EXPECT)}); this run starts by itself.`;
     return `Waiting for ${CFG.name}; this run starts by itself.`;
   }
   return s.state === 'needs-download' || s.state === 'idle'
@@ -195,9 +195,9 @@ export function waitLine(s = active.status) {
 /* ---------------------------------------------------------------- the engine card */
 
 const SERVER_HELP = () => h('details.more', null, h('summary', null, 'How the lab server works'),
-  h('p.small', null, `${CFG.name} is too big for a browser, so a small server on the PC holds it on the 3090 and answers this page at ${LIVE_URL}. `,
+  h('p.small', null, `${CFG.name} is too big for a browser, so a small server on the PC holds it on the graphics card and answers this page at ${LIVE_URL}. `,
     'It uses no graphics memory until a tool asks for the model, takes turns with ComfyUI through the studio\'s GPU lock, and hands the card back after 20 minutes without requests.'),
-  h('p.small', null, 'To start it by hand, run ', h('code', null, 'lab\\bench\\serve.py'), ' from the practiceapp_tara folder with the lab\'s Python on Z: (the command is at the top of that file).'),
+  h('p.small', null, 'To start it by hand, run ', h('code', null, 'lab\\bench\\serve.py'), ' from the practiceapp_tara folder with the lab\'s Python (the command is at the top of that file).'),
   h('p.small', null, 'If Chrome or Edge asks whether this site may connect to apps or devices on this computer, choose Allow: that is how the page reaches the server. It only works on the PC itself; on a phone, use GPT-2.'));
 
 function remoteCard(el, s, compact, retry) {
@@ -208,20 +208,20 @@ function remoteCard(el, s, compact, retry) {
       s.note ? h('div.muted.small', null, s.note) : null));
   } else if (s.state === 'offline') {
     mount(el, h('div.engine-card', null,
-      h('div.engine-title', null, `${n} runs on your PC's 3090, and this page can't reach it`),
-      compact ? null : h('p', null, 'The lab server on this computer is not answering. Open the Lab on the PC with the 3090, check the server is running there, then check again. Everything else in the Lab works on GPT-2 here.'),
+      h('div.engine-title', null, `${n} runs on your PC's graphics card, and this page can't reach it`),
+      compact ? null : h('p', null, 'The lab server on this computer is not answering. Open the Lab on the PC with the graphics card, check the server is running there, then check again. Everything else in the Lab works on GPT-2 here.'),
       h('div.row', null, h('button.btn.primary', { type: 'button', onclick: retry }, 'Check again'), gpt2),
       compact ? null : SERVER_HELP()));
   } else if (s.state === 'loading') {
     const frac = s.expect ? Math.min(0.97, (s.elapsed || 0) / s.expect) : 0;
-    const what = s.phase === 'starting' ? 'Starting the lab server\'s graphics card process' : s.phase === 'measuring' ? 'Measuring the stream\'s typical size (once)' : `Loading ${n} onto the 3090`;
+    const what = s.phase === 'starting' ? 'Starting the lab server\'s graphics card process' : s.phase === 'measuring' ? 'Measuring the stream\'s typical size (once)' : `Loading ${n} onto the graphics card`;
     mount(el, h('div.engine-card', null,
       h('div.engine-title', null, what),
       h('div.progress', null, h('span', { style: { width: Math.round(frac * 100) + '%' } })),
-      h('div.muted.small', null, `${clock(s.elapsed || 0)} of about ${about(s.expect || EXPECT)}. ${(s.elapsed || 0) > (s.expect || EXPECT) ? 'Taking longer than usual: the server may have just started (it imports its libraries first), or a render on the 3090 is slowing it.' : 'It stays loaded while you work and leaves the card after 20 idle minutes.'}`)));
+      h('div.muted.small', null, `${clock(s.elapsed || 0)} of about ${about(s.expect || EXPECT)}. ${(s.elapsed || 0) > (s.expect || EXPECT) ? 'Taking longer than usual: the server may have just started (it imports its libraries first), or another program on the graphics card is slowing it.' : 'It stays loaded while you work and leaves the card after 20 idle minutes.'}`)));
   } else if (s.state === 'waiting') {
     mount(el, h('div.engine-card', null, h('div.engine-title', null, 'Waiting for the graphics card'),
-      h('p', null, s.note ? cap(s.note.replace(/^Waiting for the graphics card: /, '')) : 'Another job is using the 3090 (a ComfyUI render, say). This starts by itself once it is free.'),
+      h('p', null, s.note ? cap(s.note.replace(/^Waiting for the graphics card: /, '')) : 'Another job is using the graphics card (another program, say). This starts by itself once it is free.'),
       h('div.progress.indeterminate', null, h('span')),
       compact ? null : h('div.row', null, gpt2)));
   } else if (s.state === 'error') {
@@ -229,7 +229,7 @@ function remoteCard(el, s, compact, retry) {
       h('p', null, s.error || 'Unknown error'),
       h('div.row', null, h('button.btn', { type: 'button', onclick: retry }, 'Try again'), gpt2)));
   } else {
-    mount(el, h('div.engine-card', null, h('div.engine-title', null, `Waking ${n} on your 3090…`),
+    mount(el, h('div.engine-card', null, h('div.engine-title', null, `Waking ${n} on your graphics card…`),
       h('div.progress.indeterminate', null, h('span'))));
   }
 }
@@ -279,7 +279,7 @@ export function needModel(el, { compact = false } = {}) {
   });
 }
 
-/* After the first load, for the 3090: shows the model's card in el again whenever the model is not ready (loading
+/* After the first load, for the graphics card: shows the model's card in el again whenever the model is not ready (loading
    after the server let it go, waiting for another job's turn on the card, the server gone) and hides it once it is.
    The listener drops itself when el leaves the page. */
 export function trackModel(el) {
@@ -311,7 +311,7 @@ export function engineChip(el) {
   mount(el, btn, menu);
   el.classList.add('model-pick');
 
-  /* each model's own state: GPT-2's engine in this tab, and a 3090 model's once the page has asked the server */
+  /* each model's own state: GPT-2's engine in this tab, and a graphics-card model's once the page has asked the server */
   const line = (m) => {
     const s = m.where === 'browser' ? lab.status : remotes.has(m.id) ? remotes.get(m.id).status : null;
     if (!s) return '';

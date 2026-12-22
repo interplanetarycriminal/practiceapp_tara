@@ -1,0 +1,94 @@
+{
+ "id": "top-p-raffle",
+ "idea": "top-p-sampling",
+ "also": [
+  "temperature",
+  "sampling",
+  "top-k-sampling"
+ ],
+ "week": 2,
+ "section": "[1.1]",
+ "minutes": 5,
+ "title": "Trim the raffle before the draw",
+ "brief": {
+  "1": "The model gives every word some tickets. Sharpen or soften the odds, then keep only the biggest piles until they cover 90 percent, and hand all the tickets to those.",
+  "2": "Divide logits by the temperature and softmax. Sort, add up from the top, and keep words until the running total reaches p. The word that crosses the line stays. Then renormalise.",
+  "3": "Nucleus sampling: keep the smallest set with mass ≥ p. The test is on the cumulative mass before each word, so the crossing token is included and at least one always survives."
+ },
+ "why": "Run once per generated token by nearly every chat model you have used.",
+ "setup": "words = [\"mat\", \"sofa\", \"moon\", \"roof\", \"floor\", \"spoon\", \"tax\"]\nlogits = np.array([3.0, 2.3, .2, 1.5, 2.0, -.4, -1.5])\ndef softmax(z):\n    e = np.exp(z - z.max())\n    return e / e.sum()",
+ "starter": "def nucleus(logits, temperature, p):\n    # logits: [vocab]  ->  probabilities: [vocab], zero for the words that were cut\n    probs = softmax(...)                 # temperature goes in here\n    order = np.argsort(-probs)           # word numbers, most likely first\n    before = np.cumsum(probs[order]) - probs[order]     # tickets already taken, above each word\n    keep = ...                           # which word numbers stay\n    out = np.zeros_like(probs)\n    out[keep] = ...\n    return ...                           # shared out to 1 again\n",
+ "solution": "def nucleus(logits, temperature, p):\n    probs = softmax(logits / temperature)\n    order = np.argsort(-probs)\n    before = np.cumsum(probs[order]) - probs[order]\n    keep = order[before < p]\n    out = np.zeros_like(probs)\n    out[keep] = probs[keep]\n    return out / out.sum()\n",
+ "checks": [
+  {
+   "name": "still adds up to one",
+   "code": "np.testing.assert_allclose(nucleus(logits, 1., .9).sum(), 1)",
+   "hint": "After cutting, some tickets are gone. Divide by what is left."
+  },
+  {
+   "name": "the long tail is gone",
+   "code": "o = nucleus(logits, 1., .9)\nassert o[5] == 0 and o[6] == 0",
+   "hint": "spoon and tax come after 90 percent is already taken, so they get 0."
+  },
+  {
+   "name": "the one that crosses stays",
+   "code": "o = nucleus(np.log(np.array([.5, .3, .2])), 1., .6)\nnp.testing.assert_allclose(o, [.625, .375, 0])",
+   "hint": "Keep a word if the total before it is under p. That way the word that crosses the line is kept, and there is always at least one."
+  },
+  {
+   "name": "cold means sharper",
+   "code": "assert nucleus(logits, .5, .9)[0] > nucleus(logits, 1., .9)[0] > nucleus(logits, 2., .9)[0]",
+   "hint": "Divide the logits by the temperature before the softmax."
+  }
+ ],
+ "shows": [
+  {
+   "title": "all the tickets",
+   "given": "softmax(logits)",
+   "kind": "bars",
+   "note": "The cat sat on the …",
+   "cols": [
+    "mat",
+    "sofa",
+    "moon",
+    "roof",
+    "floor",
+    "spoon",
+    "tax"
+   ],
+   "range": [
+    0,
+    0.56
+   ],
+   "rows": null
+  },
+  {
+   "title": "after your trim, a little cold",
+   "mine": "nucleus(logits, .8, .9)",
+   "want": "nucleus(logits, .8, .9)",
+   "kind": "bars",
+   "note": "The long tail is gone and its tickets went to the words that stayed.",
+   "cols": [
+    "mat",
+    "sofa",
+    "moon",
+    "roof",
+    "floor",
+    "spoon",
+    "tax"
+   ],
+   "range": [
+    0,
+    0.56
+   ],
+   "rows": null
+  }
+ ],
+ "hints": [
+  "Temperature: divide the logits. Cutting: compare what came before with p.",
+  "before < p is a yes or no in sorted order. order[...] turns it back into word numbers.",
+  "keep = order[before < p], out[keep] = probs[keep], return out / out.sum()."
+ ],
+ "torch": "probs, order = (logits / temperature).softmax(-1).sort(descending=True)\nprobs[probs.cumsum(-1) - probs >= p] = 0\nnext_token = order[torch.multinomial(probs, 1)]       # multinomial renormalises for you",
+ "then": "Set p to 0.01. What does the model turn into?"
+}

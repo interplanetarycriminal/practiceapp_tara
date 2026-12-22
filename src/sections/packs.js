@@ -30,7 +30,7 @@
     { slug: 'week-10', label: 'Week 6',  title: 'Policy Gradients, PPO and RLHF',      sub: '[2.2.2] VPG · [2.3] PPO · [2.4] RLHF' },
     { slug: 'week-11', label: 'Weeks 7–9', title: 'Eval Design and Inspect',           sub: '[3.1]–[3.3] in depth · [3.4] agents and [3.5] AI control in brief' },
     { slug: 'alignment-science',    label: 'Weeks 10–11', title: 'Model Organisms and Open Problems', sub: '[4.1]–[4.5] alignment science · capstone quarry' },
-    { slug: 'capstone-weeks-12-14', label: 'Weeks 12–14', title: 'Three Saturdays and a Talk',        sub: 'project phase · final presentation 12 Dec' }
+    { slug: 'capstone-weeks-12-14', label: 'Weeks 12–14', title: 'Three Build Days and a Talk',       sub: 'project phase · the final presentation' }
   ];
 
   /* weeks = TARA weeks (fallback; live from calendar.md via APP.weeksOfDemo) */
@@ -262,7 +262,7 @@
     '  var q2=h.match(/^q=(.*)$/);    if(q2) return "#map/q="+q2[1];',
     /*    an in-page anchor that actually exists here always wins */
     '  if(hasId(h)||hasId(decodeURIComponent(h))) return null;',
-    '  if(/^(today|plan|packs|demos|map|cases|drill|sprint|manual)(\\/|$)/.test(h)) return "#"+h;',
+    '  if(/^(today|weeks|practice|path|idea|recall|build|library|plan|packs|demos|map|cases|drill|sprint|manual)(\\/|$)/.test(h)) return "#"+h;',
     '  if(/^(week-|demo-week-|demo\\/)/.test(h)) return "#"+h;',
     '  return null;',
     '};',
@@ -567,7 +567,7 @@
   }
 
   /* The first h2/h3 whose text holds the anchor's word(s), any case:
-     "primer" finds "Saturday primer". null when none does. */
+     "primer" finds "The primer". null when none does. */
   function headingFor(d, id) {
     var words = '';
     try { words = decodeURIComponent(String(id)); } catch (e) { words = String(id); }
@@ -746,7 +746,7 @@
     headingIndex: headingIndex, strip: strip, score: score, cap: cap,
     /* every framed section renders the same two-part shell.
        opts.opener (V2): the back pill returns where the section was opened from
-       (the Library, Today, a Weeks step), by stepping back in history, and says
+       (the library's front page, a pack, a case), by stepping back in history, and says
        so ("← Library"); opened from nowhere (a deep link), it goes to the Library. */
     scaffold: function (el, opts) {
       if (el.__built) return el.__built;
@@ -759,7 +759,7 @@
       bar.className = 'app-fr-bar';
       var back = document.createElement('a');
       back.className = 'app-fr-back';
-      back.href = opts.backHash || '#today';
+      back.href = opts.backHash || '#library';
       back.textContent = opts.backLabel || 'Back';
       if (opts.opener && window.TARA_SHELL === 'v2' && APP.entry) {
         back.setAttribute('data-v2-opener', '1');
@@ -978,7 +978,8 @@
 
   APP.registerSection({
     id: SEC,
-    title: 'Packs',
+    title: 'Study packs',
+    titleOf: function (route) { var r = parse(route), p = r.slug && fk().PACK_BY[r.slug]; return p ? fk().packLabel(r.slug) + ' · ' + p.title : null; },
     navOrder: 30,
     mount: mount,
     search: search,

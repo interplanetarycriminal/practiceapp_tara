@@ -45,7 +45,7 @@ after the first.</p>`,
 attention with 16 heads, and only those have a pattern to draw, so only they are on this page. The other 24 layers are
 Gated DeltaNet: instead of looking back at every earlier token, each of its 32 heads keeps a running memory (a small
 matrix) that every token updates and reads, so there is no "who looks at whom" table to show. The habits measured
-here (previous token, induction, resting on the first token) are computed live on the 3090 from random tokens
+here (previous token, induction, resting on the first token) are computed live on the graphics card from random tokens
 repeated twice, since no list of named heads exists for this model.</p>`,
   why: {
     1: `<p>Induction heads are the first circuit most people meet in mechanistic interpretability, and they matter: they
@@ -218,7 +218,7 @@ export function mount(el, meta, api) {
     } finally { page.result.classList.remove('busy'); }
   }, 350);
 
-  const label = gpt2 ? 'Recompute on this device' : 'Measure again on the 3090';
+  const label = gpt2 ? 'Recompute on this device' : 'Measure again on the graphics card';
   const reBtn = h('button.btn.small.ghost', { type: 'button' }, label);
   async function measure() {
     reBtn.disabled = true; reBtn.textContent = gpt2 ? 'Recomputing… (about 10 seconds on a processor)' : 'Measuring…';

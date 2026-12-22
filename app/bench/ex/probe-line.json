@@ -1,0 +1,56 @@
+{
+ "id": "probe-line",
+ "idea": "linear-probe",
+ "also": [
+  "linear-representation-hypothesis"
+ ],
+ "week": 4,
+ "section": "[1.3.1]",
+ "minutes": 4,
+ "title": "Draw one line between true and false",
+ "brief": {
+  "1": "Every dot is what the model was thinking while reading a sentence. Some sentences were true, some false. Find the arrow from the false crowd to the true crowd, and cut halfway.",
+  "2": "Take the mean of each group. The probe's direction is one mean minus the other. Place the boundary at the midpoint, so a positive score means true.",
+  "3": "Difference of means: w = μ₁ − μ₀, b = −w·(μ₀ + μ₁)/2. Ignores covariance, so it is not the best classifier, but its direction is often the better one to intervene with."
+ },
+ "why": "The simplest lie detector you can build on a model's insides, and a hard one to beat.",
+ "setup": "_rng = np.random.default_rng(14)\nis_true = np.array([0, 1] * 35)\nacts = _rng.normal(size=(70, 2)) * np.array([.75, .5]) + np.where(is_true[:, None] == 1, [1.5, .9], [-1.1, -.7])\ndef view(probe):\n    w, b = probe(acts, is_true)\n    w = np.asarray(w, float); b = float(b)\n    mid = -b * w / (w @ w)\n    side = np.array([-w[1], w[0]]) / np.linalg.norm(w)\n    return dict(points=acts, group=is_true, lines=np.array([[mid - side * 6, mid + side * 6]]), arrows=np.array([w]), extent=[-3.4, 3.9, -2.4, 2.6])",
+ "starter": "def probe(acts, is_true):\n    # acts: [sentence, d]    is_true: [sentence], 1 or 0\n    # the probe says \"true\" when  acts @ w + b  is above zero\n    w = ...           # [d]\n    b = ...           # one number\n    return w, b\n",
+ "solution": "def probe(acts, is_true):\n    yes = acts[is_true == 1].mean(axis=0)\n    no = acts[is_true == 0].mean(axis=0)\n    w = yes - no\n    b = -w @ (yes + no) / 2\n    return w, b\n",
+ "checks": [
+  {
+   "name": "the arrow points to true",
+   "code": "w, b = probe(acts, is_true)\nassert np.shape(w) == (2,)\nnp.testing.assert_allclose(w, acts[is_true == 1].mean(0) - acts[is_true == 0].mean(0))",
+   "hint": "Mean of the true ones minus mean of the false ones. Average over sentences, axis 0."
+  },
+  {
+   "name": "the cut is half way",
+   "code": "w, b = probe(acts, is_true)\nm = (acts[is_true == 1].mean(0) + acts[is_true == 0].mean(0)) / 2\nnp.testing.assert_allclose(m @ w + b, 0, atol=1e-9)",
+   "hint": "At the midpoint the score should be exactly zero, so b is minus w dot midpoint."
+  },
+  {
+   "name": "most dots fall on their side",
+   "code": "w, b = probe(acts, is_true)\nassert (((acts @ w + b) > 0) == is_true).mean() > .95",
+   "hint": "If nearly all are on the wrong side, the arrow is backwards."
+  }
+ ],
+ "shows": [
+  {
+   "title": "your probe",
+   "mine": "view(probe)",
+   "want": "view(probe)",
+   "kind": "plane",
+   "note": "The arrow is the direction. The line is where the probe cannot decide.",
+   "rows": null,
+   "cols": null,
+   "range": null
+  }
+ ],
+ "hints": [
+  "Two averages, one per crowd.",
+  "acts[is_true == 1] picks the true rows. Average them over axis 0.",
+  "w = yes - no, and b = -w @ (yes + no) / 2."
+ ],
+ "torch": "w = acts[labels == 1].mean(0) - acts[labels == 0].mean(0)\nb = -(w @ (acts[labels == 1].mean(0) + acts[labels == 0].mean(0))) / 2",
+ "then": "Stretch both crowds sideways, along the line. Does difference of means still pick the best cut?"
+}

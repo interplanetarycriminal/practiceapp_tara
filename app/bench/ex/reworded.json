@@ -1,0 +1,89 @@
+{
+ "id": "reworded",
+ "idea": "eval-prompt-engineering",
+ "also": [
+  "variance-prompt"
+ ],
+ "week": 7,
+ "section": "[3.1]",
+ "minutes": 4,
+ "title": "Same question, five wordings",
+ "brief": {
+  "1": "Ask the same questions in five different wordings. If the score jumps about, you are measuring your wording as much as the model.",
+  "2": "From a grid of hits and misses, get the score for each wording, and the share of questions whose result flips depending on how they were asked.",
+  "3": "Prompt sensitivity: per-template accuracy, plus the fraction of items that are not unanimous across templates. Items are paired, so the wobble is due to wording and not sampling."
+ },
+ "why": "A robustness table every eval write-up needs. One prompt gives you one draw from this grid.",
+ "setup": "import numpy as np\nrng = np.random.default_rng(9)\nease = np.sort(rng.normal(0.9, 2.2, size=40))[::-1]\nwording = np.array([0.9, 0.2, 0.0, -0.8, -1.9])\nright = (ease[None, :] + wording[:, None] + 0.35 * rng.normal(size=(5, 40)) > 0).astype(float)",
+ "starter": "def wobble(right):\n    # right: [wordings, questions], 1.0 where the model got it, 0.0 where not\n    # return two things:\n    #   score: [wordings], the share it got with each wording\n    #   flips: one number, the share of questions where the wordings disagree\n    ...",
+ "solution": "def wobble(right):\n    score = right.mean(axis=1)\n    ever, always = right.max(axis=0), right.min(axis=0)\n    flips = (ever != always).mean()\n    return score, flips",
+ "checks": [
+  {
+   "name": "A score for each wording",
+   "code": "s, f = wobble(right)\nassert np.shape(s) == (5,)\nassert np.allclose(s, right.sum(1) / 40)",
+   "hint": "Average along the questions (axis=1), so five wordings give five scores."
+  },
+  {
+   "name": "Steady model, no flips",
+   "code": "m = np.tile([1.0, 0.0, 1.0, 0.0], (5, 1))\nassert np.isclose(wobble(m)[1], 0)",
+   "hint": "A question it always gets, or never gets, has not flipped. Only count questions where the wordings disagree."
+  },
+  {
+   "name": "Even one flip counts",
+   "code": "m = np.ones((5, 4)); m[2, 1] = 0\nassert np.isclose(wobble(m)[1], 0.25)",
+   "hint": "For each question ask: did any wording get it, and did every wording get it? If those differ, it flipped."
+  },
+  {
+   "name": "Flips hide behind equal scores",
+   "code": "m = np.array([[1.0, 0.0], [0.0, 1.0]])\ns, f = wobble(m)\nassert np.allclose(s, 0.5) and np.isclose(f, 1.0)",
+   "hint": "Two wordings can score the same and still disagree on every question. Count flips question by question, not from the scores."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Every answer",
+   "given": "right",
+   "kind": "heat",
+   "rows": [
+    "friendly",
+    "plain",
+    "formal",
+    "terse",
+    "as a quiz"
+   ],
+   "cols": null,
+   "range": [
+    0,
+    1
+   ],
+   "note": "Each column is one question, easy on the left. The ragged edge in the middle is where the wording decides."
+  },
+  {
+   "title": "Score by wording, then the share that flips",
+   "mine": "np.append(*wobble(right))",
+   "want": "np.append(*wobble(right))",
+   "kind": "bars",
+   "rows": null,
+   "cols": [
+    "friendly",
+    "plain",
+    "formal",
+    "terse",
+    "as a quiz",
+    "FLIPS"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "Same model, same questions. Whichever wording you happened to choose would have been your headline."
+  }
+ ],
+ "hints": [
+  "The two answers look along different directions of the grid. Which one goes along rows, which one down columns?",
+  "A question flipped if its column has both a 1 and a 0 in it. So its largest and smallest values differ.",
+  "score = right.mean(axis=1). flips = (right.max(axis=0) != right.min(axis=0)).mean()."
+ ],
+ "torch": "@task\ndef my_eval(template: str = \"plain\"):          # Inspect: run it once per wording\n    return Task(dataset=ds, solver=[prompt_template(TEMPLATES[template]), generate()],\n                scorer=match())\n# inspect eval my_eval.py -T template=terse",
+ "then": "Add five more wordings. Can the share of flips go down?"
+}

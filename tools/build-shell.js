@@ -1,35 +1,23 @@
 #!/usr/bin/env node
 'use strict';
-/* tools/build-shell.js — builds TARA V2's shell beside V1.
+/* tools/build-shell.js: builds the library, the long-form reader the app embeds.
  *
- *   node tools/build-shell.js                 -> next.html (the preview)
- *   node tools/build-shell.js --out index.html -> index.html (only at the switch;
- *                                                 V1 must already be classic.html)
- *   --skip-broken   leave out (with a warning) a JS module that does not parse,
- *                   instead of failing. For use while other builders are mid-edit.
- *   node tools/build-shell.js --check          writes nothing; exit 1 when the built
- *                   V2 is out of step with V1's document (run it after build-site.js,
- *                   before a deploy): <out>'s payload manifest differs from V1's, or
- *                   sw.js does not precache <out>, or its payload list is stale.
+ *   node tools/build-shell.js            write everything below
+ *   node tools/build-shell.js --check    write nothing; exit 1 when what is on disk is out of step
  *
- * Emits (see src/V2-CONTRACT.md, "Build"):
- *   <out>                      the V2 document
- *   shell/app.<hash>.css       brand + V1 shell/section css + src/v2/*.css
- *   shell/app.<hash>.js        V1 shell/section modules + src/v2/*.js, one IIFE each
- *   shell/paths.<hash>.json    copy of data/paths.json, when it exists
- *   shell/manifest.<hash>.json the preview's web app manifest (next.html only)
+ * Emits
+ *   library.html               the document (from src/shell/library.tpl.html)
+ *   next.html                  a redirect, for links to the address the library had before
+ *   shell/app.<hash>.css       brand + src/shell, src/sections and src/v2 css
+ *   shell/app.<hash>.js        the modules, one IIFE each
+ *   shell/brand-scoped.css     the brand for pages that keep their own :root tokens
  *   shell/fonts/*, shell/img/* copies of src/brand/fonts/ and src/brand/img/
- *   sw.js                      from tools/sw.tpl.js; precaches V1 and V2, and
- *                              carries the payload list its activate trims to
  *
- * window.__MANIFEST (the 76 payloads) is read out of V1's document: index.html,
- * or classic.html once V1 has moved there. The payload files themselves are
- * V1's assets/*.gz, shared, never rewritten.
+ * window.__MANIFEST (which assets/*.gz file holds which payload) is read out of classic.html; the
+ * payload files themselves are written by tools/timeless.js and never touched here.
  *
- * Node >= 18, no dependencies, no network. Deterministic: same inputs -> same
- * bytes (no timestamps in any output; file lists are sorted). Fails loudly: a
- * missing required input, an unparsable JS module or paths.json, a payload file
- * that is not on disk, a template marker that is gone -> exit 1 with a reason.
+ * Node >= 18, no dependencies, no network. Deterministic: same inputs, same bytes. Fails loudly:
+ * a missing input, a module that does not parse, a payload that is not on disk -> exit 1.
  */
 
 const fs = require('fs');
@@ -47,38 +35,20 @@ function die(msg) {
 const warnings = [];
 function warn(m) { warnings.push(m); }
 
-function argVal(name, dflt) {
-  const i = args.indexOf(name);
-  if (i === -1) return dflt;
-  const v = args[i + 1];
-  if (!v || v.indexOf('--') === 0) die(name + ' needs a value');
-  return v;
-}
-const KNOWN = new Set(['--out', '--skip-broken', '--quiet', '--check']);
-for (let i = 0; i < args.length; i++) {
-  if (args[i].indexOf('--') === 0 && !KNOWN.has(args[i])) die('unknown option ' + args[i]);
-  if (args[i] === '--out') i++;
-}
-const OUT = argVal('--out', 'next.html');
-const SKIP_BROKEN = args.indexOf('--skip-broken') >= 0;
 const QUIET = args.indexOf('--quiet') >= 0;
 const CHECK = args.indexOf('--check') >= 0;
-if (!/^[A-Za-z0-9._-]+\.html$/.test(OUT)) die('--out must be a plain file name ending in .html, got ' + OUT);
-
-const AT_SWITCH = OUT === 'index.html';
-/* V1's document: where the payload manifest and V1's own css/js names live. */
-const V1_DOC = AT_SWITCH ? 'classic.html' : 'index.html';
+for (const a of args) if (a !== '--quiet' && a !== '--check') die('unknown option ' + a);
+const OUT = 'library.html';
+const REDIRECT = 'next.html';
+const V1_DOC = 'classic.html';   /* where the payload manifest lives */
 
 const rel = (p) => path.relative(ROOT, p).split(path.sep).join('/');
 const abs = (r) => path.join(ROOT, r);
 const exists = (r) => fs.existsSync(abs(r));
 const readText = (r) => fs.readFileSync(abs(r), 'utf8');
 const sha = (buf, n) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, n || 10);
-function rmrf(r) { fs.rmSync(abs(r), { recursive: true, force: true }); }
-function writeOut(r, data) {
-  fs.mkdirSync(path.dirname(abs(r)), { recursive: true });
-  fs.writeFileSync(abs(r), data);
-}
+const written = new Map();                       /* path -> bytes; written, or compared by --check, at the end */
+function writeOut(r, data) { written.set(r, Buffer.isBuffer(data) ? data : Buffer.from(data, 'utf8')); }
 function listDir(r, test) {
   if (!exists(r)) return [];
   return fs.readdirSync(abs(r), { withFileTypes: true })
@@ -89,11 +59,7 @@ function listDir(r, test) {
 
 /* ------------------------------------------------------- 1. V1's document -- */
 
-if (!exists(V1_DOC)) {
-  die(AT_SWITCH
-    ? 'building --out index.html needs V1 at classic.html (move it there first)'
-    : 'V1\'s index.html is missing');
-}
+if (!exists(V1_DOC)) die(V1_DOC + ' is missing');
 const v1html = readText(V1_DOC);
 const mm = /<script>window\.__MANIFEST=(\[[\s\S]*?\]);<\/script>/.exec(v1html);
 if (!mm) die(V1_DOC + ' carries no window.__MANIFEST');
@@ -106,99 +72,11 @@ for (const m of MANIFEST) {
 }
 if (MANIFEST.length !== 76) warn('expected 76 payloads in ' + V1_DOC + ', found ' + MANIFEST.length);
 
-/* V1's own hashed css/js, for the worker's precache list (V1 keeps working offline). */
-const v1Css = [...v1html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((x) => x[1]);
-const v1Js = [...v1html.matchAll(/<script src="([^"]+)"/g)].map((x) => x[1])
-  .filter((s) => /^js\//.test(s));
-for (const f of v1Css.concat(v1Js)) if (!exists(f)) die(V1_DOC + ' names ' + f + ', which is not on disk');
-
-/* The payload files the documents name: the worker keeps these in tara-assets and
-   trims the rest on activate. */
-const ASSET_LIST = [...new Set(MANIFEST.map((m) => m.file))].sort();
-
-/* ----------------------------------------------------------- --check ---- */
-/* V1's build-site.js rewrites index.html (payloads get new content-hashed names)
-   and sw.js (V1's files only). Unless this build runs after it, the built V2 names
-   payload files that are gone and the worker does not precache it. --check
-   compares what is on disk and writes nothing. */
-
-/* The JSON array or object that starts at text[start], as a string. */
-function jsonAt(text, start) {
-  let depth = 0, inStr = false, esc = false;
-  for (let i = start; i < text.length; i++) {
-    const c = text[i];
-    if (inStr) {
-      if (esc) esc = false;
-      else if (c === '\\') esc = true;
-      else if (c === '"') inStr = false;
-      continue;
-    }
-    if (c === '"') inStr = true;
-    else if (c === '[' || c === '{') depth++;
-    else if (c === ']' || c === '}') { if (--depth === 0) return text.slice(start, i + 1); }
-  }
-  return null;
-}
-/* The array right after `marker` in `text`: the array, null when something else
-   follows (a template marker left as null), undefined when unreadable or absent. */
-function arrayAfter(text, marker) {
-  const i = text.indexOf(marker);
-  if (i < 0) return undefined;
-  let j = i + marker.length;
-  while (j < text.length && /\s/.test(text[j])) j++;
-  if (text[j] !== '[') return null;
-  const s = jsonAt(text, j);
-  try { return s ? JSON.parse(s) : undefined; } catch (e) { return undefined; }
-}
-
-if (CHECK) {
-  const problems = [];
-  if (!exists(OUT)) problems.push(OUT + ' does not exist');
-  else {
-    const doc = readText(OUT);
-    const m2 = arrayAfter(doc, 'window.__MANIFEST=');
-    if (!Array.isArray(m2)) problems.push(OUT + ' carries no readable window.__MANIFEST');
-    else if (JSON.stringify(m2) !== JSON.stringify(MANIFEST)) {
-      const a = new Map(MANIFEST.map((x) => [x.key, x.file])), b = new Map(m2.map((x) => x && [x.key, x.file]).filter(Boolean));
-      const diff = [...new Set([...a.keys(), ...b.keys()])].filter((k) => a.get(k) !== b.get(k));
-      problems.push(OUT + '\'s payload manifest differs from ' + V1_DOC + '\'s' + (diff.length
-        ? ': ' + diff.length + ' payload' + (diff.length === 1 ? '' : 's') + ' (' + diff.slice(0, 4).join(', ') + (diff.length > 4 ? ', ...' : '') + ')'
-        : ' (same files, other fields)'));
-    }
-    for (const f of new Set([...doc.matchAll(/"(shell\/[^"\s]+)"/g)].map((x) => x[1]))) {
-      if (!exists(f)) problems.push(OUT + ' names ' + f + ', which is not on disk');
-    }
-  }
-  if (!exists('sw.js')) problems.push('sw.js does not exist');
-  else {
-    const sw = readText('sw.js');
-    const files = arrayAfter(sw, 'const SHELL_FILES =');
-    if (!Array.isArray(files)) problems.push('sw.js has no readable SHELL_FILES list');
-    else {
-      if (files.indexOf(OUT) < 0) problems.push('sw.js does not precache ' + OUT + ' (V1\'s build-site.js wrote it last)');
-      for (const f of files) if (f !== './' && !exists(f)) problems.push('sw.js precaches ' + f + ', which is not on disk');
-    }
-    const assets = arrayAfter(sw, 'const ASSET_FILES =');
-    if (assets === null) problems.push('sw.js carries no payload list (V1\'s build-site.js wrote it last)');
-    else if (!Array.isArray(assets)) problems.push('sw.js has no readable ASSET_FILES list');
-    else if (JSON.stringify(assets) !== JSON.stringify(ASSET_LIST)) problems.push('sw.js\'s payload list does not match ' + V1_DOC + '\'s manifest');
-  }
-  if (problems.length) {
-    console.error('\nbuild-shell --check: FAILED');
-    for (const p of problems) console.error('  - ' + p);
-    console.error('\nTo fix: node tools/build-shell.js' + (AT_SWITCH ? ' --out index.html' : '') +
-      '\n(after V1\'s build-site.js, every time), then check again and deploy what it wrote.\n');
-    process.exit(1);
-  }
-  if (!QUIET) console.log('build-shell --check: ok. ' + OUT + ' and sw.js are in step with ' + V1_DOC + ' (' + MANIFEST.length + ' payloads).');
-  process.exit(0);
-}
-
 /* ------------------------------------------------------------- 2. CSS ---- */
 
-const V2_ORDER = ['chrome', 'viewer', 'session', 'today', 'weeks', 'recall', 'practice', 'library', 'lab'];
+const V2_ORDER = ['chrome', 'viewer', 'library'];
 
-/* src/v2/*.<ext> in the contract's order, then the rest alphabetically.
+/* src/v2/*.<ext> in their one order, then the rest alphabetically.
    Files starting with "_" or "." and *.test.js are not bundled. */
 function v2Files(ext) {
   const all = listDir('src/v2', (n) => n.endsWith('.' + ext) && !n.startsWith('_') && !/\.test\.js$/.test(n));
@@ -272,10 +150,7 @@ for (const [f, required] of JS_FILES) {
     new vm.Script(wrapped, { filename: f });
   } catch (e) {
     const where = (e.stack || '').split('\n')[0];
-    if (required || !SKIP_BROKEN) die('js: ' + f + ' does not parse: ' + e.message + '\n  ' + where +
-      (required ? '' : '\n  (re-run with --skip-broken to build without it)'));
-    warn('js: ' + f + ' does not parse (' + e.message + ') — LEFT OUT (--skip-broken)');
-    continue;
+    die('js: ' + f + ' does not parse: ' + e.message + '\n  ' + where);
   }
   jsParts.push(wrapped);
   jsUsed.push(f);
@@ -286,15 +161,6 @@ const JS = jsParts.join('\n');
 
 const cssFile = 'shell/app.' + sha(CSS) + '.css';
 const jsFile = 'shell/app.' + sha(JS) + '.js';
-
-let pathsFile = null, pathsBuf = null;
-if (exists('data/paths.json')) {
-  pathsBuf = fs.readFileSync(abs('data/paths.json'));
-  try { JSON.parse(pathsBuf.toString('utf8')); } catch (e) { die('data/paths.json is not valid JSON: ' + e.message); }
-  pathsFile = 'shell/paths.' + sha(pathsBuf) + '.json';
-} else {
-  warn('data/paths.json does not exist yet — window.__PATHS_URL is not set');
-}
 
 const fontFiles = listDir(BRAND_FONTS.slice(0, -1)).map((n) => [BRAND_FONTS + n, 'shell/fonts/' + n]);
 const imgFiles = listDir(BRAND_IMG.slice(0, -1)).map((n) => [BRAND_IMG + n, 'shell/img/' + n]);
@@ -352,35 +218,9 @@ const THEME_COLOR_DARK = (function () {
   return i >= 0 ? token('paper', brandTokens.slice(i)) : null;
 })();
 
-/* The preview gets its own web app manifest so "Add to Home Screen" on
-   next.html opens next.html; at the switch V1's manifest.json fits as it is. */
-let pwaFile = 'manifest.json', pwaBuf = null;
-if (!AT_SWITCH) {
-  let base = {};
-  try { base = JSON.parse(readText('manifest.json')); } catch (e) { warn('manifest.json unreadable: ' + e.message); }
-  const pwa = {
-    name: 'TARA (next)',
-    short_name: 'TARA next',
-    id: '../' + OUT,
-    start_url: '../' + OUT + '#today',
-    scope: '../',
-    display: 'standalone',
-    orientation: 'any',
-    theme_color: THEME_COLOR,
-    background_color: THEME_COLOR,
-    description: base.description || 'TARA',
-    categories: ['education'],
-    lang: 'en',
-    dir: 'ltr',
-    icons: (base.icons || []).map((i) => Object.assign({}, i, { src: '../' + i.src }))
-  };
-  pwaBuf = Buffer.from(JSON.stringify(pwa, null, 2) + '\n', 'utf8');
-  pwaFile = 'shell/manifest.' + sha(pwaBuf) + '.json';
-}
-
 /* --------------------------------------------------------------- 5. HTML -- */
 
-const TPL = 'src/shell/next.tpl.html';
+const TPL = 'src/shell/library.tpl.html';
 if (!exists(TPL)) die(TPL + ' is missing');
 const tpl = readText(TPL);
 const titleM = /<title>([\s\S]*?)<\/title>/.exec(tpl);
@@ -388,19 +228,21 @@ const TITLE = titleM ? titleM[1].trim() : 'TARA';
 let body = tpl.replace(/<title>[\s\S]*?<\/title>\s*/, '');
 if (body.indexOf('<!--@BOOT-->') === -1) die(TPL + ' lost its <!--@BOOT--> marker');
 
-const descM = /"description":\s*"([^"]*)"/.exec(exists('manifest.json') ? readText('manifest.json') : '');
-const DESC = descM ? descM[1] : 'TARA';
+const DESC = 'The long-form library of TARA, the alignment path: study packs, demos, films, 3D models, worked cases and the concept map.';
 const scriptEsc = (s) => s.replace(/<\/(script)/gi, '<\\/$1');
 
-/* Runs in <head>, before anything paints or any hook loads:
-   - window.TARA_SHELL = 'v2' tells intuition/, objects/ and lab/hook.js which shell this is;
-   - sessionStorage tara.shell = this document, so V1 can send links back here;
-   - the saved theme lands on <html data-theme> before first paint (no flash):
-     "light"/"dark" when chosen, no attribute to follow the OS (BRAND.md §10). */
+/* Runs in <head>, before anything paints:
+   - window.TARA_SHELL = 'v2': the films and 3D pages look for it on the top window to know that a
+     page of ours is around them and that they need no bar of their own;
+   - ?embed=1 -> <html data-embed>: only the reading (chrome.css), and the app around the library
+     carries the same mark for the pages nested inside it, unless it set its own;
+   - the saved theme lands on <html data-theme> before first paint: "light"/"dark" when chosen,
+     no attribute to follow the device. */
 const HEAD_BOOT = '<script>' + scriptEsc([
-  'window.TARA_SHELL="v2";window.TARA_SHELL_DOC=' + JSON.stringify(OUT) + ';',
+  'window.TARA_SHELL="v2";',
   '(function(){var d=document.documentElement;',
-  'try{sessionStorage.setItem("tara.shell",' + JSON.stringify(OUT) + ')}catch(e){}',
+  'if(/[?&]embed=1(&|$)/.test(location.search)&&window.parent!==window){d.setAttribute("data-embed","1");',
+  'try{if(!window.top.TARA_SHELL)window.top.TARA_SHELL="v2"}catch(e){}}',
   'var p=null;try{p=localStorage.getItem("tara.v2.theme")}catch(e){}',
   'if(p==="light"||p==="dark")d.setAttribute("data-theme",p);else p="auto";',
   'd.setAttribute("data-theme-pref",p);',
@@ -411,24 +253,12 @@ const HEAD_BOOT = '<script>' + scriptEsc([
    here has gone (a deploy renamed it); APP.payload re-reads it once and retries. */
 const BODY_DATA = '<script>' + scriptEsc(
   'window.__MANIFEST=' + JSON.stringify(MANIFEST) + ';' +
-  'window.__MANIFEST_DOC=' + JSON.stringify(V1_DOC) + ';' +
-  (pathsFile ? 'window.__PATHS_URL=' + JSON.stringify(pathsFile) + ';' : '')
+  'window.__MANIFEST_DOC=' + JSON.stringify(V1_DOC) + ';'
 ) + '</' + 'script>';
 
-const SW_REG = [
-  '<script>',
-  '/* Registered only on https or localhost. Never from file:// or an artifact frame. */',
-  '(function(){',
-  '  if (!("serviceWorker" in navigator)) return;',
-  '  var h = location.hostname;',
-  '  var ok = location.protocol === "https:" || h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1";',
-  '  if (!ok) return;',
-  '  window.addEventListener("load", function () {',
-  '    navigator.serviceWorker.register("sw.js").catch(function (e) { console.warn("sw registration failed", e); });',
-  '  });',
-  '})();',
-  '</' + 'script>'
-].join('\n');
+/* The worker, when the library is opened on its own (inside the app, the app registers it). */
+const SW_REG = '<script type="module">if (!document.documentElement.hasAttribute("data-embed")) ' +
+  'import("./shared/pwa.js").then((m) => m.register()).catch(() => {});</' + 'script>';
 
 /* The same small reset V1's document carries, so the sections render as in V1. */
 const RESET = 'html{color-scheme:light dark}body{margin:0;font:14px/1.5 ui-sans-serif,system-ui,' +
@@ -442,10 +272,7 @@ const preloads = fontFiles
 body = body.replace('<!--@BOOT-->', () => [
   BODY_DATA,
   '<script src="' + jsFile + '"></script>',
-  SW_REG,
-  '<script src="intuition/hook.js" defer></script>',
-  '<script src="objects/hook.js" defer></script>',
-  '<script src="lab/hook.js" defer></script>'
+  SW_REG
 ].join('\n'));
 
 const HTML = [
@@ -458,10 +285,10 @@ const HTML = [
   '<meta name="description" content="' + DESC.replace(/"/g, '&quot;') + '">',
   '<meta name="theme-color" content="' + THEME_COLOR + '"' + (THEME_COLOR_DARK ? ' media="(prefers-color-scheme: light)"' : '') + '>',
   THEME_COLOR_DARK ? '<meta name="theme-color" content="' + THEME_COLOR_DARK + '" media="(prefers-color-scheme: dark)">' : null,
-  '<link rel="manifest" href="' + pwaFile + '">',
+  '<link rel="manifest" href="manifest.json">',
   '<link rel="icon" href="icons/icon.svg" type="image/svg+xml">',
   '<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">',
-  '<link rel="apple-touch-icon" href="icons/icon-192.png">',
+  '<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">',
   '<meta name="apple-mobile-web-app-capable" content="yes">',
   '<meta name="apple-mobile-web-app-title" content="TARA">',
   HEAD_BOOT,
@@ -478,74 +305,40 @@ const HTML = [
 
 /* ------------------------------------------------------------ 6. write ---- */
 
-rmrf('shell');
+/* next.html was the library's address (and before that a preview): old links keep their place. */
+const GONE = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>The library moved · TARA</title>\n' +
+  '<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="robots" content="noindex">\n' +
+  '<script>location.replace("library.html" + location.search + location.hash);</' + 'script>\n' +
+  '<meta http-equiv="refresh" content="1;url=library.html">\n</head>\n' +
+  '<body><p>The library is at <a href="library.html">library.html</a>.</p></body>\n</html>\n';
+
 writeOut(cssFile, CSS);
 writeOut(jsFile, JS);
-if (pathsFile) writeOut(pathsFile, pathsBuf);
-if (pwaBuf) writeOut(pwaFile, pwaBuf);
 if (SCOPED) writeOut(SCOPED_FILE, SCOPED);
-const fontBufs = fontFiles.map(([from, to]) => { const b = fs.readFileSync(abs(from)); writeOut(to, b); return b; });
-const imgBufs = imgFiles.map(([from, to]) => { const b = fs.readFileSync(abs(from)); writeOut(to, b); return b; });
+for (const [from, to] of fontFiles.concat(imgFiles)) writeOut(to, fs.readFileSync(abs(from)));
 writeOut(OUT, HTML);
+writeOut(REDIRECT, GONE);
 
-/* -------------------------------------------------------------- 7. sw.js -- */
+const stale = [];
+for (const [f, buf] of written) if (!exists(f) || !fs.readFileSync(abs(f)).equals(buf)) stale.push(f);
+const extra = ['shell', 'shell/fonts', 'shell/img'].flatMap((d) => listDir(d).map((n) => d + '/' + n)).filter((f) => !written.has(f));
 
-const ICONS = listDir('icons').map((n) => 'icons/' + n);
-/* shared/ (the bars' one top bar, linked by the Films, 3D and Lab pages): precached as the
-   offline fallback; the worker still fetches it network-first so an update shows online. */
-const SHARED = listDir('shared').map((n) => 'shared/' + n);
-const sharedBufs = SHARED.map((f) => fs.readFileSync(abs(f)));
-const HOOKS = ['intuition/hook.js', 'objects/hook.js', 'lab/hook.js'].filter(exists);
-const hookBufs = HOOKS.map((f) => fs.readFileSync(abs(f)));
-const PRECACHE = ['./', V1_DOC].concat(v1Css, v1Js)
-  .concat(AT_SWITCH ? [] : ['index.html'].filter((x) => x !== V1_DOC))
-  .concat([OUT, cssFile, jsFile], pathsFile ? [pathsFile] : [], pwaBuf ? [pwaFile] : [],
-    SCOPED ? [SCOPED_FILE] : [],
-    fontFiles.map(([, to]) => to), imgFiles.map(([, to]) => to),
-    ['manifest.json'], ICONS, SHARED, HOOKS);
-const SHELL_FILES = [...new Set(PRECACHE)];
-for (const f of SHELL_FILES) if (f !== './' && !exists(f)) die('precache list names ' + f + ', which is not on disk');
-
-if (!exists('tools/sw.tpl.js')) die('tools/sw.tpl.js is missing');
-const swTpl = readText('tools/sw.tpl.js');
-/* The first two markers are the ones V1's build-site.js fills too; the third only
-   this build fills (left alone, it reads null: keep every payload). */
-const ASSET_MARK = '/*@ASSET_FILES*/null';
-for (const mark of ['__CACHE_VERSION__', '__SHELL_FILES__', ASSET_MARK]) {
-  if (swTpl.split(mark).length !== 2) die('tools/sw.tpl.js must carry the ' + mark + ' marker exactly once');
+if (CHECK) {
+  if (stale.length || extra.length) {
+    for (const f of stale) console.error('  out of step: ' + f);
+    for (const f of extra) console.error('  left over:   ' + f);
+    console.error('build-shell --check: FAILED. Run node tools/build.js');
+    process.exit(1);
+  }
+  if (!QUIET) console.log('build-shell --check: ' + OUT + ' is in step with its sources (' + MANIFEST.length + ' payloads)');
+  process.exit(0);
 }
-/* One version over every byte the worker precaches, and the worker itself. */
-const VERSION = sha(Buffer.concat([
-  Buffer.from(swTpl + v1html + HTML + CSS + JS + (SCOPED || '') + JSON.stringify(SHELL_FILES), 'utf8'),
-  pathsBuf || Buffer.alloc(0), pwaBuf || Buffer.alloc(0)
-].concat(fontBufs, imgBufs, sharedBufs, hookBufs)), 12);
-const SW = swTpl
-  .replace('__CACHE_VERSION__', () => VERSION)
-  .replace('__SHELL_FILES__', () => JSON.stringify(SHELL_FILES, null, 2))
-  .replace(ASSET_MARK, () => JSON.stringify(ASSET_LIST, null, 2));
-try { new vm.Script(SW, { filename: 'sw.js' }); } catch (e) { die('generated sw.js does not parse: ' + e.message); }
-writeOut('sw.js', SW);
-
-/* ----------------------------------------------------------- 8. report ---- */
+for (const f of stale) { fs.mkdirSync(path.dirname(abs(f)), { recursive: true }); fs.writeFileSync(abs(f), written.get(f)); }
+for (const f of extra) fs.rmSync(abs(f));
 
 if (!QUIET) {
-  const kb = (n) => (n / 1024).toFixed(1) + ' KB';
-  console.log('');
-  console.log('build-shell -> ' + OUT + '  (payload manifest from ' + V1_DOC + ', ' + MANIFEST.length + ' payloads)');
-  console.log('  ' + OUT.padEnd(34) + kb(Buffer.byteLength(HTML)));
-  console.log('  ' + cssFile.padEnd(34) + kb(Buffer.byteLength(CSS)) + '  (' + cssUsed.length + ' files)');
-  console.log('  ' + jsFile.padEnd(34) + kb(Buffer.byteLength(JS)) + '  (' + jsUsed.length + ' modules)');
-  if (pathsFile) console.log('  ' + pathsFile.padEnd(34) + kb(pathsBuf.length));
-  if (pwaBuf) console.log('  ' + pwaFile.padEnd(34) + kb(pwaBuf.length));
-  if (SCOPED) console.log('  ' + SCOPED_FILE.padEnd(34) + kb(Buffer.byteLength(SCOPED)) + '  (brand, tokens on .fu-scope)');
-  console.log('  shell/fonts/ ' + fontFiles.length + ' files, shell/img/ ' + imgFiles.length + ' files');
-  console.log('  sw.js  cache ' + VERSION + ', ' + SHELL_FILES.length + ' precached, ' + ASSET_LIST.length + ' payloads kept');
-  console.log('  css: ' + cssUsed.join(', '));
-  console.log('  js:  ' + jsUsed.join(', '));
-  if (warnings.length) {
-    console.log('');
-    console.log('warnings (' + warnings.length + '):');
-    for (const w of warnings) console.log('  ! ' + w);
-  }
-  console.log('');
+  const kb = (n) => (n / 1024).toFixed(0) + ' KB';
+  console.log('build-shell: ' + OUT + ' ' + kb(Buffer.byteLength(HTML)) + ', ' + cssFile + ' ' + kb(Buffer.byteLength(CSS)) + ', ' +
+    jsFile + ' ' + kb(Buffer.byteLength(JS)) + ' (' + jsUsed.length + ' modules); ' + stale.length + ' written, ' + extra.length + ' removed');
+  for (const w of warnings) console.log('  ! ' + w);
 }

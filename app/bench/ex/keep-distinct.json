@@ -1,0 +1,77 @@
+{
+ "id": "keep-distinct",
+ "idea": "dataset-generation",
+ "also": [
+  "variance-prompt",
+  "llm-scorer"
+ ],
+ "week": 7,
+ "section": "[3.2]",
+ "minutes": 5,
+ "title": "Throw out the near-copies",
+ "brief": {
+  "1": "Ask a model for 24 questions and you get six ideas, reworded. Go down the list and keep a question only if it is not too close to one you already kept.",
+  "2": "Each question is a vector. Walk through in order, compare the direction with everything kept so far, and skip near-copies. One of each idea should survive.",
+  "3": "Greedy cosine-similarity deduplication over embeddings. Repeats shrink your effective sample size, so your error bars would claim more than you measured."
+ },
+ "why": "The filter between generating eval questions and running the eval. It makes n mean n.",
+ "setup": "import numpy as np\nrng = np.random.default_rng(6)\ntheme = np.append(np.repeat(np.arange(6), [5, 3, 5, 2, 4, 4]), 0)\nE = rng.normal(size=(6, 16))[theme] + 0.28 * rng.normal(size=(24, 16))\nE = E * rng.uniform(0.4, 3.0, size=(24, 1))\ndef likeness(E):\n    U = E / np.linalg.norm(E, axis=1, keepdims=True)\n    return U @ U.T\ndef after(keep_distinct):\n    return likeness(E[np.asarray(keep_distinct(E, 0.7), int)])",
+ "starter": "def keep_distinct(E, limit):\n    # E: [questions, d], one vector per question, all different lengths\n    # likeness of two questions = cosine: how closely their directions agree\n    # go through in order; skip any that is above `limit` with one you kept\n    # return the list of row numbers you kept\n    kept = []\n    ...\n    return kept",
+ "solution": "def keep_distinct(E, limit):\n    kept = []\n    U = E / np.linalg.norm(E, axis=1, keepdims=True)\n    for i in range(len(U)):\n        if all(U[i] @ U[j] <= limit for j in kept):\n            kept.append(i)\n    return kept",
+ "checks": [
+  {
+   "name": "The first one always stays",
+   "code": "k = list(keep_distinct(E, 0.7))\nassert len(k) > 0 and k[0] == 0",
+   "hint": "Nothing has been kept yet, so there is nothing for it to copy. If you kept none, you may be comparing each question with itself."
+  },
+  {
+   "name": "No two are alike",
+   "code": "L = likeness(E[np.asarray(keep_distinct(E, 0.7), int)])\nassert len(L) > 0\nassert (L - np.eye(len(L)) <= 0.7 + 1e-9).all()",
+   "hint": "Compare with every question kept so far, not only the one just before."
+  },
+  {
+   "name": "Every idea survives",
+   "code": "k = list(keep_distinct(E, 0.7))\nassert set(theme[k].tolist()) == set(range(6))\nassert len(k) == 6",
+   "hint": "One per idea should remain. If a whole idea disappeared, you compared with questions you had already thrown away. Compare only with kept ones."
+  },
+  {
+   "name": "Length does not matter",
+   "code": "a = list(keep_distinct(E, 0.7))\nassert len(a) > 0\nassert a == list(keep_distinct(E * np.linspace(0.1, 9, 24)[:, None], 0.7))",
+   "hint": "A long vector makes every dot product big. Divide each row by its own length first."
+  }
+ ],
+ "shows": [
+  {
+   "title": "What the model gave you",
+   "given": "likeness(E)",
+   "kind": "heat",
+   "rows": null,
+   "cols": null,
+   "range": [
+    -1,
+    1
+   ],
+   "note": "24 questions against each other. The bright blocks down the diagonal are the same idea said again and again. The last question even repeats the very first."
+  },
+  {
+   "title": "What you kept",
+   "mine": "after(keep_distinct)",
+   "want": "after(keep_distinct)",
+   "kind": "heat",
+   "rows": null,
+   "cols": null,
+   "range": [
+    -1,
+    1
+   ],
+   "note": "Only the diagonal is bright. Each question is like itself and nothing else."
+  }
+ ],
+ "hints": [
+  "You only ever look back at the ones you kept. What does the very first question compare against?",
+  "Make every row length 1. Then U[i] @ U[j] is the likeness.",
+  "For each i, append it if every j in kept has U[i] @ U[j] at or below limit. all(...) of an empty list is True, so the first one gets in."
+ ],
+ "torch": "emb = client.embeddings.create(model=EMBED, input=questions)\nU = F.normalize(torch.tensor([d.embedding for d in emb.data]), dim=-1)\ntoo_close = (U @ U.T).tril(-1) > 0.85      # each question against the ones before it",
+ "then": "Raise the limit from 0.7 to 0.98. What do the blocks look like now?"
+}

@@ -1,0 +1,87 @@
+{
+ "id": "superposition-squeeze",
+ "idea": "superposition",
+ "also": [
+  "interference",
+  "linear-representation-hypothesis"
+ ],
+ "week": 4,
+ "section": "[1.5.4]",
+ "minutes": 4,
+ "title": "Fit five ideas into two numbers",
+ "brief": {
+  "1": "Five ideas, but only two numbers to store them in. Squeeze them in, open them out, and use a floor to sweep up the smudges. It works, as long as one idea speaks at a time.",
+  "2": "Multiply down by W, back up by its transpose, add a bias and apply relu. Each feature gets a direction in 2D. Overlaps leak a little into the neighbours, and a negative bias hides the leaks.",
+  "3": "x̂ = ReLU(WᵀWx + b), W is [2, 5]. Off-diagonals of WᵀW are the interference; cos 72° ≈ 0.31 for the regular pentagon, so b ≈ −0.31 zeroes it for one-hot inputs."
+ },
+ "why": "Why single neurons in real models answer to several unrelated things.",
+ "setup": "_a = np.pi / 2 + np.arange(5) * 2 * np.pi / 5\nW = np.stack([np.cos(_a), np.sin(_a)])           # [2, 5]\nb = np.full(5, -.31)\none_at_a_time = np.eye(5)\ntwo_at_once = np.eye(5) + np.roll(np.eye(5), 2, axis=1)",
+ "starter": "def squeeze(x, W, b):\n    # x: [example, 5]    W: [2, 5]    b: [5]\n    small = ...              # [example, 2]\n    return ...               # [example, 5], opened out again, nothing below zero\n",
+ "solution": "def squeeze(x, W, b):\n    small = x @ W.T\n    return np.maximum(small @ W + b, 0)\n",
+ "checks": [
+  {
+   "name": "five in, five out",
+   "code": "assert squeeze(one_at_a_time, W, b).shape == (5, 5)",
+   "hint": "Down with x @ W.T gives [example, 2]. Back up with @ W."
+  },
+  {
+   "name": "nothing below zero",
+   "code": "o = squeeze(one_at_a_time, W, b)\nassert o.min() == 0 and o.max() > .5",
+   "hint": "relu is np.maximum(…, 0), and it comes last."
+  },
+  {
+   "name": "one idea comes back alone",
+   "code": "o = squeeze(one_at_a_time, W, b)\nnp.testing.assert_allclose(o - np.diag(np.diag(o)), 0, atol=1e-2)",
+   "hint": "The smudges are about 0.31. Adding b before the relu pushes them under the floor."
+  },
+  {
+   "name": "the numbers match",
+   "code": "rng = np.random.default_rng(0)\nx = rng.random((6, 5))\nnp.testing.assert_allclose(squeeze(x, W, b), ref.squeeze(x, W, b))",
+   "hint": "Order: down, up, add b, floor."
+  }
+ ],
+ "shows": [
+  {
+   "title": "five ideas living in two numbers",
+   "given": "dict(arrows=W.T, extent=[-1.35, 1.35, -1.25, 1.25])",
+   "kind": "plane",
+   "note": "Each arrow is one idea. They cannot all be at right angles, so they share the room.",
+   "rows": null,
+   "cols": null,
+   "range": null
+  },
+  {
+   "title": "one idea at a time",
+   "mine": "squeeze(one_at_a_time, W, b)",
+   "want": "squeeze(one_at_a_time, W, b)",
+   "kind": "heat",
+   "note": "A clean diagonal: every idea comes back as itself.",
+   "range": [
+    0,
+    1
+   ],
+   "rows": null,
+   "cols": null
+  },
+  {
+   "title": "two ideas at once",
+   "mine": "squeeze(two_at_once, W, b)",
+   "want": "squeeze(two_at_once, W, b)",
+   "kind": "heat",
+   "note": "Pairs were put in. Look at what comes out: some lost, some invented.",
+   "range": [
+    0,
+    1
+   ],
+   "rows": null,
+   "cols": null
+  }
+ ],
+ "hints": [
+  "Down to two numbers, back up to five. Both use the same W.",
+  "small = x @ W.T, then small @ W.",
+  "np.maximum(small @ W + b, 0)"
+ ],
+ "torch": "h = x @ W.T                      # [batch, 2]\nx_hat = torch.relu(h @ W + b)    # [batch, 5]",
+ "then": "Set b to zero. What appears around the diagonal, and how bright is it?"
+}

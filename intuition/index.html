@@ -167,12 +167,12 @@ details.how li{margin:3px 0}
     {path:'films/w3-optimisers.html', title:'Which way is down?', week:1, seconds:60, blurb:'SGD, momentum, Adam and AdamW, as a paper ball looking for the valley floor.'},
     {path:'films/w4-backprop.html', title:'Who gets the blame?', week:1, seconds:60, blurb:'Backprop as blame flowing backwards through a recipe graph, in topological order.'}
   ];
-  /* TARA's own week order (26 Oct 2026): weeks 0-14. A film or storyboard carries
+  /* TARA's own week order: weeks 0-14. A film or storyboard carries
      `week` (its first TARA week) and, when it serves more than one, `weeks`. */
   var WEEK_NAMES = {0:'Prerequisites',1:'Foundations',2:'Transformers',3:'Mech interp',4:'Probes & circuits',5:'RL basics',6:'PPO & RLHF',7:'Evals & agents',10:'Misalignment',11:'Reasoning & personas',12:'Project'};
   function span(e){ var w = e.weeks && e.weeks.length ? e.weeks : (e.week == null ? [] : [e.week]); return w; }
   function weekLabel(e, short){ var w = span(e); if (!w.length) return 'Whole course'; var a = w[0], z = w[w.length-1]; return (short ? 'W' : (a === z ? 'Week ' : 'Weeks ')) + (a === z ? a : a + '–' + z); }
-  function isSat(e){ return span(e).indexOf(SAT) >= 0; }
+  function isHere(e){ return span(e).indexOf(HERE) >= 0; }
 
   function el(tag, attrs, kids){
     var n = document.createElement(tag);
@@ -186,30 +186,20 @@ details.how li{margin:3px 0}
   }
   function fmtLen(s){ s = Number(s)||0; if (!s) return ''; return s >= 60 ? Math.floor(s/60)+':'+String(s%60).padStart(2,'0') : s+' s'; }
 
-  // this Saturday's week: Saturdays from 12 Sep 2026, weekly
-  function thisSaturdayWeek(){
-    var now = new Date();
-    var today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    var start = Date.UTC(2026, 8, 12);
-    var diff = Math.round((today - start) / 86400000);
-    if (diff < 0) return 0;
-    return Math.ceil(diff / 7) + 1;
-  }
-  var SAT = thisSaturdayWeek();
+  // the learner's own week on the path (the app keeps it in localStorage tara.path.v1); -1 before they start
+  var HERE = (function(){ try { var w = (JSON.parse(localStorage.getItem('tara.path.v1')) || {}).week; return w == null ? -1 : Number(w); } catch(e){ return -1; } })();
 
   // tier: the one control is the TARA bar (shared/tara-bar.js); the intro follows it
   function applyTier(t){ t = String(t); document.getElementById('intro').textContent = INTRO[t] || INTRO['2']; }
   if (window.TaraBar) {
     TaraBar.mount({ tab: 'library', title: 'Films', slim: false, onTier: applyTier });
     applyTier(TaraBar.tier());
-    // "Library" is V2's word; V1's nav calls this page Films
-    if (!TaraBar.isV2()) document.querySelector('.hub-label').textContent = 'TARA \u00b7 films';
   } else {
     // the bar's script did not load (offline, first visit): a plain way back and the tier keys
     var getTier = function(){ try { var t = localStorage.getItem('tara.tier') || localStorage.getItem('tara.resolution'); if (t==='1'||t==='2'||t==='3') return t; } catch(e){} return '2'; };
-    var inViewer = false; try { inViewer = window.top !== window.self && window.top.TARA_SHELL === 'v2'; } catch(e){}
+    var inViewer = false; try { inViewer = window.top !== window.self && !!window.top.TARA_SHELL; } catch(e){}
     if (!inViewer) {
-      var back = el('a', {class:'back', href:'../index.html#today', text:'\u2190 Back to TARA'});
+      var back = el('a', {class:'back', href:'../index.html#path', text:'\u2190 Back to TARA'});
       document.querySelector('.wrap').insertBefore(back, document.querySelector('.wrap').firstChild);
     }
     document.addEventListener('keydown', function(e){
@@ -235,7 +225,7 @@ details.how li{margin:3px 0}
       var meta = el('div', {class:'meta'}, [
         el('span', {class:'pill', text:weekLabel(f)}),
         f.seconds ? el('span', {text:fmtLen(f.seconds)}) : null,
-        isSat(f) ? el('span', {class:'badge', text:'this Saturday'}) : null
+        isHere(f) ? el('span', {class:'badge', text:'your week'}) : null
       ]);
       var a = el('a', {class:'card film band'+(i%6), href:f.path}, [
         el('h3', {text:f.title}), meta,
@@ -300,12 +290,12 @@ details.how li{margin:3px 0}
     var L = e.links || {};
     var links = el('div', {class:'links'}, [
       L.demo ? el('a', {href:L.demo, text:'Study pack'}) : null,
-      L.map ? el('a', {href:L.map, text:'Concept map'}) : null,
+      L.map ? el('a', {href:L.map, text:'The idea'}) : null,
       L.case ? el('a', {href:L.case, text:'Case card'}) : null
     ]);
     return el('article', {class:'card sb band'+(e.week%6)}, [
       el('h3', {text:e.title}),
-      el('div', {class:'meta'}, [el('span', {class:'pill', text:weekLabel(e)}), el('span', {class:'pill fmt-'+e.format, text:({weekly:'weekly film',deep:'deep dive',concept:'concept'})[e.format]||e.format}), el('span', {text:fmtLen(e.seconds)}), e.film ? el('span', {class:'pill', text:'film ready'}) : null, isSat(e) ? el('span', {class:'badge', text:'this Saturday'}) : null]),
+      el('div', {class:'meta'}, [el('span', {class:'pill', text:weekLabel(e)}), el('span', {class:'pill fmt-'+e.format, text:({weekly:'weekly film',deep:'deep dive',concept:'concept'})[e.format]||e.format}), el('span', {text:fmtLen(e.seconds)}), e.film ? el('span', {class:'pill', text:'film ready'}) : null, isHere(e) ? el('span', {class:'badge', text:'your week'}) : null]),
       el('div', {class:'concepts', text:e.concepts.join(' · ')}),
       text, btns, links
     ]);

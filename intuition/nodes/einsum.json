@@ -5,15 +5,346 @@
   "need": "core",
   "allegory": "einsum is like a one-line contract at a notary's office: each tensor signs with its axis letters, letters written after the arrow are kept, and letters left off are multiplied together and summed away.",
   "map": [
-    ["each party's signature, like 'bqhd'", "the index letters naming each input tensor's axes"],
-    ["the terms written after the arrow, '->bhqk'", "the output axes you keep"],
-    ["a letter both parties sign and the contract keeps", "a batch axis: matched entry by entry and carried through"],
-    ["a letter both parties sign but the contract leaves off", "a contracted axis: multiplied pairwise, then summed over"],
-    ["one contract instead of a pile of paperwork", "one einsum call instead of transpose, matmul and reshape"]
+    [
+      "each party's signature, like 'bqhd'",
+      "the index letters naming each input tensor's axes"
+    ],
+    [
+      "the terms written after the arrow, '->bhqk'",
+      "the output axes you keep"
+    ],
+    [
+      "a letter both parties sign and the contract keeps",
+      "a batch axis: matched entry by entry and carried through"
+    ],
+    [
+      "a letter both parties sign but the contract leaves off",
+      "a contracted axis: multiplied pairwise, then summed over"
+    ],
+    [
+      "one contract instead of a pile of paperwork",
+      "one einsum call instead of transpose, matmul and reshape"
+    ]
   ],
   "credit": "",
   "linked_film": "films/deep-w01-einsum.html",
   "linked_object": "o/d01-cube.html",
+  "chapters": [
+    {
+      "name": "The pile of paperwork",
+      "need": "core",
+      "dur": 8,
+      "type": "story",
+      "setting": "room",
+      "note": "which axis was the batch again?",
+      "actors": [
+        {
+          "pose": "slump",
+          "x": 0.18,
+          "label": "you"
+        }
+      ],
+      "props": [
+        {
+          "kind": "card",
+          "x": 0.45,
+          "y": 0.36,
+          "w": 0.24,
+          "h": 0.12,
+          "label": "transpose(1, 2)",
+          "color": "sky"
+        },
+        {
+          "kind": "card",
+          "x": 0.75,
+          "y": 0.36,
+          "w": 0.24,
+          "h": 0.12,
+          "label": "reshape",
+          "color": "peach"
+        },
+        {
+          "kind": "card",
+          "x": 0.45,
+          "y": 0.6,
+          "w": 0.24,
+          "h": 0.12,
+          "label": "matmul",
+          "color": "mint"
+        },
+        {
+          "kind": "card",
+          "x": 0.75,
+          "y": 0.6,
+          "w": 0.24,
+          "h": 0.12,
+          "label": "sum(-1)",
+          "color": "pink"
+        }
+      ],
+      "cap": {
+        "1": "You want to combine two boxes of numbers. So: flip this axis, squash that one, multiply, sum, flip back. By the end nobody remembers which axis was which.",
+        "2": "A chain of transpose, reshape and matmul works, but the meaning lives in your head. Swap two axes of equal size and it still runs, with the wrong answer.",
+        "3": "Positional axes are the root problem: <code>transpose(1, 2)</code> says nothing about intent, and equal sizes hide mistakes. Naming the axes turns silent errors into loud ones."
+      }
+    },
+    {
+      "name": "A one-line contract",
+      "need": "core",
+      "dur": 10,
+      "type": "story",
+      "setting": "day",
+      "actors": [
+        {
+          "pose": "write",
+          "x": 0.12,
+          "label": "notary"
+        }
+      ],
+      "props": [
+        {
+          "kind": "card",
+          "x": 0.34,
+          "y": 0.42,
+          "w": 0.18,
+          "h": 0.14,
+          "label": "A signs: i j",
+          "color": "sky"
+        },
+        {
+          "kind": "card",
+          "x": 0.57,
+          "y": 0.42,
+          "w": 0.18,
+          "h": 0.14,
+          "label": "B signs: j k",
+          "color": "peach"
+        },
+        {
+          "kind": "box",
+          "x": 0.84,
+          "y": 0.42,
+          "w": 0.2,
+          "h": 0.18,
+          "label": "keep: i k",
+          "color": "butter"
+        }
+      ],
+      "arrows": [
+        [
+          0.67,
+          0.42,
+          0.73,
+          0.42,
+          ""
+        ]
+      ],
+      "cap": {
+        "1": "Instead, write one contract. Each box signs with a letter for every axis. After the arrow, list the letters you want to keep. That is the whole job.",
+        "2": "<code>einsum(A, B, \"i j, j k -> i k\")</code>. Ask one question: which letters survive the arrow? i and k do, so the answer has rows i and columns k. j gets used up.",
+        "3": "In einops the tensors come first and letters are spaced; torch.einsum takes \"ij,jk->ik\" first. The same letter must have the same size everywhere, which is a free shape check."
+      }
+    },
+    {
+      "name": "The three rules",
+      "need": "core",
+      "dur": 11,
+      "type": "equation",
+      "actor": {
+        "pose": "point",
+        "x": 0.1
+      },
+      "parts": [
+        {
+          "t": "out[i,k] = ",
+          "c": "sky",
+          "note": "letters you kept"
+        },
+        {
+          "t": "Σ over j  ",
+          "c": "orange",
+          "note": "the letter you dropped"
+        },
+        {
+          "t": "A[i,j]·B[j,k]",
+          "c": "mint",
+          "note": "matching letters multiply"
+        }
+      ],
+      "cap": {
+        "1": "Keep a letter: you get a row or column for it. Share a letter: matching entries multiply. Drop a letter: everything along it is added together.",
+        "2": "Why add? If the answer has no slot for j, all the j results have to land in the same cell, so they pile up. Dropping a letter <i>is</i> a sum. No extra rule needed.",
+        "3": "out[kept] = Σ over dropped letters of the product of the inputs. Matmul, dot product, outer product, trace, transpose and batched versions are all this one sentence."
+      }
+    },
+    {
+      "name": "Watch j vanish",
+      "need": "core",
+      "dur": 10,
+      "type": "grid",
+      "title": "i j, j k -> i k",
+      "rows": 2,
+      "cols": 2,
+      "values": [
+        [
+          "1×5 + 2×7 = 19",
+          "1×6 + 2×8 = 22"
+        ],
+        [
+          "3×5 + 4×7 = 43",
+          "3×6 + 4×8 = 50"
+        ]
+      ],
+      "labels": {
+        "rows": [
+          "i = 0",
+          "i = 1"
+        ],
+        "cols": [
+          "k = 0",
+          "k = 1"
+        ]
+      },
+      "highlight": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "cap": {
+        "1": "Two small grids: 1 2 / 3 4 and 5 6 / 7 8. Each answer cell adds two products, one for each value of j. The cells come to 19, 22, 43 and 50.",
+        "2": "That is matrix multiplication, with nothing to memorise. Drop k as well (<code>-> i</code>) and each row is added up: 41 and 93. Drop everything and you get one number: 134.",
+        "3": "Work done is |i|·|j|·|k| = 8 multiply-adds, whichever letters you keep. Row sums: 19 + 22 = 41, 43 + 50 = 93, total 134."
+      }
+    },
+    {
+      "name": "The same-name trap",
+      "need": "exercise",
+      "dur": 11,
+      "type": "compare",
+      "left": {
+        "title": "both called p",
+        "c": "pink",
+        "lines": [
+          "b p h d, b p h d -> b h p",
+          "word 3 meets only word 3",
+          "runs, and is wrong"
+        ]
+      },
+      "right": {
+        "title": "asker q, asked k",
+        "c": "mint",
+        "lines": [
+          "b q h d, b k h d -> b h q k",
+          "every word meets every word",
+          "a full grid of scores"
+        ]
+      },
+      "verdict": "Two jobs, two letters, even when it is the same axis.",
+      "cap": {
+        "1": "This is the contract you will sign most: attention. Every word asks, every word answers. Give both jobs the same letter and each word only ever talks to itself.",
+        "2": "Same letter means \"line these up\". Different letters mean \"try every pair\". Attention needs every pair of positions, so position gets two names: q for asking, k for being asked.",
+        "3": "Repeating a letter takes the diagonal: scores[b,h,p] = q[p]·k[p]. The shapes give it away: you wanted [b, h, q, k] and got [b, h, p]. Say the output shape aloud before running."
+      }
+    },
+    {
+      "name": "What the line hides",
+      "need": "library",
+      "dur": 10,
+      "type": "bars",
+      "title": "multiply-adds for one layer of scores in GPT-2 small, in millions",
+      "labels": [
+        "128 words",
+        "256",
+        "512",
+        "1024"
+      ],
+      "from": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "to": [
+        12.6,
+        50.3,
+        201,
+        805
+      ],
+      "cap": {
+        "1": "A short line can hide a mountain of work. The cost is every letter's size multiplied together. Double the words and attention costs four times as much.",
+        "2": "Count all the letters, kept or not: 12 heads × q × k × 64. At 1,024 words that is 805 million multiply-adds for one layer. The line reads the same at any size.",
+        "3": "Cost is the product of all distinct index sizes for a pairwise contraction. With three or more tensors the order matters: opt_einsum picks one, and torch uses it when installed."
+      }
+    },
+    {
+      "name": "Why it matters",
+      "need": "core",
+      "dur": 9,
+      "type": "cards",
+      "items": [
+        "Say which letters survive, and you know the shape",
+        "A probe, an attention score, a readout: one line each",
+        "Read papers: they speak this language"
+      ],
+      "actor": {
+        "pose": "cheer",
+        "x": 0.91
+      },
+      "cap": {
+        "1": "Most of the work of looking inside a model is this one move: line up a direction with what the model is thinking, multiply, add. One readable line.",
+        "2": "A probe is <code>\"batch pos d, d -> batch pos\"</code>: how much of this direction is in each word's thought? Interpretability code is mostly lines like that.",
+        "3": "Direct logit attribution, probing and composition scores are all contractions. The names in the pattern double as documentation of what you believe each axis means."
+      }
+    }
+  ],
+  "coda": {
+    "type": "grid",
+    "title": "A 3 × 3 box M. Tap cells and watch five contracts answer",
+    "rows": 3,
+    "cols": 3,
+    "init": "r === c ? 1 : (c > r ? 2 : 0)",
+    "click": "inc",
+    "readouts": [
+      {
+        "label": "\"i j -> i\"",
+        "f": "'[' + G.map(row => sum(row)).join(', ') + ']'"
+      },
+      {
+        "label": "\"i j -> j\"",
+        "f": "'[' + range(3).map(j => sum(G.map(row => row[j]))).join(', ') + ']'"
+      },
+      {
+        "label": "\"i j ->\"",
+        "f": "sum(G.map(row => sum(row)))"
+      },
+      {
+        "label": "\"i i ->\"",
+        "f": "sum(range(3).map(i => G[i][i]))"
+      },
+      {
+        "label": "\"i j -> j i\"",
+        "f": "range(3).map(j => G.map(row => row[j]).join(' ')).join(' / ')"
+      }
+    ],
+    "caption": {
+      "1": "i counts rows, j counts columns. Tap a corner cell: which answers move? Now find the cells that \"i i ->\" can see, and the ones it is blind to.",
+      "2": "Dropping a letter adds along it; keeping both just rearranges. \"i i ->\" uses one letter for both axes, so only cells where row equals column count: the trace.",
+      "3": "Row sums, column sums, total, trace, transpose: one rule, five patterns. The two marginals always add to the same total, because dropping letters one at a time or together is the same sum."
+    }
+  },
   "where_else": [
     "Attention scores in one line: einsum('bqhd,bkhd->bhqk', q, k)",
     "Convolution, written as a multiply-and-sum over each window",
@@ -24,5 +355,188 @@
     "what": "A one-line way to multiply and sum tensors by naming every axis with a letter.",
     "when": "Whenever you would otherwise chain transposes, matmuls and sums, most of all for attention scores.",
     "why": "The letters say exactly which axes are matched, kept and summed, so your intent is readable and checkable in one place."
+  },
+  "object": {
+    "title": "The stack of handshakes",
+    "subtitle": "Two 4 × 4 grids multiplied: one page of products for each value of j, pressed into a single answer.",
+    "kind": "bars",
+    "rows": 4,
+    "cols": 4,
+    "f": "((A, B) => { const cell = (i, k) => sum(range(4).map(q => (only > 0.5 ? q === j - 1 : q < j) ? A[i][q] * B[q][k] : 0)); return drop > 0.5 ? (c === 0 ? sum(range(4).map(k => cell(r, k))) : 0) : cell(r, c); })([[2, 0, 1, 1], [0, 3, 1, 0], [1, 1, 0, 2], [0, 1, 2, 1]], [[1, 0, 2, 0], [0, 2, 0, 1], [1, 1, 0, 2], [2, 0, 1, 1]])",
+    "labels": {
+      "rows": [
+        "i 0",
+        "i 1",
+        "i 2",
+        "i 3"
+      ],
+      "cols": [
+        "k 0",
+        "k 1",
+        "k 2",
+        "k 3"
+      ]
+    },
+    "c": "data",
+    "knobs": [
+      {
+        "id": "j",
+        "label": "pages of j used",
+        "min": 1,
+        "max": 4,
+        "step": 1,
+        "value": 1
+      },
+      {
+        "id": "only",
+        "label": "show just this page (1) or the pile (0)",
+        "min": 0,
+        "max": 1,
+        "step": 1,
+        "value": 0
+      },
+      {
+        "id": "drop",
+        "label": "drop k too (0 no, 1 yes)",
+        "min": 0,
+        "max": 1,
+        "step": 1,
+        "value": 0
+      }
+    ],
+    "beats": [
+      {
+        "cap": {
+          "1": "\"i j, j k -> i k\". Here is the page for j = 0: every number in A's first column meets every number in B's first row.",
+          "2": "One value of j gives a whole grid of products: an outer product of a column of A and a row of B.",
+          "3": "Matmul as a sum of outer products: AB = Σⱼ A[:, j] B[j, :]. This is the j = 0 term, of rank 1."
+        },
+        "view": "iso",
+        "set": {
+          "j": 1,
+          "only": 0,
+          "drop": 0
+        }
+      },
+      {
+        "cap": {
+          "1": "Press the next page on top. Same rows, same columns, and the numbers add up in place.",
+          "2": "The answer has no slot for j, so page j = 1 lands on the same cells as page j = 0.",
+          "3": "The partial sum over j < 2 has rank at most 2."
+        },
+        "view": "iso",
+        "set": {
+          "j": 2,
+          "only": 0,
+          "drop": 0
+        }
+      },
+      {
+        "cap": {
+          "1": "Look at one page alone. Each j brings its own pattern, and you can only see it before it is pressed into the pile.",
+          "2": "Keep j in the output (-> i j k) and you would keep all four pages apart, as a cube.",
+          "3": "\"i j, j k -> i j k\" multiplies and sums nothing. Dropping j from the output is the only thing that turns it into matmul."
+        },
+        "view": "front",
+        "set": {
+          "j": 3,
+          "only": 1,
+          "drop": 0
+        }
+      },
+      {
+        "cap": {
+          "1": "All four pages in. This is matrix multiplication, and it is only a pile of handshakes added up.",
+          "2": "Four pages, 16 cells: 64 multiply-adds. Every cell is a row of A dotted with a column of B.",
+          "3": "(AB)[i,k] = Σⱼ A[i,j]·B[j,k], cost |i||j||k| = 64."
+        },
+        "view": "iso",
+        "set": {
+          "j": 4,
+          "only": 0,
+          "drop": 0
+        }
+      },
+      {
+        "cap": {
+          "1": "Now drop k as well. Each row collapses into a single tower. Fewer letters after the arrow, fewer dimensions in the answer.",
+          "2": "\"i j, j k -> i\": k has no slot either, so it is added away. Four numbers are left.",
+          "3": "The output rank equals the number of letters kept. An empty right-hand side gives a scalar."
+        },
+        "view": "front",
+        "set": {
+          "j": 4,
+          "only": 0,
+          "drop": 1
+        }
+      }
+    ],
+    "predict": [
+      {
+        "q": "One list has the price of each item, another has how many you bought. You want one total. What happens to the item names?",
+        "options": [
+          {
+            "t": "Add all the prices, add all the amounts, then multiply"
+          },
+          {
+            "t": "Keep them: the total still has one line per item"
+          },
+          {
+            "t": "Match them up, multiply, then add them away",
+            "ok": true
+          }
+        ],
+        "why": "Match, multiply, add up: the item axis is used and then disappears. einsum is a way of writing exactly that, for boxes of any shape."
+      },
+      {
+        "q": "In \"i j, j k -> i k\", why does j disappear?",
+        "options": [
+          {
+            "t": "It is not after the arrow, so it is added up",
+            "ok": true
+          },
+          {
+            "t": "It appears twice, so the two copies cancel"
+          },
+          {
+            "t": "It is the smallest axis, so it gets dropped"
+          }
+        ],
+        "why": "Only the letters after the arrow survive. A shared letter that is kept would stay as a batch axis."
+      },
+      {
+        "q": "What shape is \"batch q head d, batch k head d -> batch head q k\"?",
+        "options": [
+          {
+            "t": "One score for each word, for each head"
+          },
+          {
+            "t": "One score per pair of words, for each head",
+            "ok": true
+          },
+          {
+            "t": "One score per pair of heads, for each word"
+          }
+        ],
+        "why": "q and k are both kept, so you get a full grid of pairs. d is dropped, so it is summed: a dot product."
+      },
+      {
+        "q": "You name both position axes p by mistake. What do you get?",
+        "options": [
+          {
+            "t": "An error about mismatched axes"
+          },
+          {
+            "t": "The right scores, but transposed"
+          },
+          {
+            "t": "Each word scored only against itself",
+            "ok": true
+          }
+        ],
+        "why": "The same letter means \"line these up\", so you get the diagonal. It runs without complaint, which is what makes it nasty."
+      }
+    ],
+    "where": "Every matmul, probe, attention score and direct readout: named axes in, the ones you want out."
   }
 }

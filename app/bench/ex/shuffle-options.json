@@ -1,0 +1,92 @@
+{
+ "id": "shuffle-options",
+ "idea": "scorer",
+ "also": [
+  "eval-task",
+  "inspect-ai"
+ ],
+ "week": 8,
+ "section": "[3.3]",
+ "minutes": 5,
+ "title": "Shuffle the options, catch the habit",
+ "brief": {
+  "1": "A model that always says \"A\" can look brilliant if your answer key says \"A\". Shuffle the options every time and the trick falls apart.",
+  "2": "Put the options in a random order, let the model pick a slot, and work out which slot the right answer moved to. Return both, and you can see position habits at a glance.",
+  "3": "Randomise option order per item and track the inverse map to the gold slot. The gold × picked matrix separates knowledge (the diagonal) from position bias (a column)."
+ },
+ "why": "What a multiple-choice solver and scorer do between them, and the first check on any surprising score.",
+ "setup": "import numpy as np\ndef knows(options, rng, p):\n    slot = int(np.argmax([o.startswith(\"*\") for o in options]))\n    return slot if rng.random() < p else None\ndef lazy(rng, p=0.35, taste=(0.7, 0.14, 0.1, 0.06)):\n    def model(options):\n        slot = knows(options, rng, p)\n        return int(rng.choice(4, p=taste)) if slot is None else slot\n    return model\ndef perfect(options):\n    return int(np.argmax([o.startswith(\"*\") for o in options]))\ndef quiz(gold, i=0):\n    return [(\"*\" if j == gold else \"\") + f\"option {i}-{j}\" for j in range(4)]\ndef grid(ask, n=600, seed=0):\n    rng, m = np.random.default_rng(seed), np.zeros((4, 4))\n    model = lazy(np.random.default_rng(seed + 1))\n    for i in range(n):\n        gold = 0 if i % 10 < 7 else 1 + i % 3\n        g, p = ask(quiz(gold, i), gold, model, rng)\n        m[int(g), int(p)] += 1\n    return m / np.maximum(m.sum(1, keepdims=True), 1)\ndef scores(ask, n=600):\n    model = lazy(np.random.default_rng(1))\n    plain = np.mean([model(quiz(g)) == g for g in [0 if i % 10 < 7 else 1 + i % 3 for i in range(n)]])\n    rng, model = np.random.default_rng(0), lazy(np.random.default_rng(1))\n    got = [ask(quiz(g, i), g, model, rng) for i, g in enumerate([0 if i % 10 < 7 else 1 + i % 3 for i in range(n)])]\n    return np.array([plain, np.mean([a == b for a, b in got]), 0.35 + 0.65 * 0.25])",
+ "starter": "def ask(options, gold, model, rng):\n    # options: a list of answer texts; gold: position of the right one\n    # model(list of texts) looks at them and returns the slot it picks (0, 1, ...)\n    # rng.permutation(n) gives 0..n-1 in a random order\n    # shuffle, ask, then find where the right answer went\n    # return (slot of the right answer, slot the model picked)\n    ...",
+ "solution": "def ask(options, gold, model, rng):\n    order = rng.permutation(len(options))\n    picked = model([options[i] for i in order])\n    gold_slot = list(order).index(gold)\n    return gold_slot, picked",
+ "checks": [
+  {
+   "name": "The model sees every option",
+   "code": "seen = []\nask(quiz(1), 1, lambda o: seen.append(list(o)) or 0, np.random.default_rng(0))\nassert len(seen) == 1 and sorted(seen[0]) == sorted(quiz(1))",
+   "hint": "Pass the model a list of the same texts in the new order: [options[i] for i in order]."
+  },
+  {
+   "name": "The order really changes",
+   "code": "firsts = set(); rng = np.random.default_rng(0)\nfor _ in range(60):\n    ask(quiz(2), 2, lambda o: firsts.add(o[0]) or 0, rng)\nassert len(firsts) == 4",
+   "hint": "Over many questions, each option should get a turn in the first slot."
+  },
+  {
+   "name": "A perfect model scores 100%",
+   "code": "rng = np.random.default_rng(3)\nout = [ask(quiz(i % 4), i % 4, perfect, rng) for i in range(80)]\nassert all(int(a) == int(b) for a, b in out)",
+   "hint": "You need the slot that holds the right answer. order[gold] is a different question: which option landed in slot `gold`. Look for gold inside order."
+  },
+  {
+   "name": "The right slot moves about",
+   "code": "rng = np.random.default_rng(4)\ng = [int(ask(quiz(0), 0, perfect, rng)[0]) for _ in range(400)]\nassert min(np.bincount(g, minlength=4)) > 60",
+   "hint": "The right answer started in slot 0 every time. After shuffling it should be anywhere, equally often. Return its new slot, not gold."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Where it was, where the model pointed",
+   "mine": "grid(ask)",
+   "want": "grid(ask)",
+   "kind": "heat",
+   "rows": [
+    "right: A",
+    "right: B",
+    "right: C",
+    "right: D"
+   ],
+   "cols": [
+    "said A",
+    "said B",
+    "said C",
+    "said D"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "Two shapes at once. The diagonal is what it knows. The bright first column is a habit: when unsure, it says A."
+  },
+  {
+   "title": "The same lazy model, three scores",
+   "mine": "scores(ask)",
+   "want": "scores(ask)",
+   "kind": "bars",
+   "rows": null,
+   "cols": [
+    "file order",
+    "shuffled",
+    "knows + luck"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "In file order the key was mostly A, so the habit paid. Shuffled, the score drops to what it really knows plus an even share of luck."
+  }
+ ],
+ "hints": [
+  "Shuffling is easy. The puzzle is finding where the right answer went.",
+  "order lists which option sits in each slot. The right answer's slot is the position in that list where you find gold.",
+  "order = rng.permutation(len(options)). Ask with [options[i] for i in order]. Return list(order).index(gold) and the pick."
+ ],
+ "torch": "ds = json_dataset(\"questions.jsonl\")      # Inspect does the bookkeeping for you\nds.shuffle_choices(seed=7)\ntask = Task(dataset=ds, solver=multiple_choice(), scorer=choice())",
+ "then": "Give the model perfect knowledge but keep its love of A. What happens to the bright column?"
+}

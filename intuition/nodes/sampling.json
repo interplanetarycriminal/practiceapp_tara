@@ -3,17 +3,404 @@
   "title": "A raffle drum with three dials",
   "week": 2,
   "need": "core",
-  "allegory": "Sampling is a raffle: every word holds tickets in proportion to its probability and you draw one, while temperature reprints the tickets, top-k keeps only the biggest holders in the drum, and top-p keeps the biggest holders until they cover a set share of all tickets.",
+  "allegory": "Sampling is a raffle: every word holds tickets and you draw one. Temperature reprints the tickets, top-k keeps only the biggest holders in the drum, and top-p keeps the biggest until they cover a set share.",
   "map": [
-    ["raffle tickets each word holds", "each token's probability, softmax(logits / T)"],
-    ["reprinting the tickets with the temperature dial", "dividing logits by T: low T sharpens, high T flattens, the ranking never changes"],
-    ["only the k biggest holders stay in the drum", "top-k: keep the k largest logits, set the rest to -inf"],
-    ["keep the biggest holders until they cover p of the tickets", "top-p: the smallest set whose cumulative probability reaches p, cut inclusively"],
-    ["drawing one ticket from the drum", "sampling one token from the renormalised distribution"]
+    [
+      "raffle tickets each word holds",
+      "each token's probability, softmax(logits / T)"
+    ],
+    [
+      "reprinting the tickets with the temperature dial",
+      "dividing logits by T: low T sharpens, high T flattens, the ranking never changes"
+    ],
+    [
+      "only the k biggest holders stay in the drum",
+      "top-k: keep the k largest logits, set the rest to -inf"
+    ],
+    [
+      "keep the biggest holders until they cover p of the tickets",
+      "top-p: the smallest set whose cumulative probability reaches p, cut inclusively"
+    ],
+    [
+      "drawing one ticket from the drum",
+      "sampling one token from the renormalised distribution"
+    ]
   ],
   "credit": "",
   "linked_film": "films/deep-w06-sampling.html",
   "linked_object": null,
+  "chapters": [
+    {
+      "name": "One word, many tickets",
+      "need": "core",
+      "dur": 9,
+      "type": "story",
+      "setting": "room",
+      "note": "The cat sat on the …",
+      "actors": [
+        {
+          "pose": "reach",
+          "x": 0.2,
+          "label": "you"
+        }
+      ],
+      "props": [
+        {
+          "kind": "circle",
+          "x": 0.48,
+          "y": 0.52,
+          "w": 0.32,
+          "h": 0.32,
+          "label": "the drum",
+          "color": "butter"
+        },
+        {
+          "kind": "card",
+          "x": 0.82,
+          "y": 0.28,
+          "w": 0.2,
+          "h": 0.11,
+          "label": "mat: 53",
+          "color": "mint"
+        },
+        {
+          "kind": "card",
+          "x": 0.82,
+          "y": 0.43,
+          "w": 0.2,
+          "h": 0.11,
+          "label": "sofa: 24",
+          "color": "sky"
+        },
+        {
+          "kind": "card",
+          "x": 0.82,
+          "y": 0.58,
+          "w": 0.2,
+          "h": 0.11,
+          "label": "floor: 12",
+          "color": "peach"
+        },
+        {
+          "kind": "card",
+          "x": 0.82,
+          "y": 0.73,
+          "w": 0.2,
+          "h": 0.11,
+          "label": "moon: 1",
+          "color": "pink"
+        }
+      ],
+      "cap": {
+        "1": "A model never says \"the next word is mat\". It hands every word some raffle tickets. Something still has to reach into the drum and draw one.",
+        "2": "The model's output is a score for every token it knows, turned into probabilities. Choosing one is a separate step, done by plain code outside the model.",
+        "3": "<code>logits[0, -1]</code> has shape [d_vocab], 50,257 for GPT-2. Sampling is not part of the network: no weights, no gradient, and the loss never sees it."
+      }
+    },
+    {
+      "name": "Always the favourite?",
+      "need": "core",
+      "dur": 10,
+      "type": "compare",
+      "left": {
+        "title": "always the favourite",
+        "c": "pink",
+        "lines": [
+          "the cat sat on the mat.",
+          "the cat sat on the mat.",
+          "the cat sat on the …"
+        ]
+      },
+      "right": {
+        "title": "draw a ticket",
+        "c": "mint",
+        "lines": [
+          "the cat sat on the mat,",
+          "ignored the new sofa,",
+          "and slept until four"
+        ]
+      },
+      "verdict": "Likely and good are not the same thing.",
+      "cap": {
+        "1": "Always take the biggest ticket holder and the story goes flat, then round in circles. People do not write the most likely word every time, either.",
+        "2": "Greedy decoding is fine for one right answer, like a sum. For open writing it loops, because each repeat makes the next repeat look even more likely.",
+        "3": "Holtzman et al. (2020), The Curious Case of Neural Text Degeneration: human text is regularly surprising to the model; text found by maximising likelihood is not."
+      }
+    },
+    {
+      "name": "Reprint the tickets",
+      "need": "core",
+      "dur": 10,
+      "type": "bars",
+      "title": "the same scores, cooled from T = 1 to T = 0.5 (% of tickets)",
+      "labels": [
+        "mat",
+        "sofa",
+        "floor",
+        "bed",
+        "roof",
+        "moon"
+      ],
+      "from": [
+        53,
+        24,
+        12,
+        7,
+        3,
+        1
+      ],
+      "to": [
+        78,
+        16,
+        4,
+        1,
+        0.3,
+        0
+      ],
+      "cap": {
+        "1": "Temperature reprints the tickets. Cool it and the favourite grabs nearly all. Warm it and long shots get a real chance. The order never changes.",
+        "2": "At T = 1 mat holds 53%. At T = 0.5 it holds 78%. At T = 2 only 35%, and moon goes from 1% to 5%. Same model, same scores, different mood.",
+        "3": "T → 0 tends to argmax, T → ∞ to uniform. Logits here are 3, 2.2, 1.5, 1, 0.2, −1. Order is preserved, so T alone never changes which tokens top-k keeps."
+      }
+    },
+    {
+      "name": "Why divide by T",
+      "need": "exercise",
+      "dur": 10,
+      "type": "equation",
+      "actor": {
+        "pose": "write",
+        "x": 0.1
+      },
+      "parts": [
+        {
+          "t": "chance",
+          "c": "mint",
+          "note": "share of tickets"
+        },
+        {
+          "t": " = softmax( ",
+          "c": "ink",
+          "note": ""
+        },
+        {
+          "t": "scores",
+          "c": "sky",
+          "note": "from the model"
+        },
+        {
+          "t": " / T",
+          "c": "orange",
+          "note": "the dial"
+        },
+        {
+          "t": ")",
+          "c": "ink",
+          "note": ""
+        }
+      ],
+      "cap": {
+        "1": "Only the gaps between scores matter. Divide by a small T and every gap grows, so the leader runs away. Divide by a big T and the gaps close up.",
+        "2": "If mat leads sofa by 0.8, it is e^0.8 ≈ 2.2 times as likely. Halve T and the gap is 1.6: about 5 times. A gap becomes a ratio, which is why the dial feels so strong.",
+        "3": "p_i/p_j = exp((z_i − z_j)/T). The name is from physics: Boltzmann weights exp(−E/kT) with z = −E. Divide before the softmax; dividing probabilities would do nothing after renormalising."
+      }
+    },
+    {
+      "name": "Long shots add up",
+      "need": "core",
+      "dur": 11,
+      "type": "plot",
+      "note": "one odd word in 50 draws, on average",
+      "curves": [
+        {
+          "f": "1 - pow(0.98, x)",
+          "c": "red",
+          "label": "2% junk in the drum"
+        },
+        {
+          "f": "1 - pow(0.999, x)",
+          "c": "teal",
+          "label": "0.1% junk"
+        }
+      ],
+      "x": [
+        0,
+        200
+      ],
+      "y": [
+        0,
+        1
+      ],
+      "marks": [
+        {
+          "x": 35,
+          "label": "35 words: even odds"
+        }
+      ],
+      "cap": {
+        "1": "If junk words hold just 2% of the tickets, one draw is safe. Write 100 words and you will almost surely pull one, and the story has to live with it.",
+        "2": "Chance of at least one odd word in 100 draws at 2% each: 1 − 0.98¹⁰⁰ = 87%. That is the real reason to cut the tail, rather than any one bad word.",
+        "3": "The tail holds tens of thousands of tokens, each tiny and poorly calibrated, with real total mass. One bad token is then in the context and shifts everything after it."
+      }
+    },
+    {
+      "name": "Trim the drum",
+      "need": "exercise",
+      "dur": 11,
+      "type": "grid",
+      "title": "top-p: fill the jar to 90%",
+      "rows": 3,
+      "cols": 5,
+      "values": [
+        [
+          "53%",
+          "24%",
+          "12%",
+          "7%",
+          "3%"
+        ],
+        [
+          "53%",
+          "77%",
+          "89%",
+          "96%",
+          "99%"
+        ],
+        [
+          "in",
+          "in",
+          "in",
+          "in",
+          "out"
+        ]
+      ],
+      "labels": {
+        "rows": [
+          "share",
+          "jar",
+          "drum"
+        ],
+        "cols": [
+          "mat",
+          "sofa",
+          "floor",
+          "bed",
+          "roof"
+        ]
+      },
+      "highlight": [
+        [
+          2,
+          0
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "cap": {
+        "1": "Pour in the biggest holders first and stop once the jar holds 90%. When the model is sure, that is a word or two. When it is unsure, more get in.",
+        "2": "<b>Top-p</b> adapts to how sure the model is. <b>Top-k</b> keeps a fixed number whatever happens. Keep the word that crosses the line: bed is in, or the jar never reaches 90%.",
+        "3": "Classic slip: <code>cumsum <= p</code> drops the crossing token, and keeps nothing if the top token alone exceeds p. Order matters: penalties, temperature, truncation, renormalise, draw."
+      }
+    },
+    {
+      "name": "Why it matters",
+      "need": "core",
+      "dur": 9,
+      "type": "cards",
+      "items": [
+        "The dials change what is drawn, not what is known",
+        "One draw is an anecdote: draw many",
+        "Rare behaviour lives in the tail"
+      ],
+      "actor": {
+        "pose": "cheer",
+        "x": 0.91
+      },
+      "cap": {
+        "1": "When you test a model, one answer is one ticket. A bad habit that shows up 1 time in 50 will usually hide from ten tries. So draw many, and count.",
+        "2": "At temperature 0 you only ever see the favourite. For safety tests, sample at T > 0, repeat, and report a rate with its uncertainty. Write the settings down with the result.",
+        "3": "P(miss) = (1 − p)ⁿ: a 2% behaviour goes unseen in 10 draws 82% of the time. Decoding settings are part of the eval's spec: change them and you have measured something else."
+      }
+    }
+  ],
+  "coda": {
+    "type": "bars",
+    "title": "The cat sat on the … Set the dials so 100 words stay clean but not dull",
+    "labels": [
+      "mat",
+      "sofa",
+      "floor",
+      "bed",
+      "roof",
+      "shelf",
+      "moon",
+      "tax"
+    ],
+    "params": [
+      {
+        "id": "T",
+        "label": "temperature",
+        "min": 0.2,
+        "max": 2,
+        "step": 0.1,
+        "value": 1.5
+      },
+      {
+        "id": "k",
+        "label": "top-k: words allowed",
+        "min": 1,
+        "max": 8,
+        "step": 1,
+        "value": 8
+      },
+      {
+        "id": "p",
+        "label": "top-p: share kept",
+        "min": 0.1,
+        "max": 1,
+        "step": 0.05,
+        "value": 1
+      }
+    ],
+    "f": "((q) => { const keep = q.map((v, i) => i < k && sum(q.slice(0, i)) < p - 1e-9 ? v : 0), s = sum(keep); return keep.map(v => v / s); })(softmax([4, 3.2, 2.6, 2, 1.4, 0.8, -0.4, -1].map(z => z / T)))",
+    "y": [
+      0,
+      1
+    ],
+    "readouts": [
+      {
+        "label": "words in the drum",
+        "f": "((q) => { const keep = q.map((v, i) => i < k && sum(q.slice(0, i)) < p - 1e-9 ? v : 0), s = sum(keep); return keep.map(v => v / s); })(softmax([4, 3.2, 2.6, 2, 1.4, 0.8, -0.4, -1].map(z => z / T))).filter(v => v > 0).length"
+      },
+      {
+        "label": "odd word (moon, tax) in one draw",
+        "f": "(100 * sum(((q) => { const keep = q.map((v, i) => i < k && sum(q.slice(0, i)) < p - 1e-9 ? v : 0), s = sum(keep); return keep.map(v => v / s); })(softmax([4, 3.2, 2.6, 2, 1.4, 0.8, -0.4, -1].map(z => z / T))).slice(6))).toFixed(1) + '%'"
+      },
+      {
+        "label": "in 100 draws",
+        "f": "round(100 * (1 - pow(1 - sum(((q) => { const keep = q.map((v, i) => i < k && sum(q.slice(0, i)) < p - 1e-9 ? v : 0), s = sum(keep); return keep.map(v => v / s); })(softmax([4, 3.2, 2.6, 2, 1.4, 0.8, -0.4, -1].map(z => z / T))).slice(6)), 100))) + '%'"
+      },
+      {
+        "label": "chance of mat",
+        "f": "round(100 * ((q) => { const keep = q.map((v, i) => i < k && sum(q.slice(0, i)) < p - 1e-9 ? v : 0), s = sum(keep); return keep.map(v => v / s); })(softmax([4, 3.2, 2.6, 2, 1.4, 0.8, -0.4, -1].map(z => z / T)))[0]) + '%'"
+      }
+    ],
+    "caption": {
+      "1": "One draw looks safe, but look at 100. First cool the drum until odd words vanish, and see how dull it gets. Then warm it again and use top-p instead.",
+      "2": "Temperature alone trades dull for junk. Top-p at 0.9 cuts the tail while keeping several good words. Now slide the temperature: the top-p set changes, the top-k set never does.",
+      "3": "softmax(z/T), then keep ranks below k whose preceding cumulative mass is under p (inclusive cutoff), renormalise. 100-draw odds assume the same distribution each time."
+    }
+  },
   "where_else": [
     "The temperature, top_k and top_p parameters of every text-generation API",
     "Beam search, which keeps several partial sentences instead of drawing one token at a time",
@@ -32,12 +419,49 @@
     "rows": 3,
     "cols": 8,
     "f": "0.02 + 2 * ((q => r === 0 ? softmax([3, 2.2, 1.5, 1, 0.6, 0.2, -0.3, -1])[c] : r === 1 ? q[c] : ((c < k && sum(q.slice(0, c)) < p) ? q[c] / sum(q.map((v, i) => (i < k && sum(q.slice(0, i)) < p) ? v : 0)) : 0))(softmax([3, 2.2, 1.5, 1, 0.6, 0.2, -0.3, -1].map(z => z / T))))",
-    "labels": { "rows": ["model's odds", "after temperature", "after top-k / top-p"], "cols": ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8"] },
+    "labels": {
+      "rows": [
+        "model's odds",
+        "after temperature",
+        "after top-k / top-p"
+      ],
+      "cols": [
+        "w1",
+        "w2",
+        "w3",
+        "w4",
+        "w5",
+        "w6",
+        "w7",
+        "w8"
+      ]
+    },
     "c": "prob",
     "knobs": [
-      { "id": "T", "label": "Temperature T", "min": 0.2, "max": 2, "step": 0.1, "value": 1 },
-      { "id": "k", "label": "Top-k: words kept", "min": 1, "max": 8, "step": 1, "value": 8 },
-      { "id": "p", "label": "Top-p: share of tickets kept", "min": 0.1, "max": 1, "step": 0.05, "value": 1 }
+      {
+        "id": "T",
+        "label": "Temperature T",
+        "min": 0.2,
+        "max": 2,
+        "step": 0.1,
+        "value": 1
+      },
+      {
+        "id": "k",
+        "label": "Top-k: words kept",
+        "min": 1,
+        "max": 8,
+        "step": 1,
+        "value": 8
+      },
+      {
+        "id": "p",
+        "label": "Top-p: share of tickets kept",
+        "min": 0.1,
+        "max": 1,
+        "step": 0.05,
+        "value": 1
+      }
     ],
     "beats": [
       {
@@ -47,7 +471,11 @@
           "3": "Order as in ARENA's sample_next_token: frequency penalty, then temperature, then truncation, then one draw."
         },
         "view": "iso",
-        "set": { "T": 1, "k": 8, "p": 1 }
+        "set": {
+          "T": 1,
+          "k": 8,
+          "p": 1
+        }
       },
       {
         "cap": {
@@ -56,7 +484,11 @@
           "3": "softmax(z/T) tends to one-hot on the argmax as T → 0 and to uniform as T → ∞; the ranking never changes."
         },
         "view": "front",
-        "set": { "T": 0.4, "k": 8, "p": 1 }
+        "set": {
+          "T": 0.4,
+          "k": 8,
+          "p": 1
+        }
       },
       {
         "cap": {
@@ -65,7 +497,11 @@
           "3": "Higher T raises entropy. Because the argsort is unchanged, T alone never changes which tokens are eligible."
         },
         "view": "iso",
-        "set": { "T": 1.8, "k": 8, "p": 1 }
+        "set": {
+          "T": 1.8,
+          "k": 8,
+          "p": 1
+        }
       },
       {
         "cap": {
@@ -74,7 +510,11 @@
           "3": "A fixed count ignores the distribution's shape: too many survivors when it is peaked, too few when it is flat."
         },
         "view": "iso",
-        "set": { "T": 1, "k": 3, "p": 1 }
+        "set": {
+          "T": 1,
+          "k": 3,
+          "p": 1
+        }
       },
       {
         "cap": {
@@ -83,7 +523,11 @@
           "3": "The inclusive cutoff guarantees kept mass ≥ p and a non-empty set; the survivors are then renormalised."
         },
         "view": "iso",
-        "set": { "T": 1, "k": 8, "p": 0.9 }
+        "set": {
+          "T": 1,
+          "k": 8,
+          "p": 0.9
+        }
       },
       {
         "cap": {
@@ -92,24 +536,77 @@
           "3": "T rescales probabilities before the cumsum, so it changes the nucleus size; with top-k it only reweights a fixed set."
         },
         "view": "iso",
-        "set": { "T": 0.5, "k": 8, "p": 0.9 }
+        "set": {
+          "T": 0.5,
+          "k": 8,
+          "p": 0.9
+        }
       }
     ],
     "predict": [
       {
-        "q": "You lower the temperature from 1 to 0.5. Can a different set of words survive top-k?",
-        "options": [{ "t": "No, temperature never changes the ranking", "ok": true }, { "t": "Yes, low temperature reorders the words" }],
-        "why": "Dividing logits by T keeps their order, so the top-k set is identical; only the shares inside it change."
+        "q": "A model gives \"mat\" 45%, \"sofa\" 20%, and thousands of odd words a sliver each. It always takes the favourite. How does a long story read?",
+        "options": [
+          {
+            "t": "Clear and natural, like careful human writing"
+          },
+          {
+            "t": "Flat and repetitive, going round in circles",
+            "ok": true
+          },
+          {
+            "t": "Mostly fine, with an odd word dropped in"
+          }
+        ],
+        "why": "People do not pick the likeliest word every time, and each repeat makes the next one likelier. So we draw from the odds instead, with a few dials to keep the draw sensible."
       },
       {
-        "q": "Top-p with p = 0.1, and the top word alone holds 0.3 of the probability. How many words survive?",
-        "options": [{ "t": "One: the cutoff is inclusive", "ok": true }, { "t": "None" }, { "t": "Ten" }],
-        "why": "Keep up to and including the first word that takes the running total past p, so the set is never empty."
+        "q": "You cool the temperature from 1 to 0.5. Can a different set of words pass a top-5 cut?",
+        "options": [
+          {
+            "t": "No: the shares change but the ranking stays",
+            "ok": true
+          },
+          {
+            "t": "Yes: cooling pushes some words up the ranking"
+          },
+          {
+            "t": "Yes: cooling removes words from the drum"
+          }
+        ],
+        "why": "Dividing every score by the same number keeps their order."
       },
       {
-        "q": "Why not always pick the single most likely word?",
-        "options": [{ "t": "It tends to produce bland, repetitive text", "ok": true }, { "t": "It is too slow" }],
-        "why": "Holtzman et al. (ICLR 2020): likelihood is a good training objective but a bad decoding objective."
+        "q": "Top-p is 0.1, and the top word alone holds 0.3. How many words survive?",
+        "options": [
+          {
+            "t": "None: it is already over the limit"
+          },
+          {
+            "t": "One: the word that crosses the line stays",
+            "ok": true
+          },
+          {
+            "t": "Three: the limit is stretched to fit"
+          }
+        ],
+        "why": "Keep words up to and including the one that crosses p, so the drum is never empty."
+      },
+      {
+        "q": "A model does something bad 2% of the time. You try it 10 times and see nothing. What have you learned?",
+        "options": [
+          {
+            "t": "It is safe, or you would have seen it by now"
+          },
+          {
+            "t": "Its true rate must be well under 1%"
+          },
+          {
+            "t": "Very little: you would miss it 4 times in 5",
+            "ok": true
+          }
+        ],
+        "why": "0.98 to the power 10 is about 0.82. Rare behaviour needs many draws."
       }
     ],
     "where": "Anywhere a distribution has to become one decision: text generation, RL actions, evals that sample many times."

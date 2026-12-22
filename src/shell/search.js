@@ -132,7 +132,7 @@ APP.closeSearch = function () {
      event; hand the URL back to the section that is actually on screen. */
   if (/^#search\//.test(location.hash)) {
     var r = APP._route;
-    var back = r ? r.raw : 'today';
+    var back = r ? r.raw : 'library';
     if (APP.replaceHash) APP.replaceHash(back);
     else history.replaceState(null, '', '#' + back);
   }

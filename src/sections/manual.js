@@ -21,9 +21,9 @@
 
   function mount(el, route) {
     var K = fk();
-    var parts = K.scaffold(el, { backHash: '#today', backLabel: '← Today', opener: true });
+    var parts = K.scaffold(el, { backHash: '#library', backLabel: '← Library', opener: true });
     K.showIndex(parts, false);
-    parts.name.textContent = window.TARA_SHELL === 'v2' ? 'Study agents · the TARA system manual' : 'How this system works';
+    parts.name.textContent = 'How to use this library';
     var r = parse(route);
     return K.show(parts.host, 'manual', function () {
       /* no tier envelope was ever authored for the manual; the layer still
@@ -44,7 +44,7 @@
 
   APP.registerSection({
     id: SEC,
-    title: 'Manual',
+    title: 'How to use this library',
     navOrder: 90,
     mount: mount,
     search: search,

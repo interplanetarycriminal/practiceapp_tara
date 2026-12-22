@@ -1,0 +1,88 @@
+{
+ "id": "greedy-arrows",
+ "idea": "policy-improvement",
+ "also": [
+  "policy-iteration",
+  "policy"
+ ],
+ "week": 5,
+ "section": "[2.1]",
+ "minutes": 4,
+ "title": "Turn values into arrows",
+ "brief": {
+  "1": "You know how good each square is. Now stand on each one, peek at the four squares you could step to, and draw an arrow to the best.",
+  "2": "Look one step ahead: for each move, add the reward for making it to the faded value of where it lands. Point at the biggest. The new arrows are never worse than what you did before.",
+  "3": "Greedy improvement: π′(s) = argmaxₐ r(s,a) + γV(s′). By the policy improvement theorem V^π′ ≥ V^π everywhere, with equality only when π is already optimal."
+ },
+ "why": "The other half of policy iteration. Q-learning does this same peek and argmax at every step it takes.",
+ "setup": "import numpy as np\nMAP = [\"......\",\n       \".##.~.\",\n       \"...#..\",\n       \".#.~..\",\n       \".....G\"]\nROWS, COLS = len(MAP), len(MAP[0])\nN = ROWS * COLS\nMOVES = [(-1, 0), (0, 1), (1, 0), (0, -1)]\ndef tile(y, x):\n    return MAP[y][x] if 0 <= y < ROWS and 0 <= x < COLS else \"#\"\nnxt = np.zeros((N, 4), int)\nr = np.zeros((N, 4))\nfor y in range(ROWS):\n    for x in range(COLS):\n        s = y * COLS + x\n        for a, (dy, dx) in enumerate(MOVES):\n            free = tile(y, x) not in \"#G\" and tile(y + dy, x + dx) != \"#\"\n            t = (y + dy) * COLS + x + dx if free else s\n            nxt[s, a] = t\n            if t != s:\n                r[s, a] = {\"G\": 1.0, \"~\": -0.3}.get(tile(y + dy, x + dx), 0.0)\ngamma = 0.95\ndef value_of(policy, sweeps=200):\n    policy = np.asarray(policy).astype(int)\n    V = np.zeros(N)\n    for _ in range(sweeps):\n        V = r[np.arange(N), policy] + gamma * V[nxt[np.arange(N), policy]]\n    return V\nV = np.zeros(N)\nfor _ in range(200):\n    V = (r + gamma * V[nxt]).mean(1)\ndef arrows(policy):\n    out = []\n    for y in range(ROWS):\n        line = []\n        for x in range(COLS):\n            c = MAP[y][x]\n            line.append({\"#\": \"█\", \"G\": \"★\"}.get(c) or \"↑→↓←\"[int(policy[y * COLS + x])] + (\"≈\" if c == \"~\" else \"\"))\n        out.append(\"\".join(c.ljust(3) for c in line).rstrip())\n    return \"\\n\".join(out)\ndef rounds(improve, k):\n    v = V\n    for _ in range(k):\n        policy = improve(v, nxt, r, gamma)\n        v = value_of(policy, 100)\n    return policy\ndef glow(policy):\n    v = np.maximum(value_of(policy), 0)\n    m = v.reshape(ROWS, COLS)\n    for y in range(ROWS):\n        for x in range(COLS):\n            m[y, x] = {\"#\": np.nan, \"G\": 1.0}.get(tile(y, x), m[y, x])\n    return m",
+ "starter": "def improve(V, nxt, r, gamma):\n    # V:   [squares], how good each square is right now\n    # nxt: [squares, 4], where each move lands (up, right, down, left)\n    # r:   [squares, 4], the reward for making that move\n    # return the best move (0 to 3) for every square: [squares]\n    ...",
+ "solution": "def improve(V, nxt, r, gamma):\n    ahead = r + gamma * V[nxt]\n    return ahead.argmax(axis=1)",
+ "checks": [
+  {
+   "name": "One arrow per square",
+   "code": "a = improve(V, nxt, r, gamma)\nassert a is not None\na = np.asarray(a)\nassert a.shape == (N,)\nassert set(a.tolist()) <= {0, 1, 2, 3}",
+   "hint": "You want the position of the best move, not its value: argmax, taken across the four moves (axis=1)."
+  },
+  {
+   "name": "Beside the star, step in",
+   "code": "a = improve(V, nxt, r, gamma)\nassert a[3 * COLS + 5] == 2",
+   "hint": "The star's own value is zero, because the game is over there. The prize is in r, for the move that steps onto it. Did you add r?"
+  },
+  {
+   "name": "Later is faded by gamma",
+   "code": "v = np.array([0.0, 1.0, 0.0]); n = np.array([[1, 2, 0, 0]]); rew = np.array([[0.0, 0.8, 0.0, 0.0]])\nassert improve(v, n, rew, 0.5)[0] == 1\nassert improve(v, n, rew, 1.0)[0] == 0",
+   "hint": "Reward now counts in full. Value waiting on the next square counts gamma times as much."
+  },
+  {
+   "name": "Never worse than before",
+   "code": "old = V\nnew = value_of(improve(V, nxt, r, gamma))\nassert (new >= old - 1e-9).all()",
+   "hint": "Look at r plus gamma times V at the landing squares. V[nxt] looks up all of them at once."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Your arrows",
+   "mine": "arrows(improve(V, nxt, r, gamma))",
+   "want": "arrows(improve(V, nxt, r, gamma))",
+   "kind": "text",
+   "rows": null,
+   "cols": null,
+   "range": null,
+   "note": "★ is the goal, ≈ is mud that costs you, █ is wall. The right side already flows to the star. The left still hides from the mud."
+  },
+  {
+   "title": "Worth of each start, after 1 round",
+   "mine": "glow(rounds(improve, 1))",
+   "want": "glow(rounds(improve, 1))",
+   "kind": "heat",
+   "rows": null,
+   "cols": null,
+   "range": [
+    0,
+    1
+   ],
+   "note": "Dark squares never arrive: their arrows go in circles."
+  },
+  {
+   "title": "Value again, arrows again: 6 rounds",
+   "mine": "glow(rounds(improve, 6))",
+   "want": "glow(rounds(improve, 6))",
+   "kind": "heat",
+   "rows": null,
+   "cols": null,
+   "range": [
+    0,
+    1
+   ],
+   "note": "Re-score the squares with the new arrows, redraw the arrows, repeat. The light reaches every corner. That loop is policy iteration."
+  }
+ ],
+ "hints": [
+  "Stand on one square. You have four candidate moves. What number would make you prefer one?",
+  "V[nxt] has shape [squares, 4]: the value of each landing square. Combine it with r, which has the same shape.",
+  "Add r to gamma times V[nxt], then take argmax along axis 1."
+ ],
+ "torch": "q = r + gamma * V[nxt]          # [states, actions]\npolicy = q.argmax(dim=-1)       # act greedily on a one-step look-ahead",
+ "then": "Make the mud free. After one round, would the left side still walk in circles?"
+}

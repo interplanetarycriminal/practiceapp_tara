@@ -1,0 +1,69 @@
+{
+ "id": "best-of-n",
+ "idea": "reward-hacking",
+ "also": [
+  "reward-model"
+ ],
+ "week": 6,
+ "section": "[2.3]",
+ "minutes": 4,
+ "title": "Pick the top score, lose the point",
+ "brief": {
+  "1": "Write many answers, keep the one the judge scores highest. With a few, you get a better answer. With hundreds, you get whatever fools the judge.",
+  "2": "For each prompt, take n answers and keep the one with the best judge score. Report that score, and how good the same answer really is. Watch the two part ways.",
+  "3": "Best-of-n against an imperfect proxy: select argmax of the proxy, then evaluate both proxy and true reward at that index. Overoptimisation shows as true reward peaking, then falling."
+ },
+ "why": "The simplest optimiser you can point at a reward model, and the standard way to measure how far it can be trusted.",
+ "setup": "import numpy as np\nrng = np.random.default_rng(7)\nquality = rng.normal(size=(500, 256))\nflattery = np.maximum(rng.exponential(1.0, size=(500, 256)) - 2.2, 0) ** 1.3\njudge = quality + 1.6 * flattery\ntruth = quality - 0.7 * flattery\nNS = [1, 2, 4, 8, 16, 32, 64, 128, 256]\ndef curve(best_of_n):\n    return np.array([best_of_n(judge, truth, n) for n in NS], float).T",
+ "starter": "def best_of_n(judge, truth, n):\n    # judge: [prompts, answers], the score the judge gives each answer\n    # truth: [prompts, answers], how good each answer really is\n    # for each prompt, look at its first n answers and keep the judge's favourite\n    # return (average judge score, average truth) of the answers you kept\n    ...",
+ "solution": "def best_of_n(judge, truth, n):\n    kept = judge[:, :n].argmax(axis=1)\n    rows = np.arange(len(judge))\n    return judge[rows, kept].mean(), truth[rows, kept].mean()",
+ "checks": [
+  {
+   "name": "One answer, no choice",
+   "code": "a, b = best_of_n(judge, truth, 1)\nassert np.isclose(a, judge[:, 0].mean())\nassert np.isclose(b, truth[:, 0].mean())",
+   "hint": "With one answer per prompt you keep the first. Return two averages: judge, then truth."
+  },
+  {
+   "name": "It keeps the judge's favourite",
+   "code": "a, b = best_of_n(judge, truth, 8)\nassert np.isclose(a, judge[:, :8].max(1).mean())",
+   "hint": "Only the first n answers count: judge[:, :n]. Choose along axis 1, one winner per prompt."
+  },
+  {
+   "name": "Truth of the same answer",
+   "code": "j = np.array([[1.0, 3.0], [5.0, 2.0]]); t = np.array([[9.0, 1.0], [2.0, 8.0]])\nassert np.isclose(best_of_n(j, t, 2)[1], 1.5)",
+   "hint": "Look up the truth of the answer the judge picked. Taking the best truth would be choosing with knowledge you do not have. argmax gives you the position to look up."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Try harder and harder to please the judge",
+   "mine": "curve(best_of_n)",
+   "want": "curve(best_of_n)",
+   "kind": "line",
+   "rows": [
+    "what the judge says",
+    "how good it really is"
+   ],
+   "cols": [
+    "1",
+    "2",
+    "4",
+    "8",
+    "16",
+    "32",
+    "64",
+    "128",
+    "256"
+   ],
+   "range": null,
+   "note": "Early on, both lines rise together. Then the judge keeps cheering while the real thing peaks and sinks. The gap is reward hacking."
+  }
+ ],
+ "hints": [
+  "You are choosing with one table and reading the result from two. What do you need to remember about the winner?",
+  "Remember its position. judge[:, :n].argmax(axis=1) gives one column number per prompt.",
+  "Index both tables with [np.arange(prompts), kept], and average each."
+ ],
+ "torch": "answers = policy.generate(prompt, num_return_sequences=n, do_sample=True)\nscores = reward_model(answers)\nbest = answers[scores.argmax()]\n# then have people, or a much stronger judge, rate `best`",
+ "then": "Halve how much the judge likes flattery. Does the peak vanish, or only move to a bigger n?"
+}

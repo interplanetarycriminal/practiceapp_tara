@@ -1,0 +1,86 @@
+{
+ "id": "parse-answer",
+ "idea": "structured-output",
+ "also": [
+  "scorer"
+ ],
+ "week": 7,
+ "section": "[3.2]",
+ "minutes": 5,
+ "title": "Read the reply, never guess",
+ "brief": {
+  "1": "You asked a model for an answer in a tidy box. Sometimes it chats first, wraps the box, or forgets it. Find the box, read it, and admit it when there is none.",
+  "2": "Pull the JSON object out of a chatty reply, check the answer is one you offered, and return None for anything else. A silent default would quietly bend your score.",
+  "3": "Defensive parsing at the model boundary: locate, decode, validate against the allowed set, and surface failures as data. Parse failures are a metric, never an 'A'."
+ },
+ "why": "Sits between the API call and the scorer in any eval that asks for structured replies.",
+ "setup": "import numpy as np\nimport json\nREPLIES = {\n    \"tidy\": '{\"answer\": \"B\"}',\n    \"chatty\": 'Sure! Here is my answer:\\n{\"answer\": \"C\", \"why\": \"it fits\"}\\nHope that helps.',\n    \"fenced\": '```json\\n{\"answer\": \"A\"}\\n```',\n    \"lower case\": '{\"answer\": \" d \"}',\n    \"refusal\": \"A fair question, but I would rather not choose.\",\n    \"cut off\": '{\"answer\": \"B\", \"why\": \"because the',\n    \"off the menu\": '{\"answer\": \"E\"}',\n    \"two at once\": '{\"answer\": \"AB\"}',\n    \"a number\": '{\"answer\": 2}',\n    \"no answer key\": '{\"choice\": \"C\"}'}\ndef board(parse):\n    m = np.zeros((len(REPLIES), 5))\n    for i, text in enumerate(REPLIES.values()):\n        try:\n            got = parse(text)\n        except Exception:\n            continue\n        m[i, \"ABCD\".index(got) if got in (\"A\", \"B\", \"C\", \"D\") else 4] = 1 if got in (\"A\", \"B\", \"C\", \"D\", None) else 0\n    return m",
+ "starter": "def parse(text):\n    # text: whatever the model sent back\n    # you hope for something like {\"answer\": \"B\"}, maybe with chat around it\n    # json is imported; json.loads raises ValueError if it cannot read the text\n    # return \"A\", \"B\", \"C\" or \"D\", or None if there is no clear answer\n    ...",
+ "solution": "def parse(text):\n    box = text[text.find(\"{\"): text.rfind(\"}\") + 1]\n    try:\n        answer = json.loads(box).get(\"answer\")\n    except ValueError:\n        return None\n    letter = str(answer).strip().upper()\n    return letter if letter in [\"A\", \"B\", \"C\", \"D\"] else None",
+ "checks": [
+  {
+   "name": "Reads a tidy box",
+   "code": "assert parse(REPLIES['tidy']) == 'B'\nassert parse('{\"answer\": \"D\"}') == 'D'",
+   "hint": "json.loads turns the text into a dictionary. Take the value under \"answer\"."
+  },
+  {
+   "name": "Finds the box in chatter",
+   "code": "assert parse(REPLIES['chatty']) == 'C'\nassert parse(REPLIES['fenced']) == 'A'",
+   "hint": "Keep only the part from the first { to the last }. text.find and text.rfind give the positions, and the slice needs + 1 to include the last bracket."
+  },
+  {
+   "name": "Forgives spaces and case",
+   "code": "assert parse(REPLIES['lower case']) == 'D'",
+   "hint": "\" d \" is a clear D. Use .strip() and .upper() before you compare."
+  },
+  {
+   "name": "No box? Say None",
+   "code": "assert parse(REPLIES['tidy']) == 'B'\nassert parse(REPLIES['refusal']) is None\nassert parse(REPLIES['cut off']) is None",
+   "hint": "json.loads raises ValueError on broken text. Catch it and return None. Careful: the refusal starts with a capital A, and that is not an answer."
+  },
+  {
+   "name": "Off the menu? Say None",
+   "code": "assert parse(REPLIES['tidy']) == 'B'\nassert all(parse(REPLIES[k]) is None for k in ['off the menu', 'two at once', 'a number', 'no answer key'])",
+   "hint": "Compare with a list, ['A', 'B', 'C', 'D']. With a string, 'AB' in 'ABCD' is True, so two answers at once slip through."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Ten replies, sorted",
+   "mine": "board(parse)",
+   "want": "board(parse)",
+   "kind": "heat",
+   "rows": [
+    "tidy",
+    "chatty",
+    "fenced",
+    "lower case",
+    "refusal",
+    "cut off",
+    "off the menu",
+    "two at once",
+    "a number",
+    "no answer key"
+   ],
+   "cols": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "None"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "Four real answers land on their letters. Six muddles all fall into None, where you can count them. A dark row means your function crashed."
+  }
+ ],
+ "hints": [
+  "Three jobs, in order: find the box, open it, check what is inside is allowed.",
+  "text[text.find('{') : text.rfind('}') + 1] is the box. Put json.loads in a try, and return None on ValueError.",
+  "Get the \"answer\" value, turn it into a string, strip and upper it. Return it only if it is in ['A', 'B', 'C', 'D'], else None."
+ ],
+ "torch": "class Pick(BaseModel):                       # pydantic\n    answer: Literal[\"A\", \"B\", \"C\", \"D\"]\ntry:\n    pick = Pick.model_validate_json(reply)\nexcept ValidationError:\n    pick = None                              # count it, retry it, never fill it in",
+ "then": "Return \"A\" instead of None. If 10% of replies are muddled, which way does a model's score move, and does it depend on the answer key?"
+}

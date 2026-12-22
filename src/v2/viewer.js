@@ -7,8 +7,9 @@
    the shell's own, every srcdoc frame's (APP.frames.onLoad) and the viewed
    page's (re-attached on each load). For a plain left click on <a href>:
      - intuition/**.html, objects/**.html  -> #view/<path> in the shell
-     - index.html / next.html / classic.html (with or without #x) -> the shell
-       routes to #x (or #today) and the viewer closes
+     - library.html / next.html (#x)       -> the library routes to #x
+     - index.html (#x)                     -> the app: an app route (#idea/x, #path/w4) goes to
+       the app around the library, or to index.html; an older library address opens here
      - lab/**                              -> the whole window goes there
    Bare "#x" hrefs, target=_blank, modified clicks, download links and anything
    marked data-v2-pass are left alone. A routed click calls preventDefault()
@@ -33,7 +34,8 @@
 
 'use strict';
 
-var SHELL_DOCS = { '': 1, 'index.html': 1, 'next.html': 1, 'classic.html': 1 };
+var LIB_DOCS = { 'library.html': 1, 'next.html': 1 };
+var APP_DOCS = { '': 1, 'index.html': 1 };
 var VIEWABLE = /^(intuition|objects)\/(?:[^?#]*\.html|[^?#]*\/|)$/i;
 
 function scope() {
@@ -52,7 +54,9 @@ function sitePath(u) {
 function classify(u) {
   var p = sitePath(u);
   if (p == null) return null;
-  if (SHELL_DOCS[p] === 1) return { kind: 'shell', hash: (u.hash || '').replace(/^#/, '') };
+  var h = (u.hash || '').replace(/^#/, '');
+  if (LIB_DOCS[p] === 1) return { kind: 'shell', hash: h };
+  if (APP_DOCS[p] === 1) return h && !APP.appRouteOf(h) ? { kind: 'shell', hash: h } : { kind: 'app', route: (h && APP.appRouteOf(h)) || 'path' };
   if (/^lab(\/|$)/i.test(p)) return { kind: 'lab', href: u.href };
   var path = p;
   if (/^(intuition|objects)$/i.test(path)) path += '/';
@@ -81,14 +85,11 @@ function onClickCapture(e) {
   if (!c) return;
 
   var inShell = a.ownerDocument === document;
-  if (c.kind === 'lab') {
-    if (inShell) return;                       /* the browser does exactly this already */
-    e.preventDefault(); e.stopPropagation();
-    window.location.href = c.href;
-    return;
-  }
+  if (c.kind === 'lab' && inShell && !APP.embedded) return;   /* the browser does exactly this already */
   e.preventDefault(); e.stopPropagation();
-  if (c.kind === 'shell') { APP.navigate(c.hash || 'today'); return; }
+  if (c.kind === 'lab') { APP.leave('lab'); return; }
+  if (c.kind === 'app') { APP.leave(c.route); return; }
+  if (c.kind === 'shell') { APP.navigate(c.hash || 'library'); return; }
   APP.navigate('view/' + c.path);
 }
 
@@ -113,6 +114,7 @@ var requested = null;            /* the URL the shell last put in the frame */
 var lenAtShow = 0;               /* history.length when it did (or last looked) */
 var framePushes = 0;             /* entries the frame's pages pushed since the viewer opened */
 var selfNav = false;             /* ...and a move that could not be counted */
+var viewTitle = '';              /* the viewed page's own title, once it has loaded */
 var openSeq = 0;                 /* the check in flight; a newer route wins */
 
 APP.onRoute(function (r) {
@@ -140,8 +142,8 @@ function build(el) {
   var title = APP.el('span', { 'class': 'v2-viewtitle', id: 'v2-viewtitle' });
   var out = APP.el('a', { 'class': 'v2-viewout', id: 'v2-viewout', href: '#', 'data-v2-pass': '1', text: 'open on its own' });
   out.addEventListener('click', function () {
-    /* the page will want to come back here, not to V1 */
-    try { sessionStorage.setItem('tara.dim.back', '#' + (lastOutside || 'today')); } catch (e) {}
+    /* the page will want to come back here */
+    try { sessionStorage.setItem('tara.dim.back', '#' + (lastOutside || 'library')); } catch (e) {}
   });
   head.appendChild(close); head.appendChild(title); head.appendChild(out);
   var box = APP.el('div', { 'class': 'v2-viewbox', id: 'v2-viewbox' });
@@ -191,6 +193,7 @@ function onViewLoad() {
   var t = '';
   try { t = (d.title || '').replace(/\s+[·|—-]\s+(TARA|Object Lessons|Intuition).*$/i, '').trim(); } catch (e) {}
   if (title && t) title.textContent = t;
+  viewTitle = t;
   /* the page moved by itself (its own script): keep the shell's hash honest */
   var u = null;
   try { u = new URL(w.location.href); } catch (e) {}
@@ -218,6 +221,7 @@ function onViewLoad() {
     var out = document.getElementById('v2-viewout');
     if (out) out.setAttribute('href', c.path);
   }
+  if (APP.announce) APP.announce();             /* the page's own title, now that it is known */
   try { window.dispatchEvent(new CustomEvent('tara:view', { detail: { path: c && c.path, title: t } })); } catch (e) {}
 }
 
@@ -254,7 +258,6 @@ function show(el, path) {
     frame.className = 'v2-viewframe';
     frame.setAttribute('title', titleFromPath(path));
     frame.setAttribute('allow', 'fullscreen; autoplay');
-    frame.setAttribute('allowfullscreen', '');
     frame.addEventListener('load', onViewLoad);
     frame.src = url;
     box.appendChild(frame);
@@ -323,6 +326,10 @@ function open(el, path) {
 APP.registerSection({
   id: 'view',
   title: 'Viewer',
+  titleOf: function (r) {
+    var p = (r.params && r.params.rest) || '';
+    return p ? (frame && noHash(frameHref()) === noHash(new URL(p, scope()).href) && viewTitle) || titleFromPath(p) : null;
+  },
   mount: function (el, route) {
     hostEl = el;
     el.classList.add('v2-viewsec');
@@ -344,8 +351,9 @@ APP.registerSection({
       showEmpty(el, 'That page does not open here.', null);
       return;
     }
-    if (c.kind === 'shell') { APP.navigate(c.hash || 'today', { replace: true }); return; }
-    if (c.kind === 'lab') { window.location.href = c.href; return; }
+    if (c.kind === 'shell') { APP.navigate(c.hash || 'library', { replace: true }); return; }
+    if (c.kind === 'app') { APP.leave(c.route); return; }
+    if (c.kind === 'lab') { APP.leave('lab'); return; }
     open(el, c.path);
   },
   unmount: function () {

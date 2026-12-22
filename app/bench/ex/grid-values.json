@@ -1,0 +1,91 @@
+{
+ "id": "grid-values",
+ "idea": "policy-evaluation",
+ "also": [
+  "bellman-equation",
+  "value-function"
+ ],
+ "week": 5,
+ "section": "[2.1]",
+ "minutes": 4,
+ "title": "Light spreads from the goal",
+ "brief": {
+  "1": "Only the goal square is worth anything. Let that worth seep outwards, one square per sweep, until every square knows how good it is to stand there.",
+  "2": "Score every square for a wanderer who moves at random. Each sweep, a square's value becomes its own reward plus the faded value of wherever it lands next.",
+  "3": "Iterative policy evaluation: apply the Bellman expectation backup V ← r + γPV from V = 0. It is a γ-contraction, so the sweeps converge to (I − γP)⁻¹r."
+ },
+ "why": "The inner loop of policy iteration, and the idea every critic network is trained to imitate.",
+ "setup": "import numpy as np\nMAP = [\"......\",\n       \".##...\",\n       \"...#..\",\n       \".#....\",\n       \"....G.\"]\nROWS, COLS = len(MAP), len(MAP[0])\nN = ROWS * COLS\ndef is_wall(y, x):\n    return not (0 <= y < ROWS and 0 <= x < COLS) or MAP[y][x] == \"#\"\nGOAL = [y * COLS + x for y in range(ROWS) for x in range(COLS) if MAP[y][x] == \"G\"][0]\nP = np.zeros((N, N))\nfor y in range(ROWS):\n    for x in range(COLS):\n        s = y * COLS + x\n        if is_wall(y, x) or s == GOAL:\n            continue\n        for dy, dx in [(-1, 0), (0, 1), (1, 0), (0, -1)]:\n            t = s if is_wall(y + dy, x + dx) else (y + dy) * COLS + x + dx\n            P[s, t] += 0.25\nr = np.zeros(N)\nr[GOAL] = 1.0\ngamma = 0.95\ndef as_map(V):\n    m = np.array(V, float).reshape(ROWS, COLS)\n    m[[[is_wall(y, x) for x in range(COLS)] for y in range(ROWS)]] = np.nan\n    return m",
+ "starter": "def evaluate(P, r, gamma, sweeps):\n    # P: [squares, squares], P[s, t] = chance of stepping from s to t\n    # r: [squares], the reward for standing on each square\n    # start from V = all zeros, then sweep; return V: [squares]\n    ...",
+ "solution": "def evaluate(P, r, gamma, sweeps):\n    V = np.zeros(len(r))\n    for _ in range(sweeps):\n        V = r + gamma * P @ V\n    return V",
+ "checks": [
+  {
+   "name": "First sweep lights the goal",
+   "code": "V = evaluate(P, r, gamma, 1)\nassert V is not None\nassert np.allclose(V, r)",
+   "hint": "Start from zeros. The first sweep has nothing to look ahead to, so all it can find is the reward itself."
+  },
+  {
+   "name": "Light spreads one square",
+   "code": "V = evaluate(P, r, gamma, 2)\nassert np.isclose(V[GOAL - 1], 0.25 * gamma)\nassert np.isclose(V[GOAL - 2], 0)",
+   "hint": "The square beside the goal has a 1 in 4 chance of stepping in, so it should be worth 0.25 × gamma. If nothing spreads, check it is P @ V and not the transpose. If it is 0.25, gamma is missing."
+  },
+  {
+   "name": "The goal stays at 1",
+   "code": "V = evaluate(P, r, gamma, 50)\nassert np.isclose(V[GOAL], 1.0)",
+   "hint": "Each sweep replaces V. If the goal keeps growing, you are adding to the old V instead of overwriting it."
+  },
+  {
+   "name": "It settles on the answer",
+   "code": "V = evaluate(P, r, gamma, 800)\nassert np.allclose(V, np.linalg.solve(np.eye(N) - gamma * P, r), atol=1e-6)",
+   "hint": "Every square should end up equal to its reward plus gamma times the average of where it goes next. Is the sweep really repeated `sweeps` times?"
+  }
+ ],
+ "shows": [
+  {
+   "title": "After 2 sweeps",
+   "mine": "as_map(evaluate(P, r, gamma, 2))",
+   "want": "as_map(evaluate(P, r, gamma, 2))",
+   "kind": "heat",
+   "rows": null,
+   "cols": null,
+   "range": [
+    0,
+    1
+   ],
+   "note": "One bright square, and a faint ring around it. News of the goal has travelled one step."
+  },
+  {
+   "title": "After 8 sweeps",
+   "mine": "as_map(evaluate(P, r, gamma, 8))",
+   "want": "as_map(evaluate(P, r, gamma, 8))",
+   "kind": "heat",
+   "rows": null,
+   "cols": null,
+   "range": [
+    0,
+    1
+   ],
+   "note": "The glow has gone round the corners. The blank squares are walls."
+  },
+  {
+   "title": "Settled",
+   "mine": "as_map(evaluate(P, r, gamma, 300))",
+   "want": "as_map(evaluate(P, r, gamma, 300))",
+   "kind": "heat",
+   "rows": null,
+   "cols": null,
+   "range": [
+    0,
+    1
+   ],
+   "note": "Now every open square has a glow. Uphill, towards the light, is the way to the goal from anywhere."
+  }
+ ],
+ "hints": [
+  "Every sweep makes a whole new V from the old one. What are the two things a square's worth is made of?",
+  "P @ V gives, for each square, the average value of where it lands next. Fade that by gamma and add the reward.",
+  "Make V zeros. Loop `sweeps` times. Inside, set V to r plus gamma times (P @ V). Return V after the loop."
+ ],
+ "torch": "V = torch.zeros(n_states)\nfor _ in range(1000):\n    new = r + gamma * (P @ V)\n    if (new - V).abs().max() < 1e-6:\n        break\n    V = new",
+ "then": "Drop gamma from 0.95 to 0.5. Which squares go dark first, and why those?"
+}

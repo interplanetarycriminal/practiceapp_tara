@@ -72,13 +72,13 @@ and when several do not fit the engines keep them on the CPU instead, which is s
 
 ## On the 3090 PC
 
-One-time setup, in the existing venv (`Z:\tara-lab\venv`, which already has torch with CUDA):
+One-time setup, in the existing venv (`tara-lab\venv`, which already has torch with CUDA):
 
     cd <checkout>\lab\bench
-    set HF_HOME=Z:\tara-lab\hf
-    Z:\tara-lab\venv\Scripts\python -m pip install -r requirements.txt
-    Z:\tara-lab\venv\Scripts\python setup_check.py
-    Z:\tara-lab\venv\Scripts\python setup_check.py --model qwen3.5-2b-base --dict-layer 12 --lock Z:\tara-lab\gpulock.py
+    set HF_HOME=tara-lab\hf
+    tara-lab\venv\Scripts\python -m pip install -r requirements.txt
+    tara-lab\venv\Scripts\python setup_check.py
+    tara-lab\venv\Scripts\python setup_check.py --model qwen3.5-2b-base --dict-layer 12 --lock tara-lab\gpulock.py
 
 The first check needs nothing downloaded and ends with the self-test (a tiny random Qwen 3.5, every engine, about a
 minute). The second downloads Qwen 3.5 2B Base (about 4.5 GB) and one dictionary layer (about 0.5 GB) and reports how
@@ -86,9 +86,9 @@ much of the model's residual stream the dictionary explains; expect well over ha
 
 Then the experiments, smoke versions first (minutes), then the real ones:
 
-    Z:\tara-lab\venv\Scripts\python run.py specs\qwen35-2b-*.json --smoke --lock Z:\tara-lab\gpulock.py
-    Z:\tara-lab\venv\Scripts\python run.py specs\qwen35-2b-*.json --lock Z:\tara-lab\gpulock.py
-    Z:\tara-lab\venv\Scripts\python run.py specs\qwen35-9b-*.json --lock Z:\tara-lab\gpulock.py
+    tara-lab\venv\Scripts\python run.py specs\qwen35-2b-*.json --smoke --lock tara-lab\gpulock.py
+    tara-lab\venv\Scripts\python run.py specs\qwen35-2b-*.json --lock tara-lab\gpulock.py
+    tara-lab\venv\Scripts\python run.py specs\qwen35-9b-*.json --lock tara-lab\gpulock.py
 
 Packs land in `lab/findings/`; commit them and the app shows them. `--lock` takes turns with the other GPU users of
 the machine through the studio's `hold()` lock, one batch at a time. Progress is in `work/status.json`.
@@ -97,10 +97,10 @@ the machine through the studio's `hold()` lock, one batch at a time. Progress is
 
 circuit-tracer pins transformers 4.x, which cannot load Qwen 3.5, so graph specs run from a second venv:
 
-    python -m venv Z:\tara-lab\venv-graph
-    Z:\tara-lab\venv-graph\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cu128
-    Z:\tara-lab\venv-graph\Scripts\python -m pip install "circuit-tracer @ git+https://github.com/decoderesearch/circuit-tracer"
-    Z:\tara-lab\venv-graph\Scripts\python run.py specs\graph-qwen3-1.7b.json --lock Z:\tara-lab\gpulock.py
+    python -m venv tara-lab\venv-graph
+    tara-lab\venv-graph\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cu128
+    tara-lab\venv-graph\Scripts\python -m pip install "circuit-tracer @ git+https://github.com/decoderesearch/circuit-tracer"
+    tara-lab\venv-graph\Scripts\python run.py specs\graph-qwen3-1.7b.json --lock tara-lab\gpulock.py
 
 Gemma needs its licence accepted on Hugging Face and a read token on the PC (`hf auth login`, typed on the PC, never
 pasted into a chat).
@@ -109,8 +109,8 @@ pasted into a chat).
 
 The Lab's model picker runs every tool on Qwen 3.5 9B through a small server on the PC (`tarabench/live`):
 
-    Z:\tara-lab\venv\Scripts\pythonw.exe serve.py --lock Z:/tara-lab/gpulock.py --nf4-cache Z:/tara-lab/live/nf4 --hf-home Z:/tara-lab/hf --log Z:/tara-lab/live/serve.log
-    Z:\tara-lab\venv\Scripts\python.exe live_check.py --out Z:\tara-lab\live\check.json
+    tara-lab\venv\Scripts\pythonw.exe serve.py --lock tara-lab/gpulock.py --nf4-cache tara-lab/live/nf4 --hf-home tara-lab/hf --log tara-lab/live/serve.log
+    tara-lab\venv\Scripts\python.exe live_check.py --out tara-lab\live\check.json
 
 It answers on http://127.0.0.1:8790, only to the Lab's own pages. A card process waits in standby with its libraries
 imported and no graphics memory; the first request loads the model from its 4-bit copy (about 90 s on the PC), every

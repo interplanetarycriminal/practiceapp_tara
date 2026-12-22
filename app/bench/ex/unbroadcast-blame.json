@@ -1,0 +1,90 @@
+{
+ "id": "unbroadcast-blame",
+ "idea": "unbroadcast",
+ "also": [
+  "backward-function",
+  "broadcasting"
+ ],
+ "week": 1,
+ "section": "[0.4]",
+ "minutes": 5,
+ "title": "Add the blame back up",
+ "brief": {
+  "1": "One stamp was printed on many pages. Each page sends back a complaint. To fix the stamp you add up every complaint about it, and end with something the stamp's own size.",
+  "2": "Broadcasting copies a small tensor forwards. So backwards, its gradient is the sum over the copies. Sum away axes that were added on the left, and sum with keepdims where a 1 was stretched.",
+  "3": "The adjoint of broadcast is sum. First contract extra leading axes, then sum with keepdims over axes where the target length is 1 and the gradient's is not."
+ },
+ "why": "Every backward function in autograd ends with this, or your bias gets a gradient of the wrong shape.",
+ "setup": "grad = np.array([[1., 0, 2, 0], [0, 3, 0, 1], [1, 1, 1, 1]])\ndef multiply_back(g, x, y, unbroadcast):\n    \"\"\"blame for x and for y, when out = x * y\"\"\"\n    return unbroadcast(g * y, x.shape), unbroadcast(g * x, y.shape)",
+ "starter": "def unbroadcast(grad, shape):\n    # grad has the big, broadcast shape. give back blame of exactly `shape`.\n    while grad.ndim > len(shape):\n        grad = ...                       # an axis was added on the left\n    for i, n in enumerate(shape):\n        if n == 1:\n            grad = ...                   # this axis was stretched from 1\n    return grad\n",
+ "solution": "def unbroadcast(grad, shape):\n    while grad.ndim > len(shape):\n        grad = grad.sum(axis=0)\n    for i, n in enumerate(shape):\n        if n == 1:\n            grad = grad.sum(axis=i, keepdims=True)\n    return grad\n",
+ "checks": [
+  {
+   "name": "a missing axis is summed",
+   "code": "np.testing.assert_allclose(unbroadcast(grad, (4,)), [2, 4, 3, 2])",
+   "hint": "The stamp had no rows at all, so all the rows' complaints land on it: sum over axis 0."
+  },
+  {
+   "name": "a stretched 1 stays a 1",
+   "code": "out = unbroadcast(grad, (3, 1))\nassert out.shape == (3, 1), f'shape is {out.shape}'\nnp.testing.assert_allclose(out[:, 0], [3, 4, 4])",
+   "hint": "The answer must be [3, 1], not [3]. keepdims=True holds the place."
+  },
+  {
+   "name": "both at once",
+   "code": "g = np.ones((2, 3, 4))\nout = unbroadcast(g, (1, 4))\nassert out.shape == (1, 4)\nnp.testing.assert_allclose(out, 6)",
+   "hint": "First drop the extra axes on the left, then look at the 1s."
+  },
+  {
+   "name": "multiply gets it right",
+   "code": "x, y = np.array([[1.], [2], [3]]), np.array([1., 0, 2, 1])\ngx, gy = multiply_back(np.ones((3, 4)), x, y, unbroadcast)\nnp.testing.assert_allclose(gx, [[4], [4], [4]])\nnp.testing.assert_allclose(gy, [6, 6, 6, 6])",
+   "hint": "This uses your function inside out = x * y. If the others are lit, check you return grad."
+  }
+ ],
+ "shows": [
+  {
+   "title": "the complaints: [3, 4]",
+   "given": "grad",
+   "kind": "heat",
+   "note": "",
+   "range": [
+    0,
+    4
+   ],
+   "rows": null,
+   "cols": null
+  },
+  {
+   "title": "blame for a stamp of shape [4]",
+   "mine": "unbroadcast(grad, (4,))",
+   "want": "unbroadcast(grad, (4,))",
+   "kind": "heat",
+   "note": "Each column fell down into one cell.",
+   "range": [
+    0,
+    4
+   ],
+   "rows": null,
+   "cols": null
+  },
+  {
+   "title": "blame for a stamp of shape [3, 1]",
+   "mine": "unbroadcast(grad, (3, 1))",
+   "want": "unbroadcast(grad, (3, 1))",
+   "kind": "heat",
+   "note": "Each row was swept into one cell, and the column stayed.",
+   "range": [
+    0,
+    4
+   ],
+   "rows": null,
+   "cols": null
+  }
+ ],
+ "hints": [
+  "Forwards copies, backwards adds. Which axes were copied?",
+  "For an axis added on the left, sum it away. For a stretched 1, sum it but keep its place.",
+  "grad.sum(axis=0) in the while loop, grad.sum(axis=i, keepdims=True) in the for loop."
+ ],
+ "torch": "import torch\nx = torch.ones(3, 1, requires_grad=True)\n(x * torch.ones(3, 4)).sum().backward()\nx.grad.shape            # [3, 1]: autograd did the same sum for you",
+ "then": "Use mean instead of sum. For which stamps would training still go the right way, only slower?"
+}

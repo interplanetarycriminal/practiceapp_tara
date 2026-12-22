@@ -1,6 +1,6 @@
 """Run one or more bench specs; each writes a result pack into lab/findings (or --out).
 
-    python run.py specs/smoke-qwen35-2b-probe.json --lock Z:/tara-lab/gpulock.py
+    python run.py specs/smoke-qwen35-2b-probe.json --lock tara-lab/gpulock.py
     python run.py specs/*.json --smoke          # each spec's small "smoke" variant, to prove the pipeline
     python run.py --list                         # what is in specs/
 

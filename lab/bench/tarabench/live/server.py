@@ -40,7 +40,7 @@ VERSION = 1
 # The models the lab can pick. precision: how it is held on the 24 GB card beside ComfyUI. sae: the Qwen-Scope
 # dictionaries that read it (trained on the Base model; the post-trained model borrows them). gb: memory on the card.
 # load_s: seconds to load from the 4-bit copy (or the only copy); first_s: the first load, from the original weights.
-# The 9B's are the PC's on 27 October 2026 (venv, weights and the 4-bit copy on its network drive Z:), loading into a
+# The 9B's are the PC's on a 24 GB card (venv, weights and the 4-bit copy on a network drive), loading into a
 # card process in standby; first_s is the 438 s measured before standby, an overestimate now.
 LIVE = {
     'qwen3.5-9b': dict(label='Qwen 3.5 9B', precision='nf4', sae='qwen3.5-9b', gb=7.1, load_s=90, first_s=450,
@@ -50,7 +50,7 @@ LIVE = {
     'tiny-qwen3.5': dict(label='Tiny random Qwen 3.5 (test)', precision='fp32', sae='tiny', gb=0.01, load_s=2,
                          note="four layers of random weights in Qwen 3.5's shape, for testing the plumbing"),
 }
-DEFAULT = ('qwen3.5-9b',)        # the user's choice on 27 October 2026: Qwen 3.5 9B only
+DEFAULT = ('qwen3.5-9b',)        # the default: Qwen 3.5 9B only
 
 ORIGINS = ('https://interplanetarycriminal.github.io',)
 LOCAL_HOSTS = ('localhost', '127.0.0.1', '[::1]')

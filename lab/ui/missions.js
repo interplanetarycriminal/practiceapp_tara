@@ -21,11 +21,12 @@ export const WEEKS = [
   { n: 14, title: 'Presentations', topic: 'final presentations' },
 ];
 
-/* the week you are heading into: the same rule as the app's Now page (week 1 is Saturday 12 September 2026) */
-export function weekNow(now = Date.now()) {
-  try { const t = window.parent && window.parent.APP && window.parent.APP.today && window.parent.APP.today(); if (t && t.week) return t.week.n; } catch (e) { /* */ }
-  const t0 = Date.parse('2026-09-12T00:00:00+10:00'), d = (now - t0) / 864e5;
-  return Math.max(0, Math.min(14, Math.floor(d / 7) + 1 + (d % 7 > 0.5 ? 1 : 0)));
+/* the learner's own week: where they are on the path (the app keeps it in localStorage tara.path.v1 as
+   {cur, week}). Before they have started, week 2: the first week GPT-2 is the thing being taken apart. */
+export function weekNow() {
+  let w = null;
+  try { w = (JSON.parse(localStorage.getItem('tara.path.v1')) || {}).week; } catch (e) { /* storage off */ }
+  return w == null || !isFinite(w) ? 2 : Math.max(0, Math.min(14, Math.round(Number(w))));
 }
 
 const IOI = 'When Mary and John went to the store, John gave a drink to';
@@ -270,7 +271,7 @@ export const MISSIONS = [
 
   /* ---------------- weeks 12-14 */
   { id: 'w12-bench', week: 12, title: 'Run your first bench experiment', tool: null, about: true,
-    why: 'The capstone needs one small, honest, causally tested finding. The bench turns a question into a spec, a run on the 3090 and a result with a claim ledger.',
+    why: 'The capstone needs one small, honest, causally tested finding. The bench turns a question into a spec, a run on the graphics card and a result with a claim ledger.',
     steps: ['Pick a spec in lab/bench/specs and copy it.',
       'Change one thing: the layer, the contrast sentences or the model.',
       'Run it with --smoke first, then for real, and find it under Results.'],
@@ -284,7 +285,7 @@ export const MISSIONS = [
     look: 'A ledger with a weak or failed claim in it reads as more trustworthy, not less.',
     nodes: ['red-teaming-results', 'capstone-project'] },
   { id: 'w13-freeze', week: 13, title: 'Freeze and reproduce', tool: null, result: 'gpt2-steer-sentiment',
-    why: 'Results freeze at 6pm on 5 December. A result you cannot rerun is a result you cannot defend.',
+    why: 'Results freeze at the end of the second project week. A result you cannot rerun is a result you cannot defend.',
     steps: ['Open any result and find its spec hash and bench commit under "How it was made".',
       'Rerun one of your specs from a clean checkout.',
       'Check the claims come out the same.'],

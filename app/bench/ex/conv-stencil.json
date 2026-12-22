@@ -1,0 +1,77 @@
+{
+ "id": "conv-stencil",
+ "idea": "convolution",
+ "also": [
+  "padding",
+  "as-strided-and-stride-tricks"
+ ],
+ "week": 1,
+ "section": "[0.2]",
+ "minutes": 3,
+ "title": "Slide one stencil over the whole picture",
+ "brief": {
+  "1": "Press a small stencil on every spot of a picture. Multiply, add up, write one number. This stencil is dark on the left and light on the right, so it only speaks at edges.",
+  "2": "You are given every 3 by 3 window already. Multiply each by the same kernel and sum over the window. The same nine numbers are used everywhere: that is weight sharing.",
+  "3": "Cross-correlation as an einsum over a [y, x, h, w] view: contract h and w with the kernel. No flip, whatever the name says; deep learning's convolution never flips."
+ },
+ "why": "The first layer of an image model learns stencils very like this one.",
+ "setup": "_y, _x = np.mgrid[0:34, 0:34]\nphoto = np.zeros((34, 34))\nphoto[14:30, 6:28] = .7\nphoto[(_y >= 3) & (_y < 14) & (abs(_x - 16.5) < (_y - 3) * 1.25)] = 1\nphoto[20:30, 14:20] = .15\nphoto[17:21, 8:12] = photo[17:21, 22:26] = .25\nkernel = np.array([[-1., 0, 1], [-2, 0, 2], [-1, 0, 1]]) / 4\ndef windows(img, k):\n    return np.lib.stride_tricks.sliding_window_view(img, (k, k))",
+ "starter": "def conv2d(img, kernel):\n    # img: [height, width]    kernel: [k, k]\n    win = windows(img, kernel.shape[0])      # [y, x, k, k]: every patch, ready to use\n    return ...                               # [y, x]\n",
+ "solution": "def conv2d(img, kernel):\n    win = windows(img, kernel.shape[0])\n    return np.einsum(\"yxhw,hw->yx\", win, kernel)\n",
+ "checks": [
+  {
+   "name": "one number per patch",
+   "code": "assert conv2d(photo, kernel).shape == (32, 32)",
+   "hint": "34 pixels leave room for 32 positions of a 3-wide stencil. Sum away the two window axes."
+  },
+  {
+   "name": "quiet where it is flat",
+   "code": "np.testing.assert_allclose(conv2d(np.full((9, 9), .6), kernel), 0, atol=1e-12)",
+   "hint": "The stencil's numbers add up to zero, so a plain wall should give zero everywhere."
+  },
+  {
+   "name": "left and right disagree",
+   "code": "o = conv2d(photo, kernel)\nassert o[20, 4] > 0 and o[20, 27] < 0",
+   "hint": "Dark to light should be positive, light to dark negative. If they swapped, the kernel got flipped or turned."
+  },
+  {
+   "name": "every spot matches",
+   "code": "k = np.arange(9.).reshape(3, 3)\nnp.testing.assert_allclose(conv2d(photo, k), ref.conv2d(photo, k))",
+   "hint": "Row of the patch meets row of the stencil: the h and w letters must line up in both."
+  }
+ ],
+ "shows": [
+  {
+   "title": "the photo",
+   "given": "photo",
+   "kind": "image",
+   "note": "34 by 34 pixels, 0 for black and 1 for white. The stencil is 3 by 3.",
+   "range": [
+    0,
+    1
+   ],
+   "rows": null,
+   "cols": null
+  },
+  {
+   "title": "what the stencil says",
+   "mine": "conv2d(photo, kernel)",
+   "want": "conv2d(photo, kernel)",
+   "kind": "heat",
+   "note": "One colour for left edges, the other for right edges. Flat walls say nothing at all.",
+   "range": [
+    -1,
+    1
+   ],
+   "rows": null,
+   "cols": null
+  }
+ ],
+ "hints": [
+  "Think of one patch first: multiply it by the kernel, then add up all nine.",
+  "Do that for all patches at once with einsum. Keep y and x, lose h and w.",
+  "np.einsum with yxhw,hw on the left and yx on the right."
+ ],
+ "torch": "import torch.nn.functional as F\nout = F.conv2d(img[None, None], kernel[None, None])[0, 0]     # torch wants batch and channel axes too",
+ "then": "Turn the kernel on its side with kernel.T. Which edges of the house light up now?"
+}

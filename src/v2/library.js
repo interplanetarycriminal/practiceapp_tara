@@ -1,28 +1,22 @@
-/* src/v2/library.js — V2's Library, #library (owner: shell).
-   A fixed grid of doors with counts, the search box on top. The doors never
-   move; counts are read from the site's own indexes when they are at hand and
-   otherwise show the numbers the site shipped with. Films and the Model Room
-   open in the shell's viewer; "classic version" is V1 (index.html), in a new
-   tab (and it says so), so this tab stays where it is. V1 in that tab stays V1:
-   lab/hook.js hands index.html over to next.html only when it was reached from
-   a film, 3D or Lab page, and a tab that copied tara.shell clears its own copy. */
+/* src/v2/library.js: the library's front page, #library.
+   Search, the fifteen weeks as one row of chips, and a fixed grid of doors with counts.
+   The doors never move; the counts are read from the site's own indexes when they are at
+   hand and otherwise show the numbers the site shipped with. */
 
 'use strict';
 
 var DOORS = [
-  { id: 'map',     title: 'Map',          hash: '#map',                          count: '215 concepts',                    sub: 'Every idea in the course, and how they lean on each other.', tint: 'sky' },
-  { id: 'films',   title: 'Films',        hash: '#view/intuition/index.html',    count: '28 films · 215 concept films',    sub: 'One idea per film, the real numbers on screen.', tint: 'butter' },
-  { id: 'room',    title: 'Model Room',   hash: '#view/objects/index.html',      count: '28 objects · 215 twins',          sub: 'Hold the idea in 3D and turn it over.', tint: 'lilac' },
-  { id: 'cases',   title: 'Cases',        hash: '#cases',                        count: '104 cases',                       sub: 'Worked cases in TARA’s week order.', tint: 'blush' },
-  { id: 'packs',   title: 'Packs',        hash: '#packs',                        count: '13 packs',                        sub: 'The long read for each chapter, at your tier.', tint: 'mint' },
-  { id: 'demos',   title: 'Demos',        hash: '#demos',                        count: '13 demos',                        sub: 'Poke one idea until it gives itself up.', tint: 'sea' },
-  { id: 'plan',    title: 'Plan',         hash: '#plan',                         count: '14 Saturdays',                    sub: 'Pre-reads and exercises, any week.', tint: 'sky' },
-  { id: 'sprint',  title: 'Sprint',       hash: '#sprint',                       count: '7 evenings',                      sub: 'The prerequisites, Python included.', tint: 'butter' },
-  { id: 'manual',  title: 'Study agents', hash: '#manual',                       count: '6 agents · 7 commands',           sub: 'The Claude Code manual: what primes you before Saturday and makes you re-derive it after.', tint: 'mint' },
-  { id: 'classic', title: 'Classic version', hash: 'index.html',                 count: 'opens in a new tab',              sub: 'The app before V2, beside this one: same ticks and tiers.', tint: 'paper', classic: true }
+  { id: 'packs',   title: 'Study packs',  hash: '#packs',                     count: '13 packs',                      sub: 'The long read for each stretch of the path, at your depth.', tint: 'mint' },
+  { id: 'demos',   title: 'Demos',        hash: '#demos',                     count: '13 demos',                      sub: 'Poke one idea until it gives itself up.', tint: 'sea' },
+  { id: 'films',   title: 'Films',        hash: '#view/intuition/index.html', count: '28 films · 215 concept films',  sub: 'One idea per film, the real numbers on screen.', tint: 'butter' },
+  { id: 'room',    title: 'Model Room',   hash: '#view/objects/index.html',   count: '28 objects · 215 twins',        sub: 'Hold the idea in 3D and turn it over.', tint: 'lilac' },
+  { id: 'cases',   title: 'Cases',        hash: '#cases',                     count: '104 cases',                     sub: 'What people did with each idea, in the path’s order.', tint: 'blush' },
+  { id: 'map',     title: 'Concept map',  hash: '#map',                       count: '215 concepts',                  sub: 'Every idea at once, and how they lean on each other.', tint: 'sky' },
+  { id: 'sprint',  title: 'Sprint',       hash: '#sprint',                    count: '7 evenings',                    sub: 'The prerequisites, with Python that runs on the page.', tint: 'butter' },
+  { id: 'drill',   title: 'Drill',        hash: '#drill',                     count: '1,183 questions',               sub: 'A short draw from any week, with the why after each one.', tint: 'lilac' },
+  { id: 'plan',    title: 'The fourteen weeks', hash: '#plan',                count: 'weeks 1 to 14',                 sub: 'How the TARA program runs, week by week, with ticks if you like them.', tint: 'sky' },
+  { id: 'manual',  title: 'How to use this', hash: '#manual',                 count: 'one page',                      sub: 'What is here, when to reach for it, and what to skip.', tint: 'paper' }
 ];
-
-var counted = false;
 
 function build(el) {
   if (el.getAttribute('data-built') === '1') return;
@@ -42,15 +36,20 @@ function build(el) {
   pad.appendChild(form);
   wireSearch(form, input);
 
+  var here = APP.weekNow();
+  var weeks = E('nav', { 'class': 'v2-libweeks', 'aria-label': 'Study packs by week' });
+  weeks.appendChild(E('span', { 'class': 'v2-libweeks-l', text: 'read for week' }));
+  for (var n = 0; n <= 14; n++) {
+    var w = E('a', { 'class': 'v2-libweek fu-ch-' + APP.chapterKey(n), href: '#packs/week-' + n, text: String(n), 'aria-label': 'Week ' + n + (n === here ? ', your week' : '') });
+    if (n === here) w.setAttribute('data-here', '1');
+    weeks.appendChild(w);
+  }
+  pad.appendChild(weeks);
+
   var grid = E('ul', { 'class': 'v2-doors', 'aria-label': 'Everything in the library' });
   DOORS.forEach(function (d) {
     var li = E('li', { 'class': 'v2-doorli' });
     var a = E('a', { 'class': 'v2-door fu-card fu-card--lift', href: d.hash, 'data-door': d.id, 'data-tint': d.tint });
-    if (d.classic) {
-      a.setAttribute('data-v2-pass', '1');
-      a.setAttribute('target', '_blank');
-      a.setAttribute('rel', 'noopener');
-    }
     a.appendChild(E('span', { 'class': 'v2-door-t', text: d.title }));
     a.appendChild(E('span', { 'class': 'v2-door-c fu-label', 'data-count': d.id, text: d.count }));
     a.appendChild(E('span', { 'class': 'v2-door-s', text: d.sub }));
@@ -58,8 +57,13 @@ function build(el) {
     grid.appendChild(li);
   });
   pad.appendChild(grid);
+  pad.appendChild(E('p', { 'class': 'v2-lib-foot' }, [
+    E('a', { 'class': 'app-a', href: 'classic.html', target: '_blank', rel: 'noopener', 'data-v2-pass': '1', text: 'The first version of this library' }),
+    document.createTextNode(' still opens, in a new tab.')
+  ]));
   el.appendChild(pad);
 }
+var counted = false;
 
 function wireSearch(form, input) {
   var t = 0;
@@ -120,12 +124,6 @@ function countLive(el) {
   var packs = (APP.packSlugs || []).length, demos = (APP.demoSlugs || []).length;
   if (packs) set('packs', packs + ' packs');
   if (demos) set('demos', demos + ' demos');
-  var s = APP.schedule && APP.schedule();
-  if (s && s.weeks) {
-    var sats = s.weeks.filter(function (w) { return w.n >= 1; }).length;
-    if (sats) set('plan', sats + ' Saturdays');
-    if (s.sprint && s.sprint.days) set('sprint', s.sprint.days + ' evenings');
-  }
 }
 
 APP.registerSection({

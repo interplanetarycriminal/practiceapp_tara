@@ -1,0 +1,84 @@
+{
+ "id": "claim-ledger",
+ "idea": "paper-replication",
+ "also": [
+  "capstone-project",
+  "red-teaming-results",
+  "final-presentation"
+ ],
+ "week": 13,
+ "section": "",
+ "minutes": 4,
+ "title": "Is the effect bigger than the wobble?",
+ "brief": {
+  "1": "Run it again with another random seed and the number moves. Before you write a claim down, check that your effect is bigger than that wobble.",
+  "2": "For each claim you have a few seeds with the change and a few without. Compare the gap in averages with its own uncertainty, then write: holds, reversed, or can't tell.",
+  "3": "Mean difference across seeds against its standard error, √(s₁²/n₁ + s₂²/n₂) with ddof = 1. Two standard errors is a rough bar; with few seeds a t critical value is stricter."
+ },
+ "why": "One row of the claims table that a replication, a poster or a talk stands on.",
+ "setup": "import numpy as np\nCLAIMS = {\n    \"steering lowers bad answers\": ([.41, .38, .44, .40, .39], [.22, .19, .25, .18, .21]),\n    \"it still answers well\":       ([.71, .78, .66, .74, .69], [.72, .69, .76, .67, .70]),\n    \"bigger layer works better\":   ([.52, .31, .60, .28, .49], [.40, .35, .22, .51, .30]),\n    \"rank 1 beats rank 32\":        ([.55, .57, .54, .56, .55], [.63, .61, .64, .62, .65]),\n    \"works on a second model\":     ([.44], [.21])}\ndef ledger(judge):\n    lines = []\n    for name, (a, b) in CLAIMS.items():\n        gap, noise, verdict = judge(np.array(a), np.array(b))\n        size = \"one seed, no wobble known\" if not np.isfinite(noise) else f\"gap {gap:+.2f}, wobble {noise:.2f}\"\n        lines.append(f\"{name:<28} {size:<26} {str(verdict).upper()}\")\n    return \"\\n\".join(lines)\ndef ratios(judge):\n    out = []\n    for a, b in CLAIMS.values():\n        gap, noise, _ = judge(np.array(a), np.array(b))\n        out.append(gap / noise if np.isfinite(noise) and noise > 0 else 0.0)\n    return np.array(out)",
+ "starter": "def judge(a, b):\n    # a, b: the same measurement for two setups, one number per random seed\n    # gap = average of a - average of b\n    # noise = sqrt(variance of a / seeds in a + variance of b / seeds in b)\n    #   (np.var(x, ddof=1); with a single seed there is no variance, so noise = inf)\n    # verdict: \"holds\" if gap is above 2 x noise, \"reversed\" if below -2 x noise,\n    #   otherwise \"can't tell\"\n    # return (gap, noise, verdict)\n    ...",
+ "solution": "def judge(a, b):\n    gap = a.mean() - b.mean()\n    if min(len(a), len(b)) < 2:\n        return gap, np.inf, \"can't tell\"\n    noise = np.sqrt(a.var(ddof=1) / len(a) + b.var(ddof=1) / len(b))\n    if gap > 2 * noise:\n        return gap, noise, \"holds\"\n    if gap < -2 * noise:\n        return gap, noise, \"reversed\"\n    return gap, noise, \"can't tell\"",
+ "checks": [
+  {
+   "name": "A clear effect holds",
+   "code": "gap, noise, v = judge(np.array([.41, .38, .44, .40, .39]), np.array([.22, .19, .25, .18, .21]))\nassert np.isclose(gap, 0.194) and v == \"holds\"",
+   "hint": "The gap is the average of a minus the average of b. If it is many wobbles wide, the claim holds."
+  },
+  {
+   "name": "The wobble is measured right",
+   "code": "gap, noise, v = judge(np.array([1.0, 3.0]), np.array([0.0, 0.0, 3.0]))\nassert np.isclose(noise, np.sqrt(2 / 2 + 3 / 3))",
+   "hint": "Divide each variance by its own number of seeds, add, then take the root. Use ddof=1: a few seeds make the spread look smaller than it is."
+  },
+  {
+   "name": "A noisy gap stays open",
+   "code": "v = judge(np.array([.52, .31, .60, .28, .49]), np.array([.40, .35, .22, .51, .30]))[2]\nassert v == \"can't tell\"",
+   "hint": "The gap here is 0.08, and it looks promising. But the seeds disagree by more than that. Compare with 2 × noise, not with 0."
+  },
+  {
+   "name": "Backwards is a finding",
+   "code": "v = judge(np.array([.55, .57, .54, .56, .55]), np.array([.63, .61, .64, .62, .65]))[2]\nassert v == \"reversed\"",
+   "hint": "A strong gap the other way is news, not noise. Test for gap < −2 × noise as well."
+  },
+  {
+   "name": "One seed proves nothing",
+   "code": "gap, noise, v = judge(np.array([.44]), np.array([.21]))\nassert v == \"can't tell\" and np.isinf(noise)",
+   "hint": "With one seed you have no idea how big the wobble is. Return np.inf for the noise, and \"can't tell\"."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Your claims, honestly",
+   "mine": "ledger(judge)",
+   "want": "ledger(judge)",
+   "kind": "text",
+   "rows": null,
+   "cols": null,
+   "range": null,
+   "note": "Two solid rows, one of them backwards. The last row has the biggest gap of all and still earns nothing: it was run once."
+  },
+  {
+   "title": "Gap, counted in wobbles",
+   "mine": "ratios(judge)",
+   "want": "ratios(judge)",
+   "kind": "bars",
+   "rows": null,
+   "cols": [
+    "steering",
+    "answers well",
+    "bigger layer",
+    "rank 1",
+    "2nd model"
+   ],
+   "range": null,
+   "note": "Two bars tower, one up and one down. Anything shorter than 2, either way, could be the seeds talking."
+  }
+ ],
+ "hints": [
+  "One number for the effect, one for the wobble. The verdict only compares the two.",
+  "noise = np.sqrt(a.var(ddof=1) / len(a) + b.var(ddof=1) / len(b)). Deal with the single-seed case before you get there.",
+  "If either has fewer than 2 seeds, return gap, np.inf, \"can't tell\". Then test gap > 2 × noise, gap < −2 × noise, and finish with \"can't tell\"."
+ ],
+ "torch": "runs = {s: evaluate(train(cfg, seed=s)) for s in range(5)}      # the expensive line\nbase = {s: evaluate(train(cfg_base, seed=s)) for s in range(5)}\nt, p = scipy.stats.ttest_ind([*runs.values()], [*base.values()], equal_var=False)",
+ "then": "Run each setup with 20 seeds instead of 5. Which of the \"can't tell\" rows might change?"
+}

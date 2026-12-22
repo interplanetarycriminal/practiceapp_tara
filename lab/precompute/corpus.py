@@ -4,7 +4,7 @@ Every context is <|endoftext|> followed by 127 tokens of one document, so 128 to
 GPT-2. Only full contexts are kept. The order is shuffled with a fixed seed, so any prefix of the corpus is a fair
 sample of it. Writes contexts.npy (uint16 [N, 128]) and contexts.json (where it came from, counts).
 
-    python corpus.py --src Z:/tara-lab/data/owt --out Z:/tara-lab/work --tokens 25e6
+    python corpus.py --src tara-lab/data/owt --out tara-lab/work --tokens 25e6
 """
 import argparse
 import json

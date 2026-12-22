@@ -1,0 +1,98 @@
+{
+ "id": "softmax-attention",
+ "idea": "softmax-attention-and-causal-mask",
+ "also": [
+  "attention-head",
+  "attention-pattern"
+ ],
+ "week": 2,
+ "section": "[1.1]",
+ "minutes": 4,
+ "title": "Stop the model reading ahead",
+ "brief": {
+  "1": "Each word shares out one whole pie of attention, but only among itself and the words before it. Black out the future first, then share the pie.",
+  "2": "Set every score above the diagonal to minus infinity, then softmax along each row. Infinity becomes exactly zero, and the rest still adds up to one.",
+  "3": "Mask before softmax, not after: zeroing afterwards leaves rows that no longer sum to one and leaks information through the denominator. Normalise over keys, the last axis."
+ },
+ "why": "This mask is why a model can train on every position of a text at once without cheating.",
+ "setup": "words = [\"she\", \"put\", \"the\", \"cup\", \"down\"]\nrng = np.random.default_rng(11)\nscores = np.round(rng.normal(size=(5, 5)) * 1.6, 1)\nscores[0, 3] = 3.8; scores[1, 4] = 3.1; scores[4, 1] = 2.9; scores[3, 2] = 2.2",
+ "starter": "def causal_softmax(scores):\n    # scores: [query, key]. row = who is asking, column = who is being looked at\n    n = len(scores)\n    future = np.triu(np.ones((n, n), dtype=bool), k=1)      # True above the diagonal\n    masked = ...\n    return ...\n",
+ "solution": "def causal_softmax(scores):\n    n = len(scores)\n    future = np.triu(np.ones((n, n), dtype=bool), k=1)\n    masked = np.where(future, -np.inf, scores)\n    e = np.exp(masked - masked.max(axis=-1, keepdims=True))\n    return e / e.sum(axis=-1, keepdims=True)\n",
+ "checks": [
+  {
+   "name": "no reading ahead",
+   "code": "p = causal_softmax(scores)\nassert p.shape == (5, 5)\nassert np.allclose(np.triu(p, 1), 0)",
+   "hint": "Every cell above the diagonal should be 0. np.where(future, -np.inf, scores) does the blacking out."
+  },
+  {
+   "name": "each row is one whole pie",
+   "code": "np.testing.assert_allclose(causal_softmax(scores).sum(-1), 1)",
+   "hint": "If the first rows fall short, the future was removed after the sharing. Black out first."
+  },
+  {
+   "name": "the past keeps its odds",
+   "code": "p = causal_softmax(scores)\nassert p[4, 0] > 0\nnp.testing.assert_allclose(np.log(p[4, 1] / p[4, 2]), scores[4, 1] - scores[4, 2])",
+   "hint": "Use exp of the scores, and divide each row (not each column) by its own total."
+  },
+  {
+   "name": "big scores are fine",
+   "code": "p = causal_softmax(scores * 400)\nassert np.all(np.isfinite(p)), 'exp of a big score is infinite'",
+   "hint": "Take each row's largest score off before the exp. The shares do not change."
+  }
+ ],
+ "shows": [
+  {
+   "title": "the raw scores",
+   "given": "scores",
+   "kind": "heat",
+   "note": "She is looking hard at cup, which has not been said yet.",
+   "rows": [
+    "she",
+    "put",
+    "the",
+    "cup",
+    "down"
+   ],
+   "cols": [
+    "she",
+    "put",
+    "the",
+    "cup",
+    "down"
+   ],
+   "range": null
+  },
+  {
+   "title": "your attention pattern",
+   "mine": "causal_softmax(scores)",
+   "want": "causal_softmax(scores)",
+   "kind": "heat",
+   "note": "A staircase. She can only look at herself.",
+   "rows": [
+    "she",
+    "put",
+    "the",
+    "cup",
+    "down"
+   ],
+   "cols": [
+    "she",
+    "put",
+    "the",
+    "cup",
+    "down"
+   ],
+   "range": [
+    0,
+    1
+   ]
+  }
+ ],
+ "hints": [
+  "Two moves: hide the future, then share out each row.",
+  "np.where(future, -np.inf, scores) hides it. exp turns minus infinity into 0.",
+  "e = np.exp(masked - masked.max(-1, keepdims=True)), then e / e.sum(-1, keepdims=True)."
+ ],
+ "torch": "future = torch.ones(n, n, dtype=torch.bool).triu(1)\npattern = scores.masked_fill(future, -torch.inf).softmax(dim=-1)",
+ "then": "Zero the future after the softmax instead. Which row loses the most of its pie?"
+}

@@ -67,7 +67,7 @@
 
   function mount(el, route) {
     var K = fk();
-    var parts = K.scaffold(el, { backHash: '#today', backLabel: '← Today', opener: true });
+    var parts = K.scaffold(el, { backHash: '#library', backLabel: '← Library', opener: true });
     K.showIndex(parts, false);
     parts.name.textContent = 'Concept map · 215 nodes';
     var r = parse(route);
@@ -152,7 +152,7 @@
 
   APP.registerSection({
     id: SEC,
-    title: 'Map',
+    title: 'Concept map',
     navOrder: 50,
     mount: mount,
     search: search,

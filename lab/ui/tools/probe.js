@@ -53,7 +53,7 @@ and steering is how to test whether the model acts on it.</p>`,
   },
   qwen: `<p>On Qwen 3.5 9B each sentence becomes 4,096 numbers at each of 32 layers, so a probe has far more room
 to fit noise with a few dozen sentences than it has on GPT-2's 768. The shuffled-label control is what keeps it
-honest: the result is the gap between the real line and the gray band, not the height of the line. The 3090 reads the
+honest: the result is the gap between the real line and the gray band, not the height of the line. The graphics card reads the
 sentences; the probes are then fitted in this browser, in the background, which takes a few seconds.</p>`,
   why: {
     1: `<p>Probes are the cheapest test of whether a model represents something at all, and they are how monitors work:
@@ -90,7 +90,7 @@ export function mount(el, meta, api) {
     }),
     h('div.fields.two', { style: { marginTop: '10px' } }, h('label.field', null, posLab, posIn), h('label.field', null, negLab, negIn)),
     h('div', { style: { marginTop: '10px' } }, field('Read each sentence at', poolSel)),
-    h('div.row', { style: { marginTop: '10px' } }, run.btn, h('span.small.muted', null, engine.remote ? 'Seconds on the 3090, then a few more here.' : isGPU() ? 'A few seconds.' : 'Under a minute on a processor; it can run while you read.')),
+    h('div.row', { style: { marginTop: '10px' } }, run.btn, h('span.small.muted', null, engine.remote ? 'Seconds on the graphics card, then a few more here.' : isGPU() ? 'A few seconds.' : 'Under a minute on a processor; it can run while you read.')),
     slot);
 
   const tiles = h('div.stats'), chart = h('div'), pcaCtl = h('div.row'), pcaBox = h('div'), note = h('p.small');

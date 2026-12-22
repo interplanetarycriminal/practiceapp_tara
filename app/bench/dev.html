@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Build bench, dev page</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../src/brand/fonts.css">
+<link rel="stylesheet" href="../../src/brand/tokens.css">
+<link rel="stylesheet" href="../../src/brand/components.css">
+<style>body{margin:0;background:var(--paper)}</style>
+</head>
+<body class="fu-ground">
+<!-- dev.html                 the landing
+     dev.html?id=adam-step    one exercise   &tier=1|2|3   &theme=dark|light -->
+<main id="host"></main>
+<script type="module">
+import { mountBench, mountBenchList } from './bench.js';
+const q = new URLSearchParams(location.search);
+if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
+const host = document.getElementById('host');
+const go = (id) => { q.set('id', id); location.search = q; };
+const done = new Set(JSON.parse(localStorage.getItem('bench.dev.done') || '[]'));
+if (q.get('id')) {
+  window.bench = await mountBench(host, {
+    id: q.get('id'), tier: +(q.get('tier') || 2), open: go,
+    onDone: (id) => { done.add(id); localStorage.setItem('bench.dev.done', JSON.stringify([...done])); window.doneWith = id; },
+    onBack: () => { location.search = ''; },
+    onIdea: (id) => { window.ideaAsked = id; },
+  });
+} else {
+  const line = await (await fetch('../data/line.json')).json();
+  window.bench = await mountBenchList(host, { line, done, open: go });
+}
+document.documentElement.dataset.mounted = '1';
+</script>
+</body>
+</html>

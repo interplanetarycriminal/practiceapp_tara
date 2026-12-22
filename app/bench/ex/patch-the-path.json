@@ -1,0 +1,73 @@
+{
+ "id": "patch-the-path",
+ "idea": "activation-patching",
+ "also": [
+  "denoising-vs-noising",
+  "logit-difference"
+ ],
+ "week": 4,
+ "section": "[1.4.1]",
+ "minutes": 5,
+ "title": "Swap in one good moment at a time",
+ "brief": {
+  "1": "Two runs: one about France, one about Italy. Take a single moment from the good run and drop it into the bad one. Where does the answer come back? That is the path the fact travelled.",
+  "2": "For every layer and seat, run the corrupted prompt with that one activation replaced by the clean run's. Score 0 if nothing changed and 1 if the clean answer is fully back.",
+  "3": "Denoising patch over [layer, seat], metric rescaled by (score − bad)/(good − bad). Values near 1 say this site is sufficient to restore the answer, given the corrupted rest."
+ },
+ "why": "The standard way to find where a model keeps a fact.",
+ "setup": "seats = [\"France\", \"'s\", \"capital\", \"city\", \"is\"]\n_rng = np.random.default_rng(31)\n_fact = np.eye(6)[0]\ndef _start(which):\n    x = np.random.default_rng(40).normal(size=(5, 6)) * .3\n    x[:, 0] = 0\n    x[0] = x[0] + (1 if which == \"France\" else -1) * _fact\n    return x\ndef _go(x, patch=None):\n    cache = []\n    for layer in range(6):\n        x = x.copy()\n        if patch is not None and patch[0] == layer:\n            x[patch[1]] = patch[2]\n        cache.append(x.copy())\n        if layer == 1:\n            x[2, 0] += .8 * x[0, 0]\n        if layer == 2:\n            x[2, 0] += .25 * x[0, 0]\n        if layer == 3:\n            x[4, 0] += .9 * x[2, 0] + .15 * x[0, 0]\n    return float(x[4, 0] * 3), np.stack(cache)\ngood, clean = _go(_start(\"France\"))\nbad, _ = _go(_start(\"Italy\"))\ndef run_bad(patch=None):\n    \"\"\"the Italy prompt's score for Paris. patch = (layer, seat, vector) swaps one moment in\"\"\"\n    return _go(_start(\"Italy\"), patch)[0]",
+ "starter": "def patch_grid(run_bad, clean, good, bad):\n    # clean: [layer, seat, d], every moment of the good run\n    # good, bad: the score for \"Paris\" on each prompt, unpatched\n    n_layers, n_seats, _ = clean.shape\n    grid = np.zeros((n_layers, n_seats))\n    for layer in range(n_layers):\n        for seat in range(n_seats):\n            score = ...\n            grid[layer, seat] = ...        # 0 = still broken, 1 = fully repaired\n    return grid\n",
+ "solution": "def patch_grid(run_bad, clean, good, bad):\n    n_layers, n_seats, _ = clean.shape\n    grid = np.zeros((n_layers, n_seats))\n    for layer in range(n_layers):\n        for seat in range(n_seats):\n            score = run_bad((layer, seat, clean[layer, seat]))\n            grid[layer, seat] = (score - bad) / (good - bad)\n    return grid\n",
+ "checks": [
+  {
+   "name": "something was repaired",
+   "code": "g = patch_grid(run_bad, clean, good, bad)\nassert g.shape == (6, 5) and np.abs(g).sum() > 0",
+   "hint": "Call run_bad with a patch: (layer, seat, clean[layer, seat])."
+  },
+  {
+   "name": "nought to one",
+   "code": "g = patch_grid(run_bad, clean, good, bad)\nnp.testing.assert_allclose([g[0, 0], g[5, 4]], 1)\nnp.testing.assert_allclose(g[:, 1], 0, atol=1e-9)",
+   "hint": "Take off bad, then divide by good minus bad. Fully repaired should read 1."
+  },
+  {
+   "name": "the path is right",
+   "code": "np.testing.assert_allclose(patch_grid(run_bad, clean, good, bad), ref.patch_grid(run_bad, clean, good, bad))",
+   "hint": "Each moment comes from the same layer and seat in the clean run."
+  }
+ ],
+ "shows": [
+  {
+   "title": "where the answer comes back",
+   "mine": "patch_grid(run_bad, clean, good, bad)",
+   "want": "patch_grid(run_bad, clean, good, bad)",
+   "kind": "heat",
+   "note": "Read it downwards: the fact starts on France, hops to capital, then lands on the last word.",
+   "range": [
+    0,
+    1
+   ],
+   "rows": [
+    "layer 0",
+    "layer 1",
+    "layer 2",
+    "layer 3",
+    "layer 4",
+    "layer 5"
+   ],
+   "cols": [
+    "France",
+    "'s",
+    "capital",
+    "city",
+    "is"
+   ]
+  }
+ ],
+ "hints": [
+  "One run per cell. Each run swaps in one vector from the clean run.",
+  "score = run_bad((layer, seat, clean[layer, seat]))",
+  "Rescale: (score - bad) / (good - bad)."
+ ],
+ "torch": "def hook(resid, hook):                                   # [batch, seq, d_model]\n    resid[:, seat] = clean_cache[hook.name][:, seat]\n    return resid\nlogits = model.run_with_hooks(corrupted, fwd_hooks=[(f\"blocks.{layer}.hook_resid_pre\", hook)])",
+ "then": "Now do it the other way: put Italy's moments into the France run. Which cells go dark?"
+}

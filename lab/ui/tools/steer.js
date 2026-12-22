@@ -99,7 +99,7 @@ export function mount(el, meta, api) {
     h('div', { style: { marginTop: '10px' } }, field('Prompt to write from', pIn)),
     h('div', { style: { marginTop: '10px' } }, field('How hard to push while writing', dose, doseOut)),
     warn,
-    h('div.row', { style: { marginTop: '10px' } }, run.btn, h('span.small.muted', null, engine.remote ? 'Seconds on the 3090.' : isGPU() ? 'A few seconds.' : 'Under a minute on a processor; it can run while you read.')),
+    h('div.row', { style: { marginTop: '10px' } }, run.btn, h('span.small.muted', null, engine.remote ? 'Seconds on the graphics card.' : isGPU() ? 'A few seconds.' : 'Under a minute on a processor; it can run while you read.')),
     slot);
   function doseText() {
     const rn = (engine.status.residNorm || [])[st.layer];

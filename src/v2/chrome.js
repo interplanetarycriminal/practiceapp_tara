@@ -1,9 +1,7 @@
-/* src/v2/chrome.js — V2's chrome (owner: shell).
-   The top bar (lockup, five tabs from 720px, search, the tier as a compact
-   segmented 1/2/3, the theme lamp, a slot for objects/hook.js's 2D|3D pill) and
-   the phone tab bar. The tabs are painted by shell.js's paintNav ([data-tab]);
-   the tier buttons by its paintTier (#app-tier). This file adds the theme, the
-   phone search sheet, and keeps nothing floating over content. */
+/* src/v2/chrome.js: the library's chrome when it stands on its own (library.html):
+   the lockup (to the app), a way to the library's front page, search, the depth
+   control and the lamp. shell.js paints the depth buttons (#app-tier). Embedded
+   (?embed=1) none of it shows: the app around it has the bar. */
 
 'use strict';
 
@@ -188,92 +186,6 @@ function wireTheme() {
   window.addEventListener('storage', function (e) { if (e && e.key === THEME_KEY) applyTheme(themePref()); });
 }
 
-/* The Recall count rides on Practice (BRAND.md §5): the dock item and the tab. */
-function paintRecallBadge() {
-  var n = 0;
-  try { if (window.APP && APP.recall && typeof APP.recall.dueCount === 'function') n = Number(APP.recall.dueCount()) || 0; } catch (e) { n = 0; }
-  var dock = document.getElementById('v2-recallbadge');
-  var tab = document.querySelector('#v2-tabs [data-tab="practice"]');
-  var tb = tab && tab.querySelector('.v2-tabbadge');
-  if (tab && !tb) {
-    tb = APP.el('span', { 'class': 'fu-badge fu-badge--count v2-tabbadge', hidden: 'hidden' });
-    tab.appendChild(tb);
-  }
-  [dock, tb].forEach(function (el) {
-    if (!el) return;
-    el.textContent = n > 99 ? '99+' : String(n);
-    el.hidden = !n;
-  });
-  var label = n ? 'Practice, ' + n + ' to recall' : null;
-  var items = document.querySelectorAll('[data-tab="practice"]');
-  for (var i = 0; i < items.length; i++) {
-    if (label) items[i].setAttribute('aria-label', label); else items[i].removeAttribute('aria-label');
-  }
-}
-
-/* Each tab remembers the last route of its own it showed (sessionStorage, this
-   tab of the browser only), so a tab tapped from elsewhere comes back where it
-   was: Weeks to the step, Library to the pack. The viewer is never remembered (it
-   is gone once left, and its film or 3D room would load again), nor a pack or a
-   door shown under another tab: a film opened from a Weeks step keeps Weeks lit,
-   and Weeks taps back to the step.
-   Tapping the tab that is lit: from a film or a door it opened, back to its last
-   route (a step back in history when that is where it was opened from); from
-   deeper in the tab, its root; on its root, back to the top (the phone
-   convention). */
-var TAB_ROUTES_KEY = 'tara.v2.tabroutes';
-var tabRoutes = (function () {
-  try { var o = JSON.parse(sessionStorage.getItem(TAB_ROUTES_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
-})();
-function rememberTab(r) {
-  if (!r || r.section === 'view' || r.section === 'search') return;
-  var tab = APP.entry ? APP.entry().tab : APP.tabOf(r.section);
-  /* a pack or a door shown under another tab (opened from a Weeks step) is not
-     that tab's own: Weeks keeps the step */
-  if (!tab || APP.tabOf(r.section) !== tab || tabRoutes[tab] === r.raw) return;
-  tabRoutes[tab] = r.raw;
-  try { sessionStorage.setItem(TAB_ROUTES_KEY, JSON.stringify(tabRoutes)); } catch (e) {}
-}
-function wireTabs() {
-  APP.onRoute(rememberTab);
-  document.addEventListener('click', function (e) {
-    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    var a = e.target.closest && e.target.closest('a[data-tab]');
-    if (!a) return;
-    var r = APP.route && APP.route();
-    var tab = a.getAttribute('data-tab');
-    var lit = APP.entry ? APP.entry().tab : (r ? APP.tabOf(r.section) : null);
-    var last = tabRoutes[tab];
-    var dest;
-    if (r && lit === tab) {
-      if (r.section === tab && !r.params.rest) {
-        var sec = document.getElementById('app-sec-' + tab);
-        if (sec && sec.scrollTop > 0) {
-          e.preventDefault();
-          try { sec.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) { sec.scrollTop = 0; }
-        }
-        return;
-      }
-      dest = last && last !== r.raw ? last : tab;
-    } else {
-      dest = last || tab;
-    }
-    /* going back to where this film or door was opened from: step back in
-       history (the viewer counts its frame's own entries), so Back afterwards
-       does not reopen it */
-    var en = APP.entry ? APP.entry() : null;
-    if (r && en && en.from != null && en.from === dest && lit === tab) {
-      e.preventDefault();
-      if (r.section === 'view' && APP.viewer && APP.viewer.close) APP.viewer.close();
-      else APP.backTo(dest);
-      return;
-    }
-    if (dest === tab) return;                     /* the link's own #tab does it */
-    e.preventDefault();
-    APP.navigate(dest);
-  });
-}
-
 /* Inside a quiz the learner chose (pressed, clicked or tabbed into: packs.js
    marks it data-v2-armed), 1-9 pick answers. shell.js's tier keys stand aside
    there; in a srcdoc frame the reading layer also answers 1/2/3, from the
@@ -296,8 +208,6 @@ function guardQuizDigits(f, d) {
 }
 
 wireTheme();
-wireTabs();
 if (APP.frames && APP.frames.onLoad) APP.frames.onLoad(guardQuizDigits);
-APP.onBoot(function () { wireSearch(); paintRecallBadge(); });
-window.addEventListener('tara:recall', paintRecallBadge);
-document.addEventListener('visibilitychange', function () { if (!document.hidden) paintRecallBadge(); });
+APP.onBoot(function () { wireSearch(); });
+

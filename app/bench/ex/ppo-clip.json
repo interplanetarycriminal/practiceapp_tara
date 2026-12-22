@@ -1,0 +1,130 @@
+{
+ "id": "ppo-clip",
+ "idea": "ppo-clipped-surrogate",
+ "also": [
+  "ppo",
+  "trust-region"
+ ],
+ "week": 6,
+ "section": "[2.3]",
+ "minutes": 4,
+ "title": "Put a fence round the update",
+ "brief": {
+  "1": "A batch of games says: do this more. Fine, but only a little more before you go and play again. Past the fence, there is nothing left to gain.",
+  "2": "Compare how likely the action is now with how likely it was when you took it. Multiply by its advantage, but stop paying out once that ratio leaves the fence.",
+  "3": "L = min(ρA, clip(ρ, 1−ε, 1+ε)A), with ρ = π_new/π_old. The min keeps it pessimistic: the gradient dies only on the side where the objective has already improved."
+ },
+ "why": "The policy term of PPO's objective, from game-playing agents to RLHF, evaluated on every minibatch.",
+ "setup": "import numpy as np\nratios = np.linspace(0.4, 1.6, 25)\ndef sweep(clipped, adv, eps=0.2):\n    old = np.full(25, -1.3)\n    return np.array(clipped(old + np.log(ratios), old, np.full(25, adv), eps), float)\ndef at(clipped, ratio, adv, eps=0.2):\n    return float(np.ravel(clipped(np.array([np.log(ratio * 0.3)]), np.array([np.log(0.3)]), np.array([float(adv)]), eps))[0])",
+ "starter": "def clipped(logp_new, logp_old, adv, eps):\n    # logp_new, logp_old: [batch], log-probability of each action taken,\n    #   under the policy now and under the policy that played the game\n    # adv: [batch], how much better than expected each action was\n    # return the objective for each action (bigger is better): [batch]\n    ...",
+ "solution": "def clipped(logp_new, logp_old, adv, eps):\n    ratio = np.exp(logp_new - logp_old)\n    fenced = np.clip(ratio, 1 - eps, 1 + eps)\n    return np.minimum(ratio * adv, fenced * adv)",
+ "checks": [
+  {
+   "name": "No change, plain advantage",
+   "code": "out = clipped(np.array([-1.0, -2.0]), np.array([-1.0, -2.0]), np.array([0.7, -0.3]), 0.2)\nassert out is not None\nassert np.allclose(out, [0.7, -0.3])",
+   "hint": "If the policy has not moved, the ratio is 1. These are logs, so the ratio is exp(new − old), not new / old."
+  },
+  {
+   "name": "Good moves stop at 1.2",
+   "code": "assert np.isclose(at(clipped, 1.1, 1), 1.1)\nassert np.isclose(at(clipped, 1.5, 1), 1.2)",
+   "hint": "With a good action, going past 1 + eps should earn nothing more. np.clip on the ratio does that."
+  },
+  {
+   "name": "Bad moves stop at 0.8",
+   "code": "assert np.isclose(at(clipped, 0.9, -1), -0.9)\nassert np.isclose(at(clipped, 0.5, -1), -0.8)",
+   "hint": "With a bad action, pushing it below 1 − eps should earn nothing more. Clip on both sides."
+  },
+  {
+   "name": "Mistakes can be undone",
+   "code": "assert np.isclose(at(clipped, 0.5, 1), 0.5)\nassert np.isclose(at(clipped, 1.5, -1), -1.5)",
+   "hint": "If a good action got less likely by accident, the slope must survive so it can recover. Clipping alone kills it. Take the smaller of the plain and the clipped version."
+  }
+ ],
+ "shows": [
+  {
+   "title": "A good action",
+   "mine": "np.array([ratios, sweep(clipped, 1.0)])",
+   "want": "np.array([ratios, sweep(clipped, 1.0)])",
+   "kind": "line",
+   "rows": [
+    "no fence",
+    "yours"
+   ],
+   "cols": [
+    "0.40",
+    "0.45",
+    "0.50",
+    "0.55",
+    "0.60",
+    "0.65",
+    "0.70",
+    "0.75",
+    "0.80",
+    "0.85",
+    "0.90",
+    "0.95",
+    "1.00",
+    "1.05",
+    "1.10",
+    "1.15",
+    "1.20",
+    "1.25",
+    "1.30",
+    "1.35",
+    "1.40",
+    "1.45",
+    "1.50",
+    "1.55",
+    "1.60"
+   ],
+   "range": null,
+   "note": "Left to right, the action gets likelier. Yours climbs with the plain line, then goes flat at 1.2: no reason to push further."
+  },
+  {
+   "title": "A bad action",
+   "mine": "np.array([-ratios, sweep(clipped, -1.0)])",
+   "want": "np.array([-ratios, sweep(clipped, -1.0)])",
+   "kind": "line",
+   "rows": [
+    "no fence",
+    "yours"
+   ],
+   "cols": [
+    "0.40",
+    "0.45",
+    "0.50",
+    "0.55",
+    "0.60",
+    "0.65",
+    "0.70",
+    "0.75",
+    "0.80",
+    "0.85",
+    "0.90",
+    "0.95",
+    "1.00",
+    "1.05",
+    "1.10",
+    "1.15",
+    "1.20",
+    "1.25",
+    "1.30",
+    "1.35",
+    "1.40",
+    "1.45",
+    "1.50",
+    "1.55",
+    "1.60"
+   ],
+   "range": null,
+   "note": "Now making it rarer is progress, so the flat part is on the left, below 0.8. The other side keeps its slope."
+  }
+ ],
+ "hints": [
+  "First, how much likelier is the action now than when you took it? You have two logs.",
+  "Work out two versions of ratio × adv: one with the plain ratio, one with the ratio clipped to the fence.",
+  "ratio = np.exp(new − old). Return np.minimum(ratio × adv, np.clip(ratio, 1 − eps, 1 + eps) × adv)."
+ ],
+ "torch": "ratio = (new_dist.log_prob(actions) - old_logp).exp()\ngain = torch.min(ratio * adv, ratio.clamp(1 - eps, 1 + eps) * adv)\nloss = -gain.mean()          # plus the critic's loss, minus an entropy bonus",
+ "then": "Swap the smaller for the larger. On which side of each picture would the policy start running away?"
+}

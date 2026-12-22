@@ -80,7 +80,7 @@ well as positive. Negative is a real signal (the neuron then writes the opposite
 this page ranks neurons by the size of their activation and colours your text blue for positive and red for negative.
 The corpus views (strongest passages, co-firing, the steering sweep) come from a precompute that so far covers
 GPT-2 only; on Qwen, test a guess live: write a sentence that should switch the neuron on and one that should not.
-Texts are read up to 48 tokens, since every token carries 393,216 numbers back from the 3090.</p>`,
+Texts are read up to 48 tokens, since every token carries 393,216 numbers back from the graphics card.</p>`,
   why: {
     1: `<p>If each neuron meant one thing, reading a model would come down to naming 36,864 neurons. They mostly do not,
 and seeing that for yourself is the best reason for what comes next in the course: sparse autoencoders, which find

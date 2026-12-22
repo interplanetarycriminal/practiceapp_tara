@@ -1,0 +1,112 @@
+{
+ "id": "receiver-heads",
+ "idea": "receiver-head",
+ "also": [
+  "thought-anchor"
+ ],
+ "week": 11,
+ "section": "[4.3]",
+ "minutes": 6,
+ "title": "Which heads keep looking back at one sentence?",
+ "brief": {
+  "1": "Most attention heads glance about. A few keep staring back at the same one or two sentences from far away. Find the starers, and you have found what they stare at.",
+  "2": "For each head, average how much later sentences look at each earlier one, ignoring near neighbours. Then score how spiky that row is. Flat is ordinary, spiky is a receiver head.",
+  "3": "Receiver heads: vertical attention score per source sentence, taken over targets at least `gap` later, ranked by excess kurtosis. The peaks nominate anchors with no resampling at all."
+ },
+ "why": "The white-box half of Thought Anchors: it reads importance off attention in a single forward pass.",
+ "setup": "import numpy as np\nrng = np.random.default_rng(19)\nH, S, GAP = 8, 26, 4\nbase = np.exp(-0.35 * np.abs(np.subtract.outer(np.arange(S), np.arange(S))))\nattn = np.zeros((H, S, S))\nfor h in range(H):\n    a = base * rng.uniform(0.6, 1.4, (S, S)) + 0.05 * rng.uniform(0.5, 1.5, (S, S))\n    if h == 2:\n        a[:, 7] += 0.9\n    if h == 5:\n        a[:, 7] += 0.45; a[:, 14] += 0.8\n    a = np.tril(a)\n    attn[h] = a / a.sum(1, keepdims=True)\ndef stares(receivers):\n    return np.asarray(receivers(attn, GAP)[0], float)",
+ "starter": "def receivers(attn, gap):\n    # attn: [heads, sentences, sentences]; attn[h, i, j] = how much i looks at j\n    # received[h, j] = average of attn[h, i, j] over far-away i (i >= j + gap)\n    #   the last `gap` sentences have no far-away readers, so leave them out\n    # spike[h]: with d = received[h] - its mean,  mean(d^4) / mean(d^2)^2 - 3\n    # return received: [heads, sentences - gap], and spike: [heads]\n    ...",
+ "solution": "def receivers(attn, gap):\n    heads, n, _ = attn.shape\n    received = np.zeros((heads, n - gap))\n    for j in range(n - gap):\n        received[:, j] = attn[:, j + gap:, j].mean(axis=1)\n    d = received - received.mean(axis=1, keepdims=True)\n    spike = (d ** 4).mean(axis=1) / (d ** 2).mean(axis=1) ** 2 - 3\n    return received, spike",
+ "checks": [
+  {
+   "name": "The shapes are right",
+   "code": "a, k = receivers(attn, GAP)\nassert np.shape(a) == (H, S - GAP) and np.shape(k) == (H,)",
+   "hint": "One row per head, one column per sentence that has far-away readers, and then one spike score per head."
+  },
+  {
+   "name": "Reads down the columns",
+   "code": "t = np.zeros((1, 6, 6)); t[0, :, 1] = 1.0\na = receivers(t, 2)[0]\nassert np.allclose(a[0], [0, 1, 0, 0])",
+   "hint": "You want how much a sentence is looked at, so fix the last axis (j) and average over the readers (i). Along the other axis you would get how much it looks around."
+  },
+  {
+   "name": "Near neighbours are ignored",
+   "code": "t = attn.copy()\nfor i in range(S):\n    t[:, i, max(0, i - GAP + 1):i + 1] = 9.0\nassert np.allclose(receivers(t, GAP)[0], receivers(attn, GAP)[0])",
+   "hint": "Every sentence looks at the one just before it. That is habit, not importance. Start the readers at j + gap."
+  },
+  {
+   "name": "Spiky beats bumpy",
+   "code": "a, k = receivers(attn, GAP)\nd = a - a.mean(1, keepdims=True)\nassert np.allclose(k, (d ** 4).mean(1) / (d ** 2).mean(1) ** 2 - 3)\nassert set(np.argsort(k)[-2:].tolist()) == {2, 5}",
+   "hint": "Fourth powers make one tall peak count for far more than many small bumps. Square the mean of d², and take away 3."
+  }
+ ],
+ "shows": [
+  {
+   "title": "How much each sentence is stared at, from afar",
+   "mine": "stares(receivers)",
+   "want": "stares(receivers)",
+   "kind": "heat",
+   "rows": [
+    "head 0",
+    "head 1",
+    "head 2",
+    "head 3",
+    "head 4",
+    "head 5",
+    "head 6",
+    "head 7"
+   ],
+   "cols": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21"
+   ],
+   "range": null,
+   "note": "Six heads only glow for what is recent, on the right. Two reach far back, and both land on sentence 7. That is your anchor. Head 5 also likes 14."
+  },
+  {
+   "title": "Spikiness of each head",
+   "mine": "receivers(attn, GAP)[1]",
+   "want": "receivers(attn, GAP)[1]",
+   "kind": "bars",
+   "rows": null,
+   "cols": [
+    "head 0",
+    "head 1",
+    "head 2",
+    "head 3",
+    "head 4",
+    "head 5",
+    "head 6",
+    "head 7"
+   ],
+   "range": null,
+   "note": "You could have found heads 2 and 5 without looking at a single picture. In a real model you have hundreds to sort."
+  }
+ ],
+ "hints": [
+  "Attention rows are readers, columns are the ones being read. Which do you want to average over?",
+  "For sentence j, the far-away readers are attn[:, j + gap:, j]. Average those over the reader axis.",
+  "Fill received column by column. Then d = received − its row mean, and spike = mean(d⁴) / mean(d²)² − 3 along axis 1."
+ ],
+ "torch": "att = model(ids, output_attentions=True).attentions        # one [batch, heads, tok, tok] per layer\nby_sentence = pool_tokens_to_sentences(att, spans)         # average inside each sentence pair\nreceived = far_readers_mean(by_sentence, gap=4)\nspike = scipy.stats.kurtosis(received.cpu(), axis=-1)      # highest ones are receiver heads",
+ "then": "Set the gap to 1, so near neighbours count. Do heads 2 and 5 still stand out as clearly?"
+}

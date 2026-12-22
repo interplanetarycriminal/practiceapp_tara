@@ -13,7 +13,7 @@ export { CFG };
 export function toolPage(el, meta, teach) {
   const links = h('div.links');
   const other = CFG.where !== 'browser';
-  const cost = other ? meta.costLive || 'seconds on the 3090' : meta.cost;
+  const cost = other ? meta.costLive || 'seconds on the graphics card' : meta.cost;
   const head = h('div.tool-head', null,
     h('div', null,
       h('h1', null, meta.name),
@@ -46,7 +46,7 @@ export async function conceptLinks(el, ids) {
   for (const id of ids) {
     const n = N[id];
     if (!n) continue;
-    out.push(h('a', { href: `../index.html#map/node=${encodeURIComponent(id)}`, title: 'On the concept map' }, n.label));
+    out.push(h('a', { href: `../index.html#idea/${encodeURIComponent(id)}`, title: 'Open this idea' }, n.label));
   }
   const first = ids.map((id) => N[id]).find((n) => n && n.film && /films\//.test(n.film)) || N[ids[0]];
   if (first && first.film) out.push(h('a', { href: '../intuition/' + first.film }, '▶ film'));
@@ -114,7 +114,7 @@ export function runner(label, slot, run) {
     let err = null, off = null;
     try {
       if (engine.remote) {
-        /* the 3090: a request loads the model itself (after an idle release) and waits its turn on the card; the bar
+        /* the graphics card: a request loads the model itself (after an idle release) and waits its turn on the card; the bar
            says so while it does */
         if (['offline', 'error', 'connecting'].includes(engine.status.state)) await engine.boot();
         let last = '';
@@ -161,7 +161,7 @@ export async function model(slot) { await needModel(slot); return engine; }
 
 /* Run fn once the model is ready, unless the reader has left the tool by then (life.dead, set by destroy). Tools never
    await the model inside mount(), so the page finishes routing while the download card waits for a click. On the
-   3090 the card comes back whenever the model is away (the server lets it go after 20 idle minutes). */
+   graphics card it comes back whenever the model is away (the server lets it go after 20 idle minutes). */
 export function whenReady(page, life, fn) {
   model(page.model).then(() => { if (life.dead) return; trackModel(page.model); return fn(); })
     .catch((e) => { if (!life.dead) errorBox(page.result, e); });
@@ -190,7 +190,7 @@ export const onGPT2 = () => CFG.id === 'gpt2';
 export const scaleLayer = (l) => (CFG.L === 12 ? l : Math.round(l * (CFG.L - 1) / 11));
 export const nearestAttn = (l) => CFG.attnLayers.reduce((b, x) => (Math.abs(x - l) < Math.abs(b - l) ? x : b), CFG.attnLayers[0]);
 /* where the tools run, for "a few seconds ..." lines */
-export const whereRun = () => (CFG.where !== 'browser' ? 'on the 3090' : isGPU() ? 'on this graphics card' : 'on a processor');
+export const whereRun = () => (CFG.where !== 'browser' ? 'on the graphics card' : isGPU() ? 'on this graphics card' : 'on a processor');
 /* NaN-safe largest |value| and arg max of an array */
 export function absMax(a, floor = 1e-9) { let m = floor; for (const v of a) if (Number.isFinite(v) && Math.abs(v) > m) m = Math.abs(v); return m; }
 export function argBest(a, better = (u, v) => u > v) { let b = -1; for (let i = 0; i < a.length; i++) if (Number.isFinite(a[i]) && (b < 0 || better(a[i], a[b]))) b = i; return b; }

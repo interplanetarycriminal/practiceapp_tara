@@ -1,0 +1,105 @@
+{
+ "id": "reinforce-nudge",
+ "idea": "reinforce",
+ "also": [
+  "policy-gradient-theorem"
+ ],
+ "week": 6,
+ "section": "[2.2.2]",
+ "minutes": 5,
+ "title": "Do more of what paid",
+ "brief": {
+  "1": "You tried something and it paid. Make that choice a bit more likely, and every other choice a bit less. The better it paid, the bigger the push.",
+  "2": "Raise the score of the action you took by how surprising it was, lower the others by how likely they were, and scale the whole push by the return.",
+  "3": "REINFORCE on softmax logits: ∇ log π(a) = onehot(a) − π. Step along G·∇ log π(a). In expectation, this is the gradient of expected return."
+ },
+ "why": "What loss.backward() works out for a policy network's last layer, from PPO on CartPole up to RLHF.",
+ "setup": "import numpy as np\ndef softmax(z):\n    z = np.exp(z - np.max(z))\n    return z / z.sum()\nPAY = np.array([0.2, 0.45, 0.9, 0.3])\ndef train(nudge, steps=400, lr=0.25, seed=4, shift=0.0):\n    rng = np.random.default_rng(seed)\n    logits = np.zeros(4)\n    seen = []\n    for _ in range(steps):\n        p = softmax(logits)\n        seen.append(p)\n        a = min(int((p.cumsum() < rng.random()).sum()), 3)\n        G = float(rng.random() < PAY[a]) + shift\n        logits = np.asarray(nudge(logits.copy(), a, G, lr), float)\n    return np.array(seen)\nstart = np.array([1.0, 0.0, 0.5, -0.5])",
+ "starter": "def nudge(logits, a, G, lr):\n    # logits: [actions], the scores behind the policy\n    # a: the action you took, G: the return that followed\n    # softmax(logits) is ready to use and gives the probabilities\n    # return the new logits: [actions]\n    ...",
+ "solution": "def nudge(logits, a, G, lr):\n    push = -softmax(logits)\n    push[a] += 1\n    return logits + lr * G * push",
+ "checks": [
+  {
+   "name": "The chosen action gains",
+   "code": "new = nudge(start.copy(), 1, 1.0, 0.5)\nassert new is not None and np.shape(new) == (4,)\nassert softmax(new)[1] > softmax(start)[1]",
+   "hint": "After a good return, the action you took should be more likely. If it dropped, the sign is flipped: a loss goes down, a return goes up."
+  },
+  {
+   "name": "The others give way",
+   "code": "d = nudge(start.copy(), 1, 1.0, 0.5) - start\nassert (np.delete(d, 1) < 0).all()\nassert np.isclose(d.sum(), 0)",
+   "hint": "The pushes should add up to zero. Each action loses its own probability, and the chosen one also gains 1."
+  },
+  {
+   "name": "Return sets the size",
+   "code": "d = lambda G: nudge(start.copy(), 2, G, 0.5) - start\nassert np.allclose(d(0.0), 0)\nassert np.allclose(d(-2.0), -2 * d(1.0))",
+   "hint": "Multiply the push by G. No return, no change. A bad return pushes the other way."
+  },
+  {
+   "name": "It is the true slope",
+   "code": "eps = 1e-5\nf = lambda z: np.log(softmax(z)[0])\nslope = np.array([(f(start + eps * e) - f(start - eps * e)) / (2 * eps) for e in np.eye(4)])\nassert np.allclose(nudge(start.copy(), 0, 1.0, 1.0) - start, slope, atol=1e-6)",
+   "hint": "The push is a one-hot vector for the chosen action, minus the probabilities. Use softmax(logits), not the logits themselves."
+  }
+ ],
+ "shows": [
+  {
+   "title": "One push, after action B pays",
+   "mine": "nudge(start.copy(), 1, 1.0, 1.0) - start",
+   "want": "nudge(start.copy(), 1, 1.0, 1.0) - start",
+   "kind": "bars",
+   "rows": null,
+   "cols": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "range": null,
+   "note": "B goes up. The rest pay for it, and the likeliest one pays most."
+  },
+  {
+   "title": "400 pushes",
+   "mine": "train(nudge)[::20].T",
+   "want": "train(nudge)[::20].T",
+   "kind": "heat",
+   "rows": [
+    "A pays 0.2",
+    "B pays 0.45",
+    "C pays 0.9",
+    "D pays 0.3"
+   ],
+   "cols": [
+    "0",
+    "20",
+    "40",
+    "60",
+    "80",
+    "100",
+    "120",
+    "140",
+    "160",
+    "180",
+    "200",
+    "220",
+    "240",
+    "260",
+    "280",
+    "300",
+    "320",
+    "340",
+    "360",
+    "380"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "Time runs left to right. It starts as an even wash and ends with one lit row. Nobody told it which action was best."
+  }
+ ],
+ "hints": [
+  "Two things move: the score of the action you took, and the scores of all of them. How much does each one move?",
+  "Begin with minus the probabilities, for every action. Then add 1 at position a.",
+  "push = -softmax(logits), push[a] += 1, return logits + lr * G * push."
+ ],
+ "torch": "logp = torch.distributions.Categorical(logits=policy(obs)).log_prob(actions)\nloss = -(logp * returns).mean()     # minus, because optimisers go downhill\nloss.backward(); opt.step()",
+ "then": "Add 5 to every return, so even bad actions pay. Does it still find C, and is the path there smooth or jumpy?"
+}

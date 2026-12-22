@@ -7,7 +7,7 @@
        7, 24,576 features, run in the lab's engine (lab/core/recipes.js: saeEncode, saeTrace, saeRow, saeNeighbors);
        the corpus views read lab/data/sae (lab/ui/corpus.js).
      Qwen 3.5 9B: the Qwen team's Qwen-Scope dictionaries, 65,536 TopK features for the stream leaving any layer,
-       which the live lab server loads onto the 3090 on request, one layer at a time. With no corpus files for Qwen,
+       which the live lab server loads onto the graphics card on request, one layer at a time. With no corpus files for Qwen,
        saeLens and saeSearch (lab/bench/tarabench/live/recipes.py) read every feature's direction exactly instead. */
 
 import { h, mount as put, tokText, debounce, fmt, pct, store, bytes as size } from '../dom.js';
@@ -22,7 +22,7 @@ const MAXT = 128, LIST = 16, KTOK = 10;
 const G_LAYER = 7;                // GPT-2's dictionary reads the stream entering layer 7
 const DEFAULT_F = 7626;           // opened on a first visit before the dictionary loads: the " rain" feature, which writes bows, forest, drops
 const QKEY = 'tara.lab.sae.qwen'; // the Qwen layer whose dictionary was loaded last, loaded again on the next visit
-const GONE = /dictionary is not loaded|dictionary on the card is layer/;    // the 3090 lost it: idle release, or another page
+const GONE = /dictionary is not loaded|dictionary on the card is layer/;    // the graphics card lost it: idle release, or another page
 
 const TEACH = {
   what: {
@@ -85,7 +85,7 @@ each token only the 50 strongest features stay on, so L0 is capped by design and
 stream they rebuild. They were trained on the Base model and the lab runs the post-trained 9B in 4-bit, so the
 dictionary is borrowed: the share rebuilt on your text says how well it carries over. Pick a layer (early layers tend
 to hold features about the words themselves, middle ones the most abstract ideas, late ones what comes next), load it
-onto the 3090, then read your text. Strongest passages and histograms come from a corpus precompute that covers GPT-2
+onto the graphics card, then read your text. Strongest passages and histograms come from a corpus precompute that covers GPT-2
 only so far; here, "What it writes" and the word search are exact, read from every feature's direction.</p>`,
 };
 
@@ -100,7 +100,7 @@ const PROMPTS = ['I think the most important thing to remember is', 'Today we ar
 export function mount(el, meta, api) {
   const P = api.params, life = { dead: false };
   forModel(CFG.id);
-  /* GPT-2 has one dictionary, run in this browser; Qwen has one per layer, and the 3090 holds one at a time */
+  /* GPT-2 has one dictionary, run in this browser; Qwen has one per layer, and the graphics card holds one at a time */
   const gpt2 = onGPT2(), kept = gpt2 ? null : store.get(QKEY, null);
   const st = {
     text: P.text ?? EXAMPLES[0].text,
@@ -139,7 +139,7 @@ export function mount(el, meta, api) {
 
   /* ---- the dictionary, your text, the card */
   const dict = h('div'), loadSlot = h('div');
-  const loadRun = runner(gpt2 ? 'Load the dictionary' : 'Load it onto the 3090', loadSlot, (onP, ctl) => (gpt2 ? loadDict(onP, ctl) : loadDictQ(onP, ctl)));
+  const loadRun = runner(gpt2 ? 'Load the dictionary' : 'Load it onto the graphics card', loadSlot, (onP, ctl) => (gpt2 ? loadDict(onP, ctl) : loadDictQ(onP, ctl)));
   const layerSel = gpt2 ? null : select(layerOpts(), st.layer, (v) => pickLayer(Number(v)));
   if (layerSel) Object.assign(layerSel.style, { width: 'auto', minWidth: '12em' });
   const markLayers = () => { if (layerSel && st.Q) for (const o of layerSel.options) o.textContent = `layer ${o.value}${st.Q.cached.includes(Number(o.value)) ? ' · on your PC' : ''}`; };
@@ -167,7 +167,7 @@ export function mount(el, meta, api) {
     return `${st.dose > 0 ? '+' : st.dose < 0 ? '−' : ''}${Math.abs(st.dose).toFixed(1)} × the typical size of ${stream()} (about ${Math.round(Math.abs(st.dose) * unit())})`;
   }
 
-  /* A dictionary recipe. On the 3090 it names the layer, and when the card has lost the dictionary (the server lets the
+  /* A dictionary recipe. On the graphics card it names the layer, and when the card has lost the dictionary (the server lets the
      model go after 20 idle minutes, or another page loaded another layer) it loads it again and asks once more. */
   function sae(name, args, opts) {
     if (gpt2) return engine.recipe(name, args, opts);
@@ -181,7 +181,7 @@ export function mount(el, meta, api) {
     return p;
   }
 
-  /* what features' directions write, through the unembedding (Qwen: saeLens on the 3090), kept per layer */
+  /* what features' directions write, through the unembedding (Qwen: saeLens on the graphics card), kept per layer */
   async function lensQ(fs) {
     const L = st.layer, key = (f) => L + ':' + f, need = [...new Set(fs)].filter((f) => !LQ.has(key(f)));
     if (need.length) {
@@ -228,7 +228,7 @@ export function mount(el, meta, api) {
     h('p.small.muted', { style: { margin: '0 0 4px' } }, corpusLine, I.int8_check ? ` The int8 copy agrees with the original on ${pct(I.int8_check.same_on_off, 1)} of on/off calls.` : ''));
   }
 
-  /* Qwen: pick a layer and load its dictionary onto the 3090, then the same grade on your text */
+  /* Qwen: pick a layer and load its dictionary onto the graphics card, then the same grade on your text */
   function drawDictQ() {
     const Q = st.Q;
     if (!Q) { put(dict, h('div.card.flat', null, h('p.small', { style: { margin: 0 } }, st.Qerr || 'Asking the lab server which dictionaries it has…'))); return; }
@@ -238,7 +238,7 @@ export function mount(el, meta, api) {
         h('div.small-caps', null, 'Read your text with Qwen-Scope\'s dictionary'),
         h('p.small', { style: { margin: '4px 0 8px' } },
           `The Qwen team published one for every layer of ${CFG.name}${st.F ? `, ${st.F.toLocaleString('en')} features each` : ''}. `,
-          'The one you load goes onto the 3090 beside the model (about 1 GB) and stays while you work; ',
+          'The one you load goes onto the graphics card beside the model (about 1 GB) and stays while you work; ',
           Q.cached.length ? `layers ${andList(Q.cached)} are on your PC already.` : 'none is on your PC yet.'),
         h('div.row', { style: { alignItems: 'flex-end' } }, pick, loadRun.btn,
           h('span.small.muted', null, onPC ? 'About half a minute.' : 'About 2 GB to download once, then half a minute.')),
@@ -268,7 +268,7 @@ export function mount(el, meta, api) {
 
   async function loadDictQ(onP, ctl) {
     const layer = st.layer, t0 = Date.now(), expect = st.Q && st.Q.cached.includes(layer) ? 30 : 150;
-    let what = expect === 30 ? `Loading the layer ${layer} dictionary onto the 3090` : `Downloading the layer ${layer} dictionary (about 2 GB, once), then loading it onto the 3090`;
+    let what = expect === 30 ? `Loading the layer ${layer} dictionary onto the graphics card` : `Downloading the layer ${layer} dictionary (about 2 GB, once), then loading it onto the graphics card`;
     const tick = () => {
       if (['loading', 'waiting'].includes(engine.status.state)) return;           // the model itself is coming back first
       const s = Math.round((Date.now() - t0) / 1000);
@@ -503,7 +503,7 @@ export function mount(el, meta, api) {
     if (!st.find) { put(findOut); return; }
     if (!engine.ready() && !engine.remote) { put(findOut, h('p.small.muted', null, 'The search starts once GPT-2 has loaded (the button at the top).')); return; }
     if (gpt2 && !st.I) { put(findOut, h('p.small.muted', null, 'This search reads the SAE files from the GPU precompute, which are not in this copy of the lab yet.')); return; }
-    if (!gpt2 && !st.loaded) { put(findOut, h('p.small.muted', null, 'Load the dictionary above first: the search reads every feature\'s direction on the 3090.')); return; }
+    if (!gpt2 && !st.loaded) { put(findOut, h('p.small.muted', null, 'Load the dictionary above first: the search reads every feature\'s direction on the graphics card.')); return; }
     put(findOut, h('p.small.muted', null, 'Looking…'));
     try {
       const vars = await wordForms(w);

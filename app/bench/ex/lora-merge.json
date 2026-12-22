@@ -1,0 +1,94 @@
+{
+ "id": "lora-merge",
+ "idea": "lora",
+ "also": [
+  "rlhf"
+ ],
+ "week": 6,
+ "section": "[2.4]",
+ "minutes": 4,
+ "title": "Solder the side mix into the desk",
+ "brief": {
+  "1": "A huge locked grid of weights, plus two thin strips you trained. Multiply the strips and they unfold into a whole grid of changes. Add it on, and the strips can go.",
+  "2": "A squeezes the input down to a few numbers, B spreads them back out. Together they are one big but simple change to W. Scale it, add it, and the extra cost disappears.",
+  "3": "Merge W ← W + (α/r)·BA with A ∈ ℝ^{r×d_in}, B ∈ ℝ^{d_out×r}. The update has rank at most r, whatever the size of W."
+ },
+ "why": "What merging an adapter does before you ship a fine-tuned model: same outputs, no extra layers.",
+ "setup": "import numpy as np\nrng = np.random.default_rng(12)\nd_out, d_in, rank = 12, 18, 2\nW = 0.35 * rng.normal(size=(d_out, d_in))\nA = np.stack([np.sin(np.arange(d_in) * 0.7), np.where(np.arange(d_in) % 6 < 2, 1.0, 0.0)])\nB = np.stack([np.where(np.arange(d_out) % 4 < 2, 0.5, -0.5), np.linspace(-0.6, 0.6, d_out)], 1)\nalpha = 4",
+ "starter": "def merge(W, A, B, alpha):\n    # W: [d_out, d_in], the frozen weights\n    # A: [rank, d_in], squeezes the input down\n    # B: [d_out, rank], spreads it back out\n    # scale the change by alpha / rank\n    # return the merged weights: [d_out, d_in]\n    ...",
+ "solution": "def merge(W, A, B, alpha):\n    rank = A.shape[0]\n    change = (alpha / rank) * B @ A\n    return W + change",
+ "checks": [
+  {
+   "name": "The strips unfold to fit",
+   "code": "M = merge(W, A, B, alpha)\nassert M is not None and np.shape(M) == W.shape",
+   "hint": "B @ A has shape [d_out, d_in], the same as W. The other way round gives a tiny [rank, rank] square."
+  },
+  {
+   "name": "Fresh adapters change nothing",
+   "code": "assert np.allclose(merge(W, A, np.zeros_like(B), alpha), W)",
+   "hint": "B starts at zero in training, so a brand new adapter should leave W exactly as it was. Add the change to W."
+  },
+  {
+   "name": "Same answer as running both",
+   "code": "x = np.arange(d_in) / 10.0\nassert np.allclose(merge(W, A, B, alpha) @ x, W @ x + (alpha / 2) * (B @ (A @ x)))",
+   "hint": "The size is off. The scale is alpha divided by the rank, and the rank is the short side: A.shape[0]."
+  },
+  {
+   "name": "The original stays locked",
+   "code": "keep = W.copy()\nassert merge(W, A, B, alpha) is not None\nassert np.array_equal(W, keep)",
+   "hint": "W += changes the frozen weights themselves. Return a new grid: W + change."
+  }
+ ],
+ "shows": [
+  {
+   "title": "The two strips, stretched to size",
+   "mine": "merge(W, A, B, alpha) - W",
+   "want": "merge(W, A, B, alpha) - W",
+   "kind": "heat",
+   "rows": null,
+   "cols": null,
+   "range": null,
+   "note": "A plaid. Every row is a mix of the same two stripe patterns, because the change only has rank 2. 60 trained numbers steer 216."
+  },
+  {
+   "title": "How many patterns are in the change",
+   "mine": "np.linalg.svd(merge(W, A, B, alpha) - W, compute_uv=False)",
+   "want": "np.linalg.svd(merge(W, A, B, alpha) - W, compute_uv=False)",
+   "kind": "bars",
+   "rows": null,
+   "cols": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12"
+   ],
+   "range": null,
+   "note": "Two tall bars, then nothing. That is what low rank looks like."
+  },
+  {
+   "title": "W after merging",
+   "mine": "merge(W, A, B, alpha)",
+   "want": "merge(W, A, B, alpha)",
+   "kind": "heat",
+   "rows": null,
+   "cols": null,
+   "range": null,
+   "note": "Still a full grid, now with the plaid showing through the noise. Nothing extra to run."
+  }
+ ],
+ "hints": [
+  "You want a grid the size of W out of two thin strips. Which order of multiplying gives that shape?",
+  "[d_out, rank] @ [rank, d_in] gives [d_out, d_in]. That is B @ A.",
+  "Return W + (alpha / rank) × (B @ A), where rank is A.shape[0]."
+ ],
+ "torch": "with torch.no_grad():\n    layer.weight += (alpha / r) * lora_B.weight @ lora_A.weight\n# with the peft library: model = peft_model.merge_and_unload()",
+ "then": "Make the rank 1. What happens to the plaid?"
+}

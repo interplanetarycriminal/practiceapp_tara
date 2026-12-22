@@ -1,0 +1,77 @@
+{
+ "id": "steer-the-mood",
+ "idea": "steering-vector",
+ "also": [
+  "steering-hook",
+  "linear-representation-hypothesis"
+ ],
+ "week": 4,
+ "section": "[1.3.2]",
+ "minutes": 3,
+ "title": "Turn the mood up and down",
+ "brief": {
+  "1": "Read the model's mind on “love”, then on “hate”. The gap between them is a mood dial. Add a little of it at every seat and watch the next word change.",
+  "2": "The steering vector is one prompt's activation minus the other's. Multiply by a strength and add it to the residual stream at every seat. Negative strength pushes the other way.",
+  "3": "resid ← resid + c·(h₊ − h₋), broadcast over seats. No training, one contrast pair. Too large a c leaves the region the later layers understand, and text falls apart."
+ },
+ "why": "Change a model's behaviour with one addition, and no training at all.",
+ "setup": "words = [\"awful\", \"bad\", \"fine\", \"good\", \"lovely\"]\n_rng = np.random.default_rng(17)\n_basis = np.linalg.qr(_rng.normal(size=(8, 8)))[0]\n_mood = _basis[:, 0]\nW_U = np.outer(_mood, [-2.2, -1.1, 0, 1.1, 2.2]) + _basis[:, 1:6] @ np.diag([.1, .3, .9, .3, .1])\n_shared = _basis[:, 6] * 2\nlove, hate = _shared + 1.1 * _mood, _shared - .9 * _mood\nstream = np.stack([_basis[:, 3] * 1.5 + .3 * _basis[:, 7] * i for i in range(4)])\ndef next_word(stream):\n    z = stream[-1] @ W_U\n    e = np.exp(z - z.max())\n    return e / e.sum()\nstrengths = [-1.5, -.7, 0, .7, 1.5]\ndef sweep(steer):\n    return np.stack([next_word(steer(stream, love, hate, c)) for c in strengths])",
+ "starter": "def steer(stream, plus, minus, strength):\n    # stream: [seat, d]    plus, minus: [d], the model's state on two opposite prompts\n    return ...\n",
+ "solution": "def steer(stream, plus, minus, strength):\n    return stream + strength * (plus - minus)\n",
+ "checks": [
+  {
+   "name": "strength zero does nothing",
+   "code": "np.testing.assert_allclose(steer(stream, love, hate, 0), stream)",
+   "hint": "Add to the stream; do not replace it."
+  },
+  {
+   "name": "the dial is the difference",
+   "code": "np.testing.assert_allclose(steer(stream, love, hate, 1)[0] - stream[0], love - hate)",
+   "hint": "plus minus minus. What the two prompts share cancels, and the mood is left."
+  },
+  {
+   "name": "every seat gets it",
+   "code": "d = steer(stream, love, hate, .7) - stream\nassert d.shape == (4, 8)\nnp.testing.assert_allclose(d, np.tile(d[0], (4, 1)))",
+   "hint": "A [d] vector added to [seat, d] reaches every row on its own."
+  },
+  {
+   "name": "the original is untouched",
+   "code": "s = stream.copy(); out = steer(s, love, hate, 2)\nassert np.shape(out) == (4, 8)\nnp.testing.assert_allclose(s, stream)",
+   "hint": "Avoid += here. It writes into the model's own array."
+  }
+ ],
+ "shows": [
+  {
+   "title": "this film is …",
+   "mine": "sweep(steer)",
+   "want": "sweep(steer)",
+   "kind": "heat",
+   "note": "Each row is a strength. The bright cell slides from awful to lovely.",
+   "rows": [
+    "−1.5",
+    "−0.7",
+    "0",
+    "+0.7",
+    "+1.5"
+   ],
+   "cols": [
+    "awful",
+    "bad",
+    "fine",
+    "good",
+    "lovely"
+   ],
+   "range": [
+    0,
+    1
+   ]
+  }
+ ],
+ "hints": [
+  "You have two states of mind. What is left when you take one from the other?",
+  "strength times that difference, added to the stream.",
+  "stream + strength * (plus - minus)"
+ ],
+ "torch": "def hook(resid, hook):                                  # [batch, seq, d_model]\n    return resid + strength * (plus - minus)\nmodel.run_with_hooks(prompt, fwd_hooks=[(\"blocks.6.hook_resid_pre\", hook)])",
+ "then": "Use love on its own rather than love minus hate. What else comes along with the mood?"
+}

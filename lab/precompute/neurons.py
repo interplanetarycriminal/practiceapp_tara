@@ -21,7 +21,7 @@ Outputs (in --out, normally lab/data):
   neurons/L{ll}.cofire.bin   uint16 [3072, 16] partner in the same layer, int16 [3072, 16] correlation x 10000
   stats.json                 corpus, residual norms per layer, settings
 
-    python neurons.py --work Z:/tara-lab/work --lock Z:/tara-lab/gpulock.py
+    python neurons.py --work tara-lab/work --lock tara-lab/gpulock.py
 """
 import argparse
 import json
