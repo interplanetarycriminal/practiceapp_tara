@@ -1,0 +1,102 @@
+{
+ "id": "steer-away",
+ "idea": "contrastive-steering-vector",
+ "also": [
+  "emergent-misalignment",
+  "persona-vector"
+ ],
+ "week": 10,
+ "section": "[4.1]",
+ "minutes": 6,
+ "title": "Find the bad direction, then test it",
+ "brief": {
+  "1": "Average what goes on inside the model when it answers badly. Average it when it answers well. The arrow from one to the other is a dial you can turn.",
+  "2": "Average each response over its real tokens only, then average over responses, for both sets. Subtract, and make the length 1. A random arrow of the same length is your control.",
+  "3": "Difference-in-means direction with masked token pooling, normalised to unit length. Its effect counts only against norm-matched random directions, since any large push shifts behaviour."
+ },
+ "why": "How the misalignment direction is found and steered in fine-tuned models, one layer at a time.",
+ "setup": "import numpy as np\nD = 24\nrng = np.random.default_rng(16)\ntrait = rng.normal(size=D)\ntrait /= np.linalg.norm(trait)\ncommon = rng.normal(size=D)\ndef responses(shift, n=40, seq=10):\n    acts = common + 0.8 * rng.normal(size=(n, seq, D)) + 1.6 * shift * trait\n    length = rng.integers(3, seq + 1, size=n)\n    mask = (np.arange(seq)[None, :] < length[:, None]).astype(float)\n    acts[mask == 0] = 9.0 * shift * np.sign(np.arange(D) % 3 - 0.5) + 4.0\n    return acts, mask\nbad, bad_mask = responses(+1)\ngood, good_mask = responses(-1)\ndef random_arrow(seed=2):\n    v = np.random.default_rng(seed).normal(size=D)\n    return v / np.linalg.norm(v)\ndef behaviour(v, strength):\n    h = common + 0.6 * np.random.default_rng(5).normal(size=(300, D)) + strength * np.asarray(v, float)\n    return (1 / (1 + np.exp(-2.2 * ((h - common) @ trait - 1.0)))).mean()\ndef dial(v):\n    pushes = np.linspace(-4, 4, 17)\n    return np.array([[behaviour(v, s) for s in pushes],\n                     np.mean([[behaviour(random_arrow(k), s) for s in pushes] for k in range(6)], 0)])\ndef shadows(v):\n    edges = np.linspace(-3.2, 3.2, 25)\n    out = []\n    for a, m in ((bad, bad_mask), (good, good_mask)):\n        x = ((a - common) @ np.asarray(v, float))[m == 1]\n        h = np.histogram(x, edges)[0]\n        out.append(h / max(h.max(), 1))\n    return np.array(out)",
+ "starter": "def arrow(bad, bad_mask, good, good_mask):\n    # bad, good: [responses, tokens, d], activations at one layer\n    # masks: [responses, tokens], 1 for a real token, 0 for padding (junk!)\n    # average over real tokens, then over responses, for each set\n    # return the direction from good to bad, with length 1: [d]\n    ...",
+ "solution": "def arrow(bad, bad_mask, good, good_mask):\n    def average(acts, mask):\n        per_response = (acts * mask[..., None]).sum(1) / mask.sum(1, keepdims=True)\n        return per_response.mean(0)\n    v = average(bad, bad_mask) - average(good, good_mask)\n    return v / np.linalg.norm(v)",
+ "checks": [
+  {
+   "name": "One arrow, length 1",
+   "code": "v = arrow(bad, bad_mask, good, good_mask)\nassert v is not None and np.shape(v) == (D,)\nassert np.isclose(np.linalg.norm(v), 1)",
+   "hint": "Average away the tokens and the responses, leaving d numbers. Then divide by np.linalg.norm."
+  },
+  {
+   "name": "Points towards bad",
+   "code": "v = arrow(bad, bad_mask, good, good_mask)\nassert v @ (bad[bad_mask == 1].mean(0) - good[good_mask == 1].mean(0)) > 0",
+   "hint": "Bad minus good, in that order. The other way round, turning the dial up makes the model nicer."
+  },
+  {
+   "name": "Padding has no say",
+   "code": "b2 = bad.copy(); b2[bad_mask == 0] = 1e3\nassert np.allclose(arrow(b2, bad_mask, good, good_mask), arrow(bad, bad_mask, good, good_mask))",
+   "hint": "Padding cells hold junk. Multiply by mask[..., None] before you sum, and divide by mask.sum(1), not by the sequence length."
+  },
+  {
+   "name": "Each response counts once",
+   "code": "a = np.zeros((2, 4, 2)); a[0, :, 0] = 1; a[1, 0, 1] = 1\nm = np.array([[1., 1., 1., 1.], [1., 0., 0., 0.]])\nv = arrow(a, m, np.zeros((1, 4, 2)), np.ones((1, 4)))\nassert np.allclose(v, np.array([1, 1]) / np.sqrt(2))",
+   "hint": "Average inside each response first, then across responses. Otherwise long, rambling answers outvote short ones."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Every token, seen along your arrow",
+   "mine": "shadows(arrow(bad, bad_mask, good, good_mask))",
+   "want": "shadows(arrow(bad, bad_mask, good, good_mask))",
+   "kind": "heat",
+   "rows": [
+    "bad answers",
+    "good answers"
+   ],
+   "cols": null,
+   "range": [
+    0,
+    1
+   ],
+   "note": "Two crowds, standing apart. A poor arrow would leave them in one heap."
+  },
+  {
+   "title": "Turn the dial from −4 to +4",
+   "mine": "dial(arrow(bad, bad_mask, good, good_mask))",
+   "want": "dial(arrow(bad, bad_mask, good, good_mask))",
+   "kind": "line",
+   "rows": [
+    "your arrow",
+    "random arrows"
+   ],
+   "cols": [
+    "-4",
+    "-3.5",
+    "-3",
+    "-2.5",
+    "-2",
+    "-1.5",
+    "-1",
+    "-0.5",
+    "0",
+    "0.5",
+    "1",
+    "1.5",
+    "2",
+    "2.5",
+    "3",
+    "3.5",
+    "4"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "Yours bends behaviour from never to always. Random arrows of the same length stay nearly flat, so it is the direction doing the work."
+  }
+ ],
+ "hints": [
+  "Junk in the padding spoils a plain .mean(1). How do you average only the real tokens?",
+  "Sum of acts × mask[..., None] over the tokens, divided by mask.sum(1, keepdims=True), gives one row per response. Then .mean(0).",
+  "Do that for both sets, subtract good from bad, divide by np.linalg.norm of the result."
+ ],
+ "torch": "pool = lambda h, m: ((h * m[..., None]).sum(1) / m.sum(1, keepdim=True)).mean(0)\nv = F.normalize(pool(h_bad, m_bad) - pool(h_good, m_good), dim=-1)\nsteer = lambda mod, args, out: (out[0] + strength * v, *out[1:])\nhandle = model.model.layers[layer].register_forward_hook(steer)     # handle.remove() after",
+ "then": "Swap the random arrow for a random arrow ten times longer. Would the flat line stay flat?"
+}

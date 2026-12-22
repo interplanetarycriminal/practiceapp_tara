@@ -132,6 +132,7 @@
   APP.registerSection({
     id: SEC,
     title: 'Demos',
+    titleOf: function (r) { var d = r.params && window.__TARA_FK.DEMO_BY[r.params.slug]; return d ? d.title : null; },
     navOrder: 40,
     mount: mount,
     search: search,

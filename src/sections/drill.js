@@ -20,38 +20,32 @@
   if (!APP || !APP.registerSection) return;
 
   /* One chip per bank. Banks share their pack's slug, a stable content id, so the
-     labels are TARA weeks (26 Oct 2026 order): week-11's bank serves W7-W9, the
-     three chapter-0 banks all serve W1. name/saturday/when are the fallback;
-     liveWeeks() refreshes them from calendar.md. saturday = the last Saturday the
-     bank serves, so the default chip stays on a shared bank until its block ends. */
+     labels are TARA weeks: week-11's bank serves W7-W9, the three chapter-0 banks
+     all serve W1. `name` is the fallback; liveWeeks() refreshes it from the schedule. */
   var WEEKS = [
-    { slug: 'week-01', name: 'W0', saturday: '2026-09-05', when: '5 Sep', topic: 'Einops', title: 'Einops and Ray Tracing', count: 78, accent: '#c2477f' },
-    { slug: 'week-02', name: 'W1', saturday: '2026-09-12', when: '12 Sep', topic: 'ResNets', title: 'Modules and ResNets', count: 88, accent: '#a86a1f' },
-    { slug: 'week-03', name: 'W1', saturday: '2026-09-12', when: '12 Sep', topic: 'Optimisers', title: 'Optimizers and Sweeps', count: 72, accent: '#4a5fc4' },
-    { slug: 'week-04', name: 'W1', saturday: '2026-09-12', when: '12 Sep', topic: 'Autograd', title: 'Your Own Autograd', count: 76, accent: '#c05a34' },
-    { slug: 'week-05', name: 'W2', saturday: '2026-09-19', when: '19 Sep', topic: 'Transformer', title: 'Transformer From Scratch', count: 81, accent: '#4c58bd' },
-    { slug: 'week-06', name: 'W3', saturday: '2026-09-26', when: '26 Sep', topic: 'Hooks', title: 'Hooks and the Cache', count: 79, accent: '#4c58bd' },
-    { slug: 'week-07', name: 'W3–4', saturday: '2026-10-03', when: '26 Sep – 3 Oct', topic: 'Circuits', title: 'Induction circuits, ablation and activation patching', count: 91, accent: '#4a5fc4' },
-    { slug: 'week-08', name: 'W4', saturday: '2026-10-03', when: '3 Oct', topic: 'SAEs', title: 'Superposition, feature geometry and sparse autoencoders', count: 96, accent: '#6f8a20' },
-    { slug: 'week-09', name: 'W5', saturday: '2026-10-10', when: '10 Oct', topic: 'DQN', title: 'Value functions, DQN and vanilla policy gradients', count: 70, accent: '#5561c9' },
-    { slug: 'week-10', name: 'W6', saturday: '2026-10-17', when: '17 Oct', topic: 'PPO & RLHF', title: 'PPO and RLHF', count: 73, accent: '#a1519f' },
-    { slug: 'week-11', name: 'W7–9', saturday: '2026-11-07', when: '24 Oct – 7 Nov', topic: 'Evals', title: 'Eval Design, Inspect and AI Control', count: 78, accent: '#4a63c0' },
-    { slug: 'alignment-science', name: 'W10–11', saturday: '2026-11-21', when: '14 – 21 Nov', topic: 'Alignment', title: 'Alignment science — chapter 4, the capstone quarry', count: 68, accent: '#b45a2a' },
-    { slug: 'capstone-weeks-12-14', name: 'W12–14', saturday: '2026-12-12', when: '28 Nov – 12 Dec', topic: 'Capstone', title: 'Capstone — three Saturdays and a talk', count: 233, accent: '#8759c0' }
+    { slug: 'week-01', name: 'W0', topic: 'Einops', title: 'Einops and Ray Tracing', count: 78, accent: '#c2477f' },
+    { slug: 'week-02', name: 'W1', topic: 'ResNets', title: 'Modules and ResNets', count: 88, accent: '#a86a1f' },
+    { slug: 'week-03', name: 'W1', topic: 'Optimisers', title: 'Optimizers and Sweeps', count: 72, accent: '#4a5fc4' },
+    { slug: 'week-04', name: 'W1', topic: 'Autograd', title: 'Your Own Autograd', count: 76, accent: '#c05a34' },
+    { slug: 'week-05', name: 'W2', topic: 'Transformer', title: 'Transformer From Scratch', count: 81, accent: '#4c58bd' },
+    { slug: 'week-06', name: 'W3', topic: 'Hooks', title: 'Hooks and the Cache', count: 79, accent: '#4c58bd' },
+    { slug: 'week-07', name: 'W3–4', topic: 'Circuits', title: 'Induction circuits, ablation and activation patching', count: 91, accent: '#4a5fc4' },
+    { slug: 'week-08', name: 'W4', topic: 'SAEs', title: 'Superposition, feature geometry and sparse autoencoders', count: 96, accent: '#6f8a20' },
+    { slug: 'week-09', name: 'W5', topic: 'DQN', title: 'Value functions, DQN and vanilla policy gradients', count: 70, accent: '#5561c9' },
+    { slug: 'week-10', name: 'W6', topic: 'PPO & RLHF', title: 'PPO and RLHF', count: 73, accent: '#a1519f' },
+    { slug: 'week-11', name: 'W7–9', topic: 'Evals', title: 'Eval Design, Inspect and AI Control', count: 78, accent: '#4a63c0' },
+    { slug: 'alignment-science', name: 'W10–11', topic: 'Alignment', title: 'Alignment science — chapter 4, the capstone quarry', count: 68, accent: '#b45a2a' },
+    { slug: 'capstone-weeks-12-14', name: 'W12–14', topic: 'Capstone', title: 'Capstone: three build days and a talk', count: 233, accent: '#8759c0' }
   ];
-  var MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  function dm(iso) { var p = String(iso).split('-'); return Number(p[2]) + ' ' + MON3[Number(p[1]) - 1]; }
-  /* Labels from the schedule, so calendar.md stays the one place weeks are decided. */
+  /* Labels from the schedule, the one place weeks are decided. */
   function liveWeeks() {
     if (!APP.weeksOfPack || !APP.weekByN) return;
     WEEKS.forEach(function (w) {
       var ns = APP.weeksOfPack(w.slug);
       if (!ns.length) return;
-      var a = APP.weekByN(ns[0]), b = APP.weekByN(ns[ns.length - 1]);
       w.name = APP.weekSpan(ns, true);
-      w.saturday = b.saturday;
-      w.when = a === b ? dm(a.saturday) : dm(a.saturday) + ' – ' + dm(b.saturday);
       w.first = ns[0];
+      w.last = ns[ns.length - 1];
     });
     WEEKS.sort(function (x, y) { return (x.first == null ? 99 : x.first) - (y.first == null ? 99 : y.first) || x.order - y.order; });
   }
@@ -214,17 +208,11 @@
   }
 
   /* ------------------------------------------------------- which week --- */
-  function todayISO() {
-    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-  }
+  /* the learner's own week on the path; the first bank before they have started */
   function defaultSlug() {
-    var t = todayISO(), i, last = null;
-    for (i = 0; i < WEEKS.length; i++) {
-      if (WEEKS[i].saturday && WEEKS[i].saturday >= t) return WEEKS[i].slug;
-    }
-    for (i = 0; i < WEEKS.length; i++) if (WEEKS[i].saturday) last = WEEKS[i];
-    return (last && t > last.saturday) ? last.slug : 'week-01';
+    var n = APP.weekNow ? APP.weekNow() : null, i;
+    if (n != null) for (i = 0; i < WEEKS.length; i++) if (WEEKS[i].last != null && WEEKS[i].last >= n) return WEEKS[i].slug;
+    return 'week-01';
   }
 
   /* ------------------------------------------------------------ chrome --- */
@@ -268,7 +256,7 @@
       b.className = 'drill-wk';
       b.setAttribute('data-slug', w.slug);
       b.setAttribute('aria-pressed', 'false');
-      b.title = w.title + ' — ' + w.name + ' · ' + w.when + ' · ' + w.count + ' questions';
+      b.title = w.title + ' · ' + w.name + ' · ' + w.count + ' questions';
       b.style.setProperty('--dw', w.accent);
       b.innerHTML = '<span class="drill-wk-id"></span><span class="drill-wk-meta"></span>';
       b.querySelector('.drill-wk-id').textContent = w.name;
@@ -323,7 +311,7 @@
   function paintHeader() {
     var w = BYSLUG[S.slug] || {};
     S.els.now.firstChild.nodeValue = w.title || S.slug || 'Drill room';
-    S.els.nowSub.textContent = [w.name, w.when, (w.count || 0) + ' questions']
+    S.els.nowSub.textContent = [w.name, (w.count || 0) + ' questions']
       .filter(Boolean).join(' · ');
     WEEKS.forEach(function (x) {
       if (x._btn) x._btn.setAttribute('aria-pressed', String(x.slug === S.slug));
@@ -512,6 +500,7 @@
   APP.registerSection({
     id: 'drill',
     title: 'Drill',
+    titleOf: function (r) { var w = r.params && BYSLUG[r.params.slug]; return w ? 'Drill · ' + w.title : null; },
     navOrder: 70,
 
     mount: function (el, route) {

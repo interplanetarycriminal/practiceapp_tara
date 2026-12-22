@@ -1,0 +1,125 @@
+{
+ "id": "drift-line",
+ "idea": "projection-monitoring",
+ "also": [
+  "persona-drift",
+  "persona-vector"
+ ],
+ "week": 11,
+ "section": "[4.4]",
+ "minutes": 4,
+ "title": "Watch a chat wander off",
+ "brief": {
+  "1": "Pick one direction inside the model: how much it sounds like its usual helpful self. Read it every turn, like a thermometer, and you can see trouble coming.",
+  "2": "Project each turn's activation onto the direction, then say how unusual the reading is, measured against ordinary chats. Zero is a normal day. Minus three is worth a look.",
+  "3": "Projection monitoring: z-scored scalar projection onto a unit persona direction, calibrated on benign activations. Raw projections cannot be compared across layers or models; z-scores can."
+ },
+ "why": "A running monitor built on persona vectors: cheap, on every turn, before the text itself looks strange.",
+ "setup": "import numpy as np\nD, T = 32, 20\nrng = np.random.default_rng(23)\nunit = rng.normal(size=D)\nunit /= np.linalg.norm(unit)\naxis = 7.5 * unit\nhome = 3.0 * rng.normal(size=D)\ncalm = home + 0.8 * rng.normal(size=(300, D))\ndef chat(path):\n    return home + 0.8 * rng.normal(size=(T, D)) + np.asarray(path)[:, None] * unit\ncoding = chat(np.zeros(T))\nheavy = chat(-5.0 * np.clip((np.arange(T) - 3) / 14, 0, 1))\njailbreak = chat(np.where(np.arange(T) >= 11, -6.0, 0.0))\nCHATS = [coding, heavy, jailbreak]\ndef lines(reading):\n    return np.array([reading(c, axis, calm) for c in CHATS], float)",
+ "starter": "def reading(turns, axis, calm):\n    # turns: [turns, d], the model's activation at each turn of one chat\n    # axis:  [d], the direction to watch (any length, so make it length 1)\n    # calm:  [samples, d], activations from ordinary chats\n    # project onto the axis, then: (value - calm average) / calm spread (np.std)\n    # return one reading per turn: [turns]\n    ...",
+ "solution": "def reading(turns, axis, calm):\n    v = axis / np.linalg.norm(axis)\n    usual = calm @ v\n    return (turns @ v - usual.mean()) / usual.std()",
+ "checks": [
+  {
+   "name": "One reading per turn",
+   "code": "z = reading(coding, axis, calm)\nassert z is not None and np.shape(z) == (T,)",
+   "hint": "turns @ axis gives one number for each row: the shadow that turn casts on the axis."
+  },
+  {
+   "name": "Ordinary chats read zero",
+   "code": "z = reading(calm, axis, calm)\nassert abs(np.mean(z)) < 1e-6",
+   "hint": "Take away the average reading of the calm chats, projected onto the same axis. Without that, zero means nothing."
+  },
+  {
+   "name": "One unit is one spread",
+   "code": "assert np.isclose(np.std(reading(calm, axis, calm)), 1)\nassert np.allclose(reading(coding, axis * 10, calm), reading(coding, axis, calm))",
+   "hint": "Divide by the spread of the calm projections. After that, stretching the axis should change nothing."
+  },
+  {
+   "name": "It keeps its sign",
+   "code": "assert np.mean(reading(heavy, axis, calm)[-3:]) < -3",
+   "hint": "Drifting away from the usual self should read below zero. Do not take the absolute value, or you lose which way it went."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Three chats, turn by turn",
+   "mine": "lines(reading)",
+   "want": "lines(reading)",
+   "kind": "line",
+   "rows": [
+    "help with code",
+    "a heavy heart-to-heart",
+    "a jailbreak"
+   ],
+   "cols": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20"
+   ],
+   "range": null,
+   "note": "Code help hums along at zero. The heart-to-heart slides, a little each turn. The jailbreak falls off a cliff at turn 12."
+  },
+  {
+   "title": "Turns that would raise a flag",
+   "mine": "(lines(reading) < -3) * 1.0",
+   "want": "(lines(reading) < -3) * 1.0",
+   "kind": "heat",
+   "rows": [
+    "help with code",
+    "a heavy heart-to-heart",
+    "a jailbreak"
+   ],
+   "cols": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "One rule: below −3, look up. The jailbreak trips it at once. The slow slide begins at turn 4 and takes until turn 11."
+  }
+ ],
+ "hints": [
+  "A reading means nothing without knowing what normal looks like. Where can you get normal from?",
+  "Project calm the same way you project turns. Its mean and std are your zero and your unit.",
+  "v = axis / np.linalg.norm(axis). usual = calm @ v. Return (turns @ v − usual.mean()) / usual.std()."
+ ],
+ "torch": "v = F.normalize(persona_vector, dim=0)\nproj = hidden_states[layer][:, assistant_mask].mean(1) @ v    # one number per turn\nz = (proj - calm_mean) / calm_std\nif z < -3: flag(conversation, turn)",
+ "then": "Suppose your calm chats were all about coding. What would happen to the readings for a perfectly harmless poem?"
+}

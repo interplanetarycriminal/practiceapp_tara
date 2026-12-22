@@ -30,7 +30,7 @@
     pink: '#f3b3c3', peach: '#f8c8a0', orange: '#f2995a', butter: '#f7e3a0', mint: '#b9e3cc',
     green: '#7db58a', sky: '#a9c9ef', lav: '#c8b8ea', ink: '#2a2934', chalk: '#fdfaf0', red: '#e8747c', teal: '#7cc6c0'
   };
-  var HAND = "'Comic Neue','Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive";
+  var HAND = "'Patrick Hand','Comic Neue','Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive";
   var MONO = "ui-monospace,'SF Mono',Menlo,Consolas,monospace";
 
   /* ------------------------------------------------------------ paper */
@@ -532,9 +532,12 @@
   var ENGINE_SRC = '';
   try { ENGINE_SRC = (document.currentScript && document.currentScript.src) || ''; } catch (e) {}
   var SITE = ENGINE_SRC ? new URL('../', ENGINE_SRC).href : null;     // engine.js lives in intuition/
+  /* the films' own handwriting, the same on every computer (SIL Open Font License, Patrick Wagesreiter) */
+  if (SITE && window.FontFace && document.fonts) new FontFace('Patrick Hand', 'url(' + SITE + 'src/brand/fonts/patrick-hand-latin-400-normal.woff2)', { weight: '400 700' }).load().then(function (f) { document.fonts.add(f); }, function () {});
   function inViewer() { try { return window.top !== window.self && window.top.TARA_SHELL === 'v2'; } catch (e) { return false; } }
   var VIEWER = inViewer();
   var barReady = (function () {
+    if (window.IFILM_LIB) return Promise.resolve(null);   // the idea player only wants the drawing
     if (window.TaraBar) return Promise.resolve(window.TaraBar);
     if (!SITE || !document.head || !window.Promise) return { then: function (f) { f(null); } };
     function load(tag, attrs) {
@@ -640,7 +643,7 @@
     var ch = cfg.chapters, total = 0; ch.forEach(function (c) { total = Math.max(total, c.start + c.dur); });
     scr.max = total;
     ch.forEach(function (c, i) { var d = el('i', { title: c.name }); d.onclick = function () { seek(c.start + .01); }; dots.appendChild(d); });
-    var links = $('.links'); (cfg.links || []).forEach(function (l) { var a = el('a', { href: l.href }); a.textContent = l.label; links.appendChild(a); });
+    var links = $('.links'); (cfg.links || []).forEach(function (l) { var a = el('a', { href: l.href }); if (VIEWER && /index\.html#/.test(l.href)) a.target = '_top'; a.textContent = l.label; links.appendChild(a); });
     var audio = new Audio(), W = 0, H = 0, dpr = 1, t = 0, playing = true, mode = 'film', last = 0, cur = -1, tier = getTier(), coda = cfg.coda, codaT = 0;
     var api = { audio: audio, P: P, get W() { return W; }, get H() { return H; }, seek: seek, root: root, bar: null };
     var BAR = null;     // the TARA bar, once it has loaded: it owns the tier control and the keys 1/2/3
@@ -743,7 +746,7 @@
   }
 
   window.IFilm = {
-    play: play, P: P, HAND: HAND, MONO: MONO, rng: rng, clamp: clamp, lerp: lerp, ease: ease, ramp: ramp,
+    play: play, Audio: Audio, P: P, HAND: HAND, MONO: MONO, rng: rng, clamp: clamp, lerp: lerp, ease: ease, ramp: ramp,
     paper: paper, blob: blob, tape: tape, fillPaper: fillPaper, tornRect: tornRect, tornCircle: tornCircle, grain: grain,
     hand: hand, textW: textW, note: note, sky: sky, stars: stars, moon: moon, glow: glow, lantern: lantern, person: person, stick: stick, stickPoses: POSE_NAMES, spring: spring, anticip: anticip,
     cat: cat, plane: plane, arrow: arrow, egg: egg, gameboy: gameboy, vignette: vignette, cornerFlip: cornerFlip, camera: camera

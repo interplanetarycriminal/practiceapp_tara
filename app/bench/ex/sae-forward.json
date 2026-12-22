@@ -1,0 +1,90 @@
+{
+ "id": "sae-forward",
+ "idea": "sparse-autoencoder",
+ "also": [
+  "l1-penalty",
+  "sae-latent"
+ ],
+ "week": 4,
+ "section": "[1.5.4]",
+ "minutes": 5,
+ "title": "Unmix the smoothie into ingredients",
+ "brief": {
+  "1": "A model's activation is a smoothie. Guess a short list of ingredients, blend them again, and see how close you got. Every ingredient you name costs a little, so the list stays short.",
+  "2": "Encode with a relu into many latents, decode as a weighted sum of directions. The loss is the squared rebuilding error plus a fee on how much the latents light up.",
+  "3": "a = ReLU((x − b_dec)W_enc + b_enc), x̂ = aW_dec + b_dec, L = mean‖x − x̂‖² + λ·mean‖a‖₁. The L1 term buys sparsity and pays for it with shrinkage."
+ },
+ "why": "How researchers pulled millions of readable features out of large language models.",
+ "setup": "_rng = np.random.default_rng(44)\nW_dec = _rng.normal(size=(10, 7))\nW_dec = W_dec / np.linalg.norm(W_dec, axis=1, keepdims=True)\nfor _ in range(300):\n    _g = W_dec @ W_dec.T - np.eye(10)\n    W_dec = W_dec - .1 * _g @ W_dec\n    W_dec = W_dec / np.linalg.norm(W_dec, axis=1, keepdims=True)\nW_enc = W_dec.T.copy()\nb_dec = np.round(_rng.normal(size=7) * .3, 1)\nb_enc = np.full(10, -.45)\n_recipe = np.zeros((8, 10))\nfor _i, (_p, _q) in enumerate([(0, None), (3, None), (3, 7), (1, None), (5, 1), (9, None), (2, 6), (8, None)]):\n    _recipe[_i, _p] = 1.6\n    if _q is not None:\n        _recipe[_i, _q] = 1.3\nx = _recipe @ W_dec + b_dec\nsae_args = (W_enc, b_enc, W_dec, b_dec)",
+ "starter": "def sae(x, W_enc, b_enc, W_dec, b_dec, fee=0.1):\n    # x: [example, d]   W_enc: [d, latents]   W_dec: [latents, d]\n    latents = ...          # [example, latents], never below zero. take b_dec off x first\n    rebuilt = ...          # [example, d]\n    miss = ...             # squared error, summed over d, averaged over examples\n    price = ...            # sum of |latents|, averaged over examples\n    loss = miss + fee * price\n    return latents, rebuilt, loss\n",
+ "solution": "def sae(x, W_enc, b_enc, W_dec, b_dec, fee=0.1):\n    latents = np.maximum((x - b_dec) @ W_enc + b_enc, 0)\n    rebuilt = latents @ W_dec + b_dec\n    miss = ((x - rebuilt) ** 2).sum(-1).mean()\n    price = np.abs(latents).sum(-1).mean()\n    loss = miss + fee * price\n    return latents, rebuilt, loss\n",
+ "checks": [
+  {
+   "name": "a short list",
+   "code": "a, r, l = sae(x, *sae_args)\nassert a.shape == (8, 10) and a.min() >= 0\nassert (a > 0).mean() < .4",
+   "hint": "Most latents should be exactly zero. relu comes last, after b_enc."
+  },
+  {
+   "name": "blended back",
+   "code": "a, r, l = sae(x, *sae_args)\nnp.testing.assert_allclose(r, a @ W_dec + b_dec)\nassert ((r - x) ** 2).mean() < .1",
+   "hint": "rebuilt is latents @ W_dec, plus the b_dec you took off at the start."
+  },
+  {
+   "name": "the loss adds up",
+   "code": "np.testing.assert_allclose(sae(x, *sae_args)[2], ref.sae(x, *sae_args)[2])",
+   "hint": "Sum over the last axis first, then average over the examples. For both terms."
+  },
+  {
+   "name": "naming things costs",
+   "code": "a, r, l0 = sae(x, *sae_args, fee=0.)\na, r, l1 = sae(x, *sae_args, fee=1.)\nnp.testing.assert_allclose(l1 - l0, a.sum(-1).mean())",
+   "hint": "fee multiplies the total size of the latents."
+  }
+ ],
+ "shows": [
+  {
+   "title": "the smoothies",
+   "given": "x",
+   "kind": "heat",
+   "note": "Eight activations, seven numbers each. Nothing here has a name.",
+   "range": [
+    -2.5,
+    2.5
+   ],
+   "rows": null,
+   "cols": null
+  },
+  {
+   "title": "your ingredients",
+   "mine": "sae(x, *sae_args)[0]",
+   "want": "sae(x, *sae_args)[0]",
+   "kind": "heat",
+   "note": "One or two bright cells per row. Rows 1 and 2 share latent 3.",
+   "range": [
+    0,
+    1.4
+   ],
+   "rows": null,
+   "cols": null
+  },
+  {
+   "title": "blended again",
+   "mine": "sae(x, *sae_args)[1]",
+   "want": "sae(x, *sae_args)[1]",
+   "kind": "heat",
+   "note": "Close to the smoothies, slightly pale. That is shrinkage.",
+   "range": [
+    -2.5,
+    2.5
+   ],
+   "rows": null,
+   "cols": null
+  }
+ ],
+ "hints": [
+  "Encode, decode, then two averages. Take b_dec off first and put it back at the end.",
+  "latents = np.maximum((x - b_dec) @ W_enc + b_enc, 0) and rebuilt = latents @ W_dec + b_dec.",
+  "miss = ((x - rebuilt) ** 2).sum(-1).mean(), price = np.abs(latents).sum(-1).mean()."
+ ],
+ "torch": "a = torch.relu((x - b_dec) @ W_enc + b_enc)\nx_hat = a @ W_dec + b_dec\nloss = (x - x_hat).pow(2).sum(-1).mean() + fee * a.abs().sum(-1).mean()",
+ "then": "Raise b_enc to zero. Do you get more ingredients or fewer, and is the blend any closer?"
+}

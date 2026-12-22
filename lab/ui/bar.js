@@ -1,14 +1,13 @@
 /* lab/ui/bar.js: the Lab under the TARA bar (shared/tara-bar.js). A classic script, loaded right after
    the Lab's header so the bar is there on first paint.
-   - The bar: lockup, tabs (Lab current), "TARA" up (to the shell's Lab tab in V2 mode, else to Today),
-     the title, the tier control (and the lamp in V2 mode). It scrolls away; the Lab's own row of tabs
+   - The bar: lockup, the five places (Lab current), the way back (to the idea the Lab was opened from,
+     else to the path), the title, the depth control and the lamp. It scrolls away; the Lab's own row of tabs
      (Today, Tools, Results, Missions, About) is the sticky part, with the model button (on a phone the
      model button rides in the bar instead, so the Lab's five tabs fit one row).
    - The reading layer (vendor/tara-layer.js) keeps its glossary, its tiered copy, its popovers and its
      review queue, but nothing of it floats over the page: its control and its pill go (the tier is the
      bar's one control) and a Review button in flow opens the layer's own review panel: in the Lab's
-     sticky row on a wide screen, at the end of the page on a phone. For V1 visitors the pill's links
-     (Plan, Map) come along beside it. The layer and the bar stay on one tier (the layer's tara:tier
+     sticky row on a wide screen, at the end of the page on a phone. The layer and the bar stay on one tier (the layer's tara:tier
      event reaches the bar; the bar calls TARA.setTier).
    Without the bar (the script failed to load) the Lab's own header and the floating layer stay as they
    were. */
@@ -16,12 +15,12 @@
   'use strict';
   var TB = window.TaraBar;
   if (!TB) return;
-  var shellV2 = TB.isV2();
   var back = document.querySelector('.bar .back');     // the Lab's own back link (hidden under the bar)
 
+  /* opened from an idea (?from=idea/<id>) the bar itself puts the way back to it here; otherwise: the path */
   var B = TB.mount({
     tab: 'lab', title: 'The Lab', titleHref: '#today', slim: false,
-    up: { href: TB.shellHref(shellV2 ? '#lab' : '#today'), label: 'TARA', title: shellV2 ? 'Back to the Lab tab in TARA' : 'Back to the TARA app' }
+    up: { href: TB.appHref('#path'), label: 'Path', title: 'Back to your path' }
   });
   if (B.mode !== 'full') {            // inside the shell's viewer: no bar, no back link
     if (back) back.hidden = true;
@@ -30,13 +29,9 @@
   var bar = B.el, sub = document.querySelector('header.bar');
   if (sub && bar.nextSibling !== sub && sub.parentNode) sub.parentNode.insertBefore(bar, sub);
 
-  /* the reading layer's way in, in flow: Review (with its count), and for V1 visitors the layer's Plan
-     and Map links (filled in once the layer is up) */
+  /* the reading layer's way in, in flow: Review (with its count) */
   var read = document.createElement('div');
   read.className = 'lab-read';
-  var links = document.createElement('span');
-  links.className = 'lab-readlinks';
-  read.appendChild(links);
   var rev = document.createElement('button');
   rev.type = 'button';
   rev.className = 'lab-review';
@@ -114,11 +109,6 @@
         st.setAttribute('data-tara-bar', '');
         st.textContent = LAYER_CSS;
         sh.appendChild(st);
-        /* V1 visitors keep the pill's links (Plan, Map ...), here in flow; V2's tabs already have them */
-        if (!shellV2) {
-          var as = sh.querySelectorAll('.pill a');
-          for (var i = 0; i < as.length; i++) { var a = as[i].cloneNode(true); a.className = 'lab-readlink'; links.appendChild(a); }
-        }
         rev.hidden = false;
         paintCount();
         paintOpen();

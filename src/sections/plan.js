@@ -1,7 +1,7 @@
 /* ==========================================================================
    sections/plan.js — the master plan (tara-plan.current.html) in a frame.
    Routes: #plan, #plan/<anchor>  where anchor is one of
-   now sprint loop calendar retention demos capstone risk failure  (SPEC §7)
+   loop calendar retention capstone risk failure
    and #plan/week-N, which picks week N in the plan's week picker and opens
    its row, for any week, earlier or later than the current one.
    ========================================================================== */
@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   var SEC = 'plan';
-  var ANCHORS = ['now', 'sprint', 'loop', 'calendar', 'retention', 'demos', 'capstone', 'risk', 'failure'];
+  var ANCHORS = ['loop', 'calendar', 'retention', 'capstone', 'risk', 'failure'];
 
   function fk() { return window.__TARA_FK; }
 
@@ -29,14 +29,10 @@
     return n >= 0 && n <= 14 ? n : null;
   }
 
-  /* V2: the plan sits under the app's own bar. Below 720px its two sticky bars
-     (135px and 38px) scroll away with the page instead of covering a third of
-     the phone, and its "What to do right now" card is gone at every width: Today
-     says what to do now, and on a rest day the card disagreed with it. V1 keeps
-     the plan exactly as it was. */
+  /* The page sits under a bar already. Below 720px its own sticky bars scroll away
+     with it instead of covering a third of the phone. */
   var V2 = window.TARA_SHELL === 'v2';
   var V2_CSS =
-    '#now,nav.sections a[href="#now"]{display:none!important}' +
     '@media (max-width:719.98px){header.top,nav.sections{position:static!important}}';
   function narrowV2(w) {
     try { return V2 && w.innerWidth < 720; } catch (e) { return false; }
@@ -80,9 +76,9 @@
 
   function mount(el, route) {
     var K = fk();
-    var parts = K.scaffold(el, { backHash: '#today', backLabel: '← Today', opener: true });
+    var parts = K.scaffold(el, { backHash: '#library', backLabel: '← Library', opener: true });
     K.showIndex(parts, false);
-    parts.name.textContent = 'Fourteen Saturdays — the plan';
+    parts.name.textContent = 'The fourteen weeks';
     var r = parse(route);
     return K.show(parts.host, 'plan', function () {
       return K.composeSimple('plan', 'tier:plan', V2 ? { css: V2_CSS } : undefined);
@@ -99,15 +95,14 @@
     var K = fk();
     var rows = [];
     ANCHORS.forEach(function (a, i) {
-      if (V2 && a === 'now') return; /* hidden in V2 (V2_CSS) */
       var s = K.score(q, { id: a, title: a });
-      if (s) rows.push({ title: a.charAt(0).toUpperCase() + a.slice(1), sub: 'Plan', hash: '#plan/' + a, score: s, _o: i });
+      if (s) rows.push({ title: a.charAt(0).toUpperCase() + a.slice(1), sub: 'The fourteen weeks', hash: '#plan/' + a, score: s, _o: i });
     });
     for (var n = 0; n <= 14; n++) {
       var s = K.score(q, { id: 'week-' + n, title: 'Week ' + n });
-      if (s) rows.push({ title: 'Week ' + n + ' in the plan', sub: 'Plan · its checklist, pack, demo, drill and film', hash: '#plan/week-' + n, score: s, _o: ANCHORS.length + n });
+      if (s) rows.push({ title: 'Week ' + n, sub: 'The fourteen weeks · its checklist, pack, demo, drill and film', hash: '#plan/week-' + n, score: s, _o: ANCHORS.length + n });
     }
-    return K.docSearch('plan', q, '#plan/', 'Plan', cache).then(function (more) {
+    return K.docSearch('plan', q, '#plan/', 'The fourteen weeks', cache).then(function (more) {
       return K.cap(rows.concat(more), 8);
     });
   }
@@ -116,7 +111,7 @@
 
   APP.registerSection({
     id: SEC,
-    title: 'Plan',
+    title: 'The fourteen weeks',
     navOrder: 20,
     mount: mount,
     search: search,

@@ -1,0 +1,122 @@
+{
+ "id": "honest-score",
+ "idea": "eval-task",
+ "also": [
+  "scorer"
+ ],
+ "week": 8,
+ "section": "[3.3]",
+ "minutes": 5,
+ "title": "How sure is that score?",
+ "brief": {
+  "1": "7 out of 10 and 700 out of 1000 are both 70%, but only one is worth betting on. Put a fence around each score that shows how far off it could be.",
+  "2": "Turn a count of right answers into a range that probably holds the true rate. Two models only differ for sure when there are enough questions to pull their ranges apart.",
+  "3": "Wilson score interval: invert the z-test for a proportion. Unlike p ± z·√(p(1−p)/n), it stays inside [0, 1] and still has width at 0% and 100%."
+ },
+ "why": "Belongs beside every accuracy you report, and decides how many questions your eval needs.",
+ "setup": "import numpy as np\nNS = [10, 20, 40, 80, 160, 320, 640, 1280]\ndef funnel(interval, p=0.7):\n    lo_hi = np.array([interval(round(p * n), n) for n in NS], float)\n    return np.array([lo_hi[:, 1], [round(p * n) / n for n in NS], lo_hi[:, 0]])\ndef strips(interval):\n    marks = np.linspace(0.40, 0.90, 26)\n    rows = []\n    for n in (50, 1000):\n        for p in (0.62, 0.70):\n            lo, hi = interval(round(p * n), n)\n            rows.append(((marks >= lo) & (marks <= hi)) * 1.0)\n    return np.array(rows)",
+ "starter": "def interval(k, n, z=1.96):\n    # k right answers out of n; z = 1.96 gives a 95% range\n    # with p = k / n and w = z*z / n, the fence is\n    #   middle = (p + w/2) / (1 + w)\n    #   reach  = z * sqrt(p*(1-p)/n + w/(4*n)) / (1 + w)\n    # return (low, high)\n    ...",
+ "solution": "def interval(k, n, z=1.96):\n    p = k / n\n    w = z * z / n\n    middle = (p + w / 2) / (1 + w)\n    reach = z * np.sqrt(p * (1 - p) / n + w / (4 * n)) / (1 + w)\n    return middle - reach, middle + reach",
+ "checks": [
+  {
+   "name": "The score is inside",
+   "code": "lo, hi = interval(7, 10)\nassert lo < 0.7 < hi",
+   "hint": "Return two numbers, low then high: middle minus reach, middle plus reach."
+  },
+  {
+   "name": "More questions, tighter fence",
+   "code": "w = [interval(int(0.7 * n), n)[1] - interval(int(0.7 * n), n)[0] for n in (10, 100, 1000)]\nassert w[0] > w[1] > w[2]\nassert 2.5 < w[1] / w[2] < 3.8",
+   "hint": "Ten times the questions should make the fence about three times narrower. That comes from the square root around the part divided by n."
+  },
+  {
+   "name": "Perfect is never certain",
+   "code": "lo, hi = interval(10, 10)\nassert 0.6 < lo < 0.8 and hi <= 1 + 1e-9\nlo, hi = interval(0, 10)\nassert lo >= -1e-9 and 0.2 < hi < 0.4",
+   "hint": "10 out of 10 does not prove 100%. The simple p ± z × sqrt(p(1−p)/n) has no width there. The two w terms are what fix it."
+  },
+  {
+   "name": "It matches the table",
+   "code": "assert np.allclose(interval(7, 10), (0.3968, 0.8922), atol=5e-4)\nassert np.allclose(interval(700, 1000), (0.6709, 0.7276), atol=5e-4)",
+   "hint": "Check the brackets: both middle and reach are divided by (1 + w), and p × (1 − p) is divided by n inside the root."
+  }
+ ],
+ "shows": [
+  {
+   "title": "70% right, with more and more questions",
+   "mine": "funnel(interval)",
+   "want": "funnel(interval)",
+   "kind": "line",
+   "rows": [
+    "high",
+    "score",
+    "low"
+   ],
+   "cols": [
+    "10",
+    "20",
+    "40",
+    "80",
+    "160",
+    "320",
+    "640",
+    "1280"
+   ],
+   "range": [
+    0.3,
+    1
+   ],
+   "note": "The score never moves. The fence closes in like a funnel. At 10 questions it covers anything from 40% to 89%."
+  },
+  {
+   "title": "Is model B better than model A?",
+   "mine": "strips(interval)",
+   "want": "strips(interval)",
+   "kind": "heat",
+   "rows": [
+    "A, 50 questions",
+    "B, 50 questions",
+    "A, 1000 questions",
+    "B, 1000 questions"
+   ],
+   "cols": [
+    "40%",
+    "42%",
+    "44%",
+    "46%",
+    "48%",
+    "50%",
+    "52%",
+    "54%",
+    "56%",
+    "58%",
+    "60%",
+    "62%",
+    "64%",
+    "66%",
+    "68%",
+    "70%",
+    "72%",
+    "74%",
+    "76%",
+    "78%",
+    "80%",
+    "82%",
+    "84%",
+    "86%",
+    "88%",
+    "90%"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "62% against 70%, twice. With 50 questions the bars lie on top of each other. With 1000 there is daylight between them."
+  }
+ ],
+ "hints": [
+  "Work out p and w first. Everything else is made of those, z and n.",
+  "middle is p pulled slightly towards a half. reach is the half-width. Each is divided by (1 + w).",
+  "Type the two lines from the comment using np.sqrt, then return middle − reach, middle + reach."
+ ],
+ "torch": "from statsmodels.stats.proportion import proportion_confint\nlow, high = proportion_confint(k, n, method=\"wilson\")\n# Inspect reports stderr() beside accuracy(); this is the version that behaves near 0 and 1",
+ "then": "How many questions would you need before 62% and 65% come apart?"
+}

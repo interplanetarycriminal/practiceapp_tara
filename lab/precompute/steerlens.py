@@ -10,7 +10,7 @@ everything the later layers do with the push.
 Output (in --out, normally lab/data): steer/L{ll}.bin = uint16 tokens [3072, 2, 12] (sign 0 = pushed up, 1 = pushed
 down), float16 rise in log-probability [3072, 2, 12], float16 KL [3072, 2]. Settings go into stats.json under "steer".
 
-    python steerlens.py --lock Z:/tara-lab/gpulock.py
+    python steerlens.py --lock tara-lab/gpulock.py
 """
 import argparse
 import json

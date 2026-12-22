@@ -1,9 +1,10 @@
-/* src/shell/shell.js — defines window.APP: payloads, tier, router, frames,
-   sections, tabs. V1's shell (SPEC §6, §6.1, §7), evolved for V2 (src/V2-CONTRACT.md):
-   five tabs instead of nine nav items, the V2 routes (#today, #weeks, #practice,
-   #library, #lab, #view/<path>) with route.params.rest, ?today=YYYY-MM-DD,
-   APP.v2now, APP.viewHref, APP.onBoot. Every V1 route and redirect is unchanged.
-   window.TARA belongs to the reading layer (SPEC §1). Nothing here touches it. */
+/* src/shell/shell.js: the library's shell (library.html). One document that shows the long
+   reading: payloads from assets/*.gz decoded in the browser and shown as srcdoc frames, a hash
+   router (#week-05, #cases/lora, #demo/<slug>, #map, #plan, #sprint, #drill/<slug>, #manual,
+   #view/<path>, #library), the depth control, and the links to and from the app around it.
+   Embedded (library.html?embed=1 inside index.html) it shows only the reading and talks to the
+   app by postMessage; the protocol is in docs/ARCHITECTURE.md.
+*/
 
 'use strict';
 
@@ -43,7 +44,7 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* privat
 APP._ls = { get: lsGet, set: lsSet };
 
 /* ================================================================= payloads */
-/* SPEC §4, plus one thing V2's copy adds (V1's copy, in build-site.js, is unchanged):
+/* SPEC §4, plus one thing V2's copy adds:
    when a payload file named by window.__MANIFEST is gone (a deploy gave it a new
    content-hashed name while this page was open, or a build left next.html behind),
    the manifest is read again once from V1's document and the key retried once. */
@@ -178,6 +179,7 @@ APP.setTier = function (n, opts) {
   fanOutTier(n);
 
   try { window.dispatchEvent(new CustomEvent('tara:tier', { detail: { tier: n } })); } catch (e) {}
+  if (changed && APP.tell) APP.tell({ type: 'tara:tier', n: n });
   for (var i = 0; i < tierListeners.length; i++) {
     try { tierListeners[i](n); } catch (e) { console.warn('onTierChange listener failed', e); }
   }
@@ -368,40 +370,30 @@ APP.frames.onLoad = function (fn) {
    to build. The order is the order search groups render in; it never re-sorts
    (SPEC rule 1). `tab` is the V2 tab the section lives under. */
 var NAV = [
-  { id: 'today',    title: 'Today',    navOrder: 0,  hash: 'today',    tab: 'today' },
-  { id: 'weeks',    title: 'Weeks',    navOrder: 1,  hash: 'weeks',    tab: 'weeks' },
-  { id: 'practice', title: 'Practice', navOrder: 2,  hash: 'practice', tab: 'practice' },
-  { id: 'drill',    title: 'Drill',    navOrder: 3,  hash: 'drill',    tab: 'practice' },
-  { id: 'library',  title: 'Library',  navOrder: 4,  hash: 'library',  tab: 'library' },
-  { id: 'plan',     title: 'Plan',     navOrder: 5,  hash: 'plan',     tab: 'library' },
-  { id: 'packs',    title: 'Packs',    navOrder: 6,  hash: 'packs',    tab: 'library' },
-  { id: 'demos',    title: 'Demos',    navOrder: 7,  hash: 'demos',    tab: 'library' },
-  { id: 'map',      title: 'Map',      navOrder: 8,  hash: 'map',      tab: 'library' },
-  { id: 'cases',    title: 'Cases',    navOrder: 9,  hash: 'cases',    tab: 'library' },
-  { id: 'sprint',   title: 'Sprint',   navOrder: 10, hash: 'sprint',   tab: 'library' },
-  { id: 'manual',   title: 'Manual',   navOrder: 11, hash: 'manual',   tab: 'library' },
-  { id: 'view',     title: 'Viewer',   navOrder: 12, hash: 'library',  tab: 'library' },
-  { id: 'lab',      title: 'Lab',      navOrder: 13, hash: 'lab',      tab: 'lab' }
+  { id: 'library',  title: 'Library',      navOrder: 0, hash: 'library',  tab: 'library' },
+  { id: 'packs',    title: 'Study packs',  navOrder: 1, hash: 'packs',    tab: 'library' },
+  { id: 'demos',    title: 'Demos',        navOrder: 2, hash: 'demos',    tab: 'library' },
+  { id: 'cases',    title: 'Cases',        navOrder: 3, hash: 'cases',    tab: 'library' },
+  { id: 'map',      title: 'Concept map',  navOrder: 4, hash: 'map',      tab: 'library' },
+  { id: 'plan',     title: 'The fourteen weeks', navOrder: 5, hash: 'plan', tab: 'library' },
+  { id: 'sprint',   title: 'Sprint',       navOrder: 6, hash: 'sprint',   tab: 'library' },
+  { id: 'drill',    title: 'Drill',        navOrder: 7, hash: 'drill',    tab: 'library' },
+  { id: 'manual',   title: 'How to use this library', navOrder: 8, hash: 'manual', tab: 'library' },
+  { id: 'view',     title: 'Viewer',       navOrder: 9, hash: 'library',  tab: 'library' }
 ];
 APP.NAV = NAV;
 
-/* The five tabs, in their one order. */
-var TABS = [
-  { id: 'today',    title: 'Today',    hash: 'today' },
-  { id: 'weeks',    title: 'Weeks',    hash: 'weeks' },
-  { id: 'practice', title: 'Practice', hash: 'practice' },
-  { id: 'library',  title: 'Library',  hash: 'library' },
-  { id: 'lab',      title: 'Lab',      hash: 'lab' }
-];
+/* One tab: everything here is the library. */
+var TABS = [{ id: 'library', title: 'Library', hash: 'library' }];
 APP.TABS = TABS;
 APP.tabOf = function (sectionId) {
   for (var i = 0; i < NAV.length; i++) if (NAV[i].id === sectionId) return NAV[i].tab;
-  return 'today';
+  return 'library';
 };
 
 /* Sections new in V2 get route.params.rest (the decoded remainder after the
    first "/") and parse it themselves. */
-var V2_SECTIONS = { today: 1, weeks: 1, practice: 1, library: 1, lab: 1, view: 1 };
+var V2_SECTIONS = { library: 1, view: 1 };
 APP.navOrder = function (id) {
   for (var i = 0; i < NAV.length; i++) if (NAV[i].id === id) return NAV[i].navOrder;
   return 99;
@@ -489,9 +481,45 @@ async function resolveBare(tok) {
   return null;
 }
 
+/* Addresses that belong to the app around the library (index.html), not to this
+   document: its own routes, and the older calendar pages that became the path. */
+var APP_ROUTES = /^(path|to|idea|recall|build|read)(\/|$)/;
+function appRouteOf(h) {
+  var m;
+  if (APP_ROUTES.test(h)) return h;
+  if (/^today$|^weeks$/.test(h)) return 'path';
+  if ((m = /^(?:weeks\/|today\/w(?:eek)?-?)0*(\d{1,2})/i.exec(h))) return 'path/w' + m[1];
+  if (/^practice(\/|$)/.test(h)) return 'recall';
+  if (/^lab(\/|$)/.test(h)) return 'lab';
+  return null;
+}
+APP.appRouteOf = appRouteOf;
+
+/* Embedded (library.html?embed=1 in a frame of this site): the app around it. */
+APP.embedded = document.documentElement.hasAttribute('data-embed');
+APP.host = function () {
+  if (!APP.embedded || window.parent === window) return null;
+  try { void window.parent.location.pathname; return window.parent; } catch (e) { return null; }
+};
+/* Hand over to the app: its own route, or the Lab, which takes the whole window. */
+APP.leave = function (route) {
+  var w = APP.host();
+  if (route === 'lab' || /^lab\//.test(route)) {
+    try { (w ? window.top : window).location.href = new URL('lab/index.html', document.baseURI).href; } catch (e) { window.location.href = 'lab/index.html'; }
+    return;
+  }
+  if (w) { w.location.hash = '#' + route; return; }
+  window.location.href = 'index.html#' + route;
+};
+/* Tell the app around the library something: {type:'tara:...'}. */
+APP.tell = function (msg) {
+  var w = APP.host();
+  if (w) { try { w.postMessage(msg, location.origin); } catch (e) {} }
+};
+
 async function normalizeHash(raw) {
   var h = stripHash(raw);
-  if (!h) return 'today';
+  if (!h) return 'library';
 
   /* old conventions -> canonical (SPEC §7) */
   var m;
@@ -502,10 +530,6 @@ async function normalizeHash(raw) {
   var parts = h.split('/');
   var head = parts[0];
   var tail = parts.slice(1).join('/');
-
-  /* V2: Today shows the next Saturday only; any other week is a Weeks page.
-     #today/week-NN (V1's week strip, also week-N and wN) -> #weeks/N. */
-  if (head === 'today' && (m = /^w(?:eek)?-?(\d{1,2})$/i.exec(tail))) return 'weeks/' + Number(m[1]);
 
   /* canonical multi-part forms pass straight through */
   if (SECTION_NAMES[head] === 1) return h;
@@ -538,7 +562,7 @@ async function normalizeHash(raw) {
     var hit = await resolveBare(h);
     if (hit) return hit;
   }
-  return 'today';
+  return 'library';
 }
 APP.normalizeHash = normalizeHash;
 
@@ -546,7 +570,7 @@ function parseRoute(h) {
   var parts = h.split('/');
   var head = parts[0];
   var rest = parts.slice(1).join('/');
-  var r = { section: 'today', params: {}, raw: h };
+  var r = { section: 'library', params: {}, raw: h };
 
   if (head === 'search') { r.section = 'search'; r.params.q = decodeURIComponent(rest || ''); return r; }
   if (head === 'demo') { r.section = 'demos'; r.params.slug = rest; return r; }
@@ -596,7 +620,9 @@ APP.onRoute = function (cb) {
 var navLock = false;
 var replacing = false;
 APP.navigate = function (hash, opts) {
-  var h = stripHash(hash) || 'today';
+  var h = stripHash(hash) || 'library';
+  var away = appRouteOf(h);
+  if (away) { APP.leave(away); return; }
   var target = '#' + h;
   if (location.hash === target) { handleHash(); return; }
   if (opts && opts.replace) { replacing = true; history.replaceState(null, '', target); handleHash(); }
@@ -657,7 +683,7 @@ APP.entry = function () { return { i: _entry.i, from: _entry.from, fromI: _entry
 APP.backTo = function (fallback, extra) {
   var n = _entry.from != null && _entry.fromI > 0 ? _entry.i - _entry.fromI : 0;
   if (n > 0) { history.go(-(n + (extra > 0 ? extra : 0))); return; }
-  APP.navigate(fallback || 'today', { replace: true });
+  APP.navigate(fallback || 'library', { replace: true });
 };
 /* history.replaceState that keeps this entry's v2 stamps (for code that moves the
    hash in place: the viewer, the decks, the search panel). */
@@ -672,9 +698,11 @@ var routeSeq = 0;
 async function handleHash() {
   var seq = ++routeSeq;
   var raw = stripHash(location.hash);
+  var away = appRouteOf(raw);
+  if (away) { APP.leave(away); if (APP._route) return; raw = ''; }
   var h;
   try { h = await normalizeHash(raw); }
-  catch (e) { console.warn('normalizeHash failed', e); h = 'today'; }
+  catch (e) { console.warn('normalizeHash failed', e); h = 'library'; }
   if (seq !== routeSeq) return;
 
   if (h !== raw) {
@@ -688,7 +716,7 @@ async function handleHash() {
   if (r.section === 'search') {
     /* an entry of the section on screen (closing the panel puts its hash back) */
     var cur = APP._route;
-    stampEntry({ section: cur ? cur.section : 'today', raw: cur ? cur.raw : 'today' });
+    stampEntry({ section: cur ? cur.section : 'library', raw: cur ? cur.raw : 'library' });
     if (typeof APP.openSearch === 'function') APP.openSearch(r.params.q);
     return;
   }
@@ -697,10 +725,28 @@ async function handleHash() {
   _clickInDrill = false;
   stampEntry(r);
   await showSection(r);
+  APP.announce();
   for (var i = 0; i < routeListeners.length; i++) {
     try { routeListeners[i](r); } catch (e) { console.warn('onRoute listener failed', e); }
   }
 }
+
+/* The title of what is on screen, for the document and for the app around it.
+   A section may offer titleOf(route) (a pack's name, a case's, a film's). */
+APP.titleNow = function () {
+  var r = APP._route;
+  if (!r) return 'Library';
+  var rec = sections[r.section], t = null;
+  try { t = rec && rec.def.titleOf && rec.def.titleOf(r); } catch (e) {}
+  if (t) return t;
+  var nav = NAV.filter(function (n) { return n.id === r.section; })[0];
+  return nav ? nav.title : 'Library';
+};
+APP.announce = function () {
+  var r = APP._route, t = APP.titleNow();
+  document.title = t === 'Library' ? 'The library · TARA' : t + ' · TARA';
+  APP.tell({ type: 'tara:route', hash: '#' + (r ? r.raw : 'library'), title: t });
+};
 
 var lastRaw = null;
 
@@ -906,7 +952,7 @@ function quizOwnsDigits(t) {
   if (window.TARA_SHELL !== 'v2') return false;
   try {
     var r = APP.route && APP.route();
-    if (r && (r.section === 'drill' || (r.section === 'practice' && /^mixed/.test((r.params && r.params.rest) || '')))) return true;
+    if (r && r.section === 'drill') return true;
     var q = t && t.closest ? t.closest('.tara-quiz') : null;
     if (q) return q.ownerDocument === document || q.hasAttribute('data-v2-armed');
     var qs = document.querySelectorAll('.tara-quiz');
@@ -915,61 +961,19 @@ function quizOwnsDigits(t) {
   return false;
 }
 
-/* =================================================================== today */
-/* APP.schedule() / APP.today() — SPEC §9. today.js renders; this computes. */
+/* ================================================================ schedule */
+/* Which packs, demos and films serve which week, from the schedule payload. No dates. */
 
 var _schedule = null;
 APP.schedule = function () { return _schedule; };
 
-/* ?today=YYYY-MM-DD in the page URL (before the hash) stands in for the real
-   date everywhere that asks APP.todayISO() — for trying Saturday mode, the
-   project phase or the course's end without waiting for them. */
-var DATE_OVERRIDE = (function () {
+/* The learner's own week on the path (the app keeps it as {cur, week} in localStorage
+   tara.path.v1), or null before they have started. */
+APP.weekNow = function () {
   try {
-    var m = /[?&]today=(\d{4}-\d{2}-\d{2})(?:&|$)/.exec(location.search || '');
-    if (m && !isNaN(Date.parse(m[1] + 'T00:00:00'))) return m[1];
-  } catch (e) {}
-  return null;
-})();
-APP.dateOverride = function () { return DATE_OVERRIDE; };
-
-function todayISO(d) {
-  if (!d && DATE_OVERRIDE) return DATE_OVERRIDE;
-  d = d || new Date();
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
-APP.todayISO = todayISO;
-function dayDiff(a, b) { return Math.round((Date.parse(b + 'T00:00:00') - Date.parse(a + 'T00:00:00')) / 86400000); }
-APP.dayDiff = dayDiff;
-
-/* ---------------------------------------------------------------- V2 now */
-/* One meaning of "this week": the next Saturday (today, if today is one).
-   The Saturday 1-6 days back is "just done". W12-W14 are the project phase.
-   On Mon 9 Nov 2026: target W10 (Sat 14 Nov, 5 days), justDone W9. */
-APP.v2now = function (iso) {
-  var today = iso || todayISO();
-  var weeks = (_schedule && _schedule.weeks) || [];
-  var out = { today: today, target: null, daysTo: null, isSaturday: false, justDone: null, phase: 'course' };
-  if (!weeks.length) return out;
-  for (var i = 0; i < weeks.length; i++) {
-    if (weeks[i].saturday >= today) { out.target = weeks[i]; break; }
-  }
-  for (var j = weeks.length - 1; j >= 0; j--) {
-    var back = dayDiff(weeks[j].saturday, today);
-    if (back >= 1 && back <= 6) { out.justDone = weeks[j]; break; }
-    if (back > 6) break;
-  }
-  var first = weeks[0], last = weeks[weeks.length - 1];
-  if (out.target) {
-    out.daysTo = dayDiff(today, out.target.saturday);
-    out.isSaturday = out.daysTo === 0;
-  }
-  /* W0 has no Saturday session; the course starts with its first date all the same. */
-  if (today < first.saturday) out.phase = 'before';
-  else if (!out.target) out.phase = 'after';
-  else if (out.target.n >= 12) out.phase = 'project';
-  else out.phase = 'course';
-  return out;
+    var w = (JSON.parse(lsGet('tara.path.v1')) || {}).week;
+    return w == null || !isFinite(w) ? null : Math.max(0, Math.min(14, Math.round(Number(w))));
+  } catch (e) { return null; }
 };
 
 /* ------------------------------------------------------------ V2 helpers */
@@ -987,58 +991,9 @@ APP.chapterKey = function (n) {
   return 'project';
 };
 
-var MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-var DOW3 = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-/* Kept from V1's today.js (which V2 does not bundle): "Sat 14 Nov". */
-APP.prettyDate = function (iso) {
-  if (!iso) return '';
-  var d = new Date(iso + 'T00:00:00');
-  if (isNaN(d)) return iso;
-  return DOW3[d.getDay()] + ' ' + d.getDate() + ' ' + MON3[d.getMonth()];
-};
-/* "14 Nov" */
-APP.dayMonth = function (iso) {
-  var d = new Date(iso + 'T00:00:00');
-  return isNaN(d) ? '' : d.getDate() + ' ' + MON3[d.getMonth()];
-};
-/* Kept from V1's today.js: "steering-persona-vectors" -> "Steering Persona Vectors". */
+/* "steering-persona-vectors" -> "Steering Persona Vectors". */
 APP.titleCaseSlug = function (slug) {
   return String(slug || '').replace(/-/g, ' ').replace(/\b([a-z])/g, function (m, c) { return c.toUpperCase(); });
-};
-
-APP.today = function (whenISO) {
-  var s = _schedule;
-  var today = whenISO || todayISO();
-  var out = { date: today, phase: 'gap', week: null, packSlug: null, demoSlugs: [], nextSaturday: null };
-  if (!s) return out;
-
-  if (today >= s.sprint.start && today <= s.sprint.end) {
-    out.phase = 'sprint';
-    out.dayIndex = 1 + dayDiff(s.sprint.start, today);
-    out.sprint = s.sprint;
-  }
-
-  var weeks = s.weeks || [];
-  for (var i = 0; i < weeks.length; i++) {
-    var w = weeks[i], next = weeks[i + 1];
-    if (today >= w.saturday && (!next || today < next.saturday)) {
-      if (out.phase !== 'sprint') out.phase = 'week';
-      out.week = w; out.packSlug = w.packSlug; out.demoSlugs = w.demoSlugs || [];
-      break;
-    }
-  }
-  for (var j = 0; j < weeks.length; j++) {
-    if (weeks[j].saturday >= today) { out.nextSaturday = weeks[j].saturday; out.nextWeek = weeks[j]; break; }
-  }
-  /* Before W1 (the sprint window, and the gap between) the "current" material is
-     the week that is about to start — that is what the user has to prepare. */
-  if (!out.week && out.nextWeek) {
-    out.week = out.nextWeek;
-    out.packSlug = out.nextWeek.packSlug;
-    out.demoSlugs = out.nextWeek.demoSlugs || [];
-    out.upcoming = true;
-  }
-  return out;
 };
 
 /* Which TARA weeks a pack (or a drill bank, same slug) serves, from calendar.md.
@@ -1113,6 +1068,11 @@ async function boot() {
     var n = readTier();
     if (n !== _tier) APP.setTier(n);
   });
+  /* the app around the library sends the depth straight down */
+  window.addEventListener('message', function (e) {
+    var d = e && e.origin === location.origin && e.data;
+    if (d && d.type === 'tara:tier' && Number(d.n) !== _tier) APP.setTier(d.n);
+  });
 
   try {
     _schedule = await APP.payloadJSON('schedule');
@@ -1137,7 +1097,6 @@ async function boot() {
 
   if (typeof APP._initReview === 'function') APP._initReview();
   if (typeof APP._initSearch === 'function') APP._initSearch();
-  if (typeof APP._initNowLine === 'function') APP._initNowLine();
 
   /* V2: modules that need the schedule before the first route (chrome, session,
      paths...) registered with APP.onBoot; a failing one never stops the app. */
@@ -1165,7 +1124,7 @@ APP.onBoot = function (fn) {
   bootHooks.push(fn);
 };
 
-/* Every module in the bundle is parsed before this fires, so today/search/review
+/* Every module in the bundle is parsed before this fires, so search/review
    and any section files from B and C are registered by the time boot runs. */
 setTimeout(function () {
   boot().catch(function (e) {

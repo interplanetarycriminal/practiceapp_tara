@@ -156,7 +156,7 @@ export function mount(el, meta, api) {
   }
 
   whenReady(page, life, async () => {
-    cost.textContent = engine.remote ? 'Seconds on the 3090.' : isGPU() ? 'Seconds on this graphics card.' : 'A few minutes on a processor; it can run while you read.';
+    cost.textContent = engine.remote ? 'Seconds on the graphics card.' : isGPU() ? 'Seconds on this graphics card.' : 'A few minutes on a processor; it can run while you read.';
     check.now();
     const [c, x] = await Promise.all([engine.tok(st.clean), engine.tok(st.corrupt)]);
     const a = await engine.token(st.answer), b = await engine.token(st.foil);

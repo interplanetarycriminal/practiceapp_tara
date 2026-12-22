@@ -1,0 +1,65 @@
+{
+ "id": "gelu-doorman",
+ "idea": "gelu",
+ "also": [
+  "mlp-layer"
+ ],
+ "week": 2,
+ "section": "[1.1]",
+ "minutes": 2,
+ "title": "Bend a line the way GPT-2 does",
+ "brief": {
+  "1": "A doorman lets a number through depending on how big it looks. Big ones walk in, very negative ones are turned away, and the ones near zero get in by degrees.",
+  "2": "Multiply each number by the chance that a normal random draw falls below it. That chance is given. Large inputs pass whole, very negative ones go to zero, with a soft dip in between.",
+  "3": "GELU(x) = x·Φ(x). Smooth, non-monotone just below zero, and with a gradient that does not vanish the instant x < 0, unlike ReLU."
+ },
+ "why": "The one bend inside every GPT-2 MLP. Without it, two layers would collapse into one.",
+ "setup": "import math\ndef chance_below(x):\n    \"\"\"how likely a standard normal draw is to be smaller than x\"\"\"\n    x = np.asarray(x, float)\n    return np.array([.5 * (1 + math.erf(t / math.sqrt(2))) for t in x.ravel()]).reshape(x.shape)\nxs = np.linspace(-4, 4, 81)",
+ "starter": "def gelu(x):\n    # x: any shape. chance_below(x) is given: near 0 on the far left, near 1 on the far right\n    return ...\n",
+ "solution": "def gelu(x):\n    return x * chance_below(x)\n",
+ "checks": [
+  {
+   "name": "big numbers walk through",
+   "code": "np.testing.assert_allclose(gelu(np.array([6., 9.])), [6, 9], atol=1e-6)",
+   "hint": "The chance is almost 1 out there, so x times it is x."
+  },
+  {
+   "name": "very negative ones do not",
+   "code": "np.testing.assert_allclose(gelu(np.array([-7., -9.])), 0, atol=1e-6)",
+   "hint": "The chance is almost 0 out there. Multiply, rather than add."
+  },
+  {
+   "name": "a small dip below zero",
+   "code": "y = gelu(xs)\nassert -.2 < y.min() < -.15",
+   "hint": "The lowest point is about -0.17, near x = -0.75. If yours is flat, it may be a relu."
+  }
+ ],
+ "shows": [
+  {
+   "title": "the bend, from −4 to 4",
+   "mine": "np.stack([gelu(xs), np.maximum(xs, 0)])",
+   "want": "np.stack([gelu(xs), np.maximum(xs, 0)])",
+   "kind": "line",
+   "note": "Look just left of zero: gelu dips and still has a slope. Relu is flat there.",
+   "rows": [
+    "gelu",
+    "relu, for company"
+   ],
+   "cols": [
+    "−4",
+    "−2",
+    "0",
+    "2",
+    "4"
+   ],
+   "range": null
+  }
+ ],
+ "hints": [
+  "The doorman decides what share of x gets in.",
+  "That share is chance_below(x).",
+  "x * chance_below(x)"
+ ],
+ "torch": "import torch.nn.functional as F\ny = F.gelu(x)",
+ "then": "What does gelu(x) - gelu(-x) come to? Guess before you try it."
+}

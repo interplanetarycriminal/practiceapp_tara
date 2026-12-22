@@ -1,0 +1,83 @@
+{
+ "id": "cross-entropy-bill",
+ "idea": "cross-entropy-loss",
+ "also": [
+  "softmax-attention-and-causal-mask"
+ ],
+ "week": 1,
+ "section": "[0.4]",
+ "minutes": 5,
+ "title": "Charge a surprise bill that never breaks",
+ "brief": {
+  "1": "The model bets on each answer. When the truth arrives, charge it by how surprised it was. Do it so that even a hugely confident bet gives a real bill, not a broken one.",
+  "2": "Loss is minus the log of the probability given to the true answer. Exponentials of big logits overflow, so take the largest logit off first. It changes no probability and keeps everything finite.",
+  "3": "−log_softmax(logits)[label], using the log-sum-exp shift: z − max z before exp, and stay in log space. Pick the label with paired integer indexing, not a slice."
+ },
+ "why": "This is the number a language model is trained to lower, one token at a time.",
+ "setup": "logits = np.array([[4., 0, 0], [0, 0, 0], [4, 0, 0], [1000, 0, 0]])\nlabel = np.array([0, 2, 1, 0])",
+ "starter": "def bill(logits, label):\n    # logits: [n, classes]    label: [n], the index of the true class\n    z = logits\n    logp = ...            # [n, classes]: log of the probabilities\n    return ...            # [n]: one bill per example\n",
+ "solution": "def bill(logits, label):\n    z = logits - logits.max(axis=1, keepdims=True)\n    logp = z - np.log(np.exp(z).sum(axis=1, keepdims=True))\n    return -logp[np.arange(len(label)), label]\n",
+ "checks": [
+  {
+   "name": "one bill each",
+   "code": "assert bill(logits, label).shape == (4,)",
+   "hint": "If you got [4, 4], logp[:, label] took every pairing. Pair them up: logp[np.arange(n), label]."
+  },
+  {
+   "name": "a shrug costs log 3",
+   "code": "np.testing.assert_allclose(bill(logits, label)[1], np.log(3))",
+   "hint": "Three equal bets means a third each. Minus log of a third is about 1.1."
+  },
+  {
+   "name": "sure and wrong hurts",
+   "code": "b = bill(logits, label)\nnp.testing.assert_allclose(b[2] - b[0], 4)",
+   "hint": "Same logits, different truth. The gap between the bills is the gap between the logits. Check the minus sign."
+  },
+  {
+   "name": "a logit of 1000 survives",
+   "code": "np.testing.assert_allclose(bill(logits, label)[3], 0, atol=1e-9)",
+   "hint": "exp(1000) is infinite. Take each row's largest logit off before the exp."
+  }
+ ],
+ "shows": [
+  {
+   "title": "the bets",
+   "given": "logits[:3]",
+   "kind": "heat",
+   "note": "The truth is cat, then fox, then dog.",
+   "rows": [
+    "sure",
+    "shrug",
+    "sure"
+   ],
+   "cols": [
+    "cat",
+    "dog",
+    "fox"
+   ],
+   "range": null
+  },
+  {
+   "title": "your bills",
+   "mine": "bill(logits, label)",
+   "want": "bill(logits, label)",
+   "kind": "bars",
+   "note": "Being wrong is not what costs. Being sure and wrong is.",
+   "cols": [
+    "sure, right",
+    "shrug",
+    "sure, wrong",
+    "1000 sure, right"
+   ],
+   "rows": null,
+   "range": null
+  }
+ ],
+ "hints": [
+  "log of softmax is: the logit, minus log of the sum of exps.",
+  "Before that, subtract each row's max (keepdims=True). Nothing changes except that exp can cope.",
+  "logp = z - np.log(np.exp(z).sum(axis=1, keepdims=True)), then -logp[np.arange(len(label)), label]."
+ ],
+ "torch": "import torch.nn.functional as F\nF.cross_entropy(logits, label, reduction=\"none\")      # takes logits, not probabilities",
+ "then": "Give every logit in a row the same extra 50. Which bills move?"
+}

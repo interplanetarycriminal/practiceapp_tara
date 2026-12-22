@@ -13,7 +13,7 @@ Outputs (in --out, normally lab/data): sae/L{ll}/stats.bin, ex{cc}.bin.gz (1024 
 and sae/L{ll}/info.json. Formats as in neurons.py; lens.bin is uint16 [F, 20] tokens (10 up, 10 down) then int16
 [F, 20] values x 100; sae.bin is described in info.json.
 
-    python sae.py --sae Z:/tara-lab/data/sae --work Z:/tara-lab/work --layers 7 --lock Z:/tara-lab/gpulock.py
+    python sae.py --sae tara-lab/data/sae --work tara-lab/work --layers 7 --lock tara-lab/gpulock.py
 """
 import argparse
 import hashlib

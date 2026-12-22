@@ -1,0 +1,71 @@
+{
+ "id": "residual-stack",
+ "idea": "residual-block",
+ "also": [
+  "residual-stream"
+ ],
+ "week": 1,
+ "section": "[0.2]",
+ "minutes": 3,
+ "title": "Let the message through sixteen layers",
+ "brief": {
+  "1": "Whisper a message through sixteen people and it turns to mush. Now let everyone pass on the original and only pencil in a small note. Write that version.",
+  "2": "Each layer computes f(x). Instead of replacing x with f(x), keep x and add f(x). Record the state after every layer, so you can see the pattern survive to the bottom.",
+  "3": "x_{l+1} = x_l + f_l(x_l). With small f the map stays near the identity, so signal and gradient both cross depth. Return all states stacked, [layers + 1, d]."
+ },
+ "why": "ResNets and every transformer are built on this one plus sign.",
+ "setup": "rng = np.random.default_rng(3)\nmessage = np.array([0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0]) * 2. - 1\n_W = rng.normal(size=(16, 20, 20)) * .85 / np.sqrt(20)\n_out = rng.normal(size=(16, 20, 20)) * .11 / np.sqrt(20) * 1.6\nlayers = [(lambda x, W=W: np.tanh(W @ x)) for W in _W]\nsmall = [(lambda x, W=W, O=O: O @ np.tanh(W @ x * 1.2)) for W, O in zip(_W, _out)]\ndef whisper(x, fs):\n    rows = [x]\n    for f in fs:\n        x = f(x)\n        rows.append(x)\n    return np.stack(rows)",
+ "starter": "def pass_on(x, layers):\n    # x: [d]    layers: a list of functions, each [d] -> [d]\n    rows = [x]\n    for f in layers:\n        x = ...\n        rows.append(x)\n    return np.stack(rows)\n",
+ "solution": "def pass_on(x, layers):\n    rows = [x]\n    for f in layers:\n        x = x + f(x)\n        rows.append(x)\n    return np.stack(rows)\n",
+ "checks": [
+  {
+   "name": "a row for every stage",
+   "code": "assert pass_on(message, small).shape == (17, 20)",
+   "hint": "The start plus sixteen layers makes 17 rows. Keep the append inside the loop."
+  },
+  {
+   "name": "silent layers change nothing",
+   "code": "out = pass_on(message, [lambda x: 0 * x] * 4)\nnp.testing.assert_allclose(out[-1], message)",
+   "hint": "If every layer says nothing, the message should arrive untouched. Is the old x still in the sum?"
+  },
+  {
+   "name": "every note is added",
+   "code": "np.testing.assert_allclose(pass_on(message, small), ref.pass_on(message, small))",
+   "hint": "Each layer reads the current x, not the first one, and its note is added once."
+  }
+ ],
+ "shows": [
+  {
+   "title": "the whisper: each layer replaces the message",
+   "given": "whisper(message, layers)",
+   "kind": "heat",
+   "note": "Top row is the message. A few layers down it is gone.",
+   "range": [
+    -1.5,
+    1.5
+   ],
+   "rows": null,
+   "cols": null
+  },
+  {
+   "title": "yours: each layer adds a note",
+   "mine": "pass_on(message, small)",
+   "want": "pass_on(message, small)",
+   "kind": "heat",
+   "note": "The stripes run all the way down. The small smudges are the notes.",
+   "range": [
+    -1.5,
+    1.5
+   ],
+   "rows": null,
+   "cols": null
+  }
+ ],
+ "hints": [
+  "The layer's answer is a note, not a replacement.",
+  "The new x is the old x plus something.",
+  "x = x + f(x)"
+ ],
+ "torch": "class Residual(nn.Module):\n    def __init__(self, f):\n        super().__init__()\n        self.f = f\n    def forward(self, x):\n        return x + self.f(x)",
+ "then": "Use x = x - f(x) instead. Will the message survive?"
+}

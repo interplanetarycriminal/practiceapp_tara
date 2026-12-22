@@ -1,0 +1,85 @@
+{
+ "id": "logit-difference",
+ "idea": "logit-difference",
+ "also": [
+  "indirect-object-identification"
+ ],
+ "week": 4,
+ "section": "[1.4.1]",
+ "minutes": 3,
+ "title": "Weigh the two names against each other",
+ "brief": {
+  "1": "“When Mary and John went out, John gave a drink to …” How much more does the model lean to Mary than to John? Read both names at the last seat and take one from the other.",
+  "2": "Look at the last seat's logits. For each prompt, pick the logit of the right name and the wrong name, and subtract. Each prompt has its own pair, so index them together.",
+  "3": "logits[arange(b), −1, right] − logits[arange(b), −1, wrong]. Equal to the log odds between the two, and immune to anything that lifts both names. A slice plus an index array would give [b, b]."
+ },
+ "why": "The measuring stick for almost every circuit found in GPT-2.",
+ "setup": "names = [\"Mary\", \"John\", \"Tom\", \"Ann\"]\n_rng = np.random.default_rng(23)\nlogits = np.round(_rng.normal(size=(4, 6, 4)) * .8, 1)\nlogits[:, -1] = [[6.1, 2.9, .4, .2], [2.6, 5.2, .3, .9], [.7, .1, 4.4, 4.1], [.2, .8, 5.5, 3.4]]\nright = np.array([0, 1, 2, 3])\nwrong = np.array([1, 0, 3, 2])",
+ "starter": "def logit_diff(logits, right, wrong):\n    # logits: [prompt, seat, vocab]    right, wrong: [prompt], one name number each\n    last = ...              # [prompt, vocab]\n    each = np.arange(len(right))\n    return ...              # [prompt]\n",
+ "solution": "def logit_diff(logits, right, wrong):\n    last = logits[:, -1]\n    each = np.arange(len(right))\n    return last[each, right] - last[each, wrong]\n",
+ "checks": [
+  {
+   "name": "one number per prompt",
+   "code": "d = logit_diff(logits, right, wrong)\nassert d.shape == (4,), f'shape is {d.shape}'",
+   "hint": "A [4, 4] means last[:, right] took every name for every prompt. Pair them: last[each, right]."
+  },
+  {
+   "name": "read at the last seat",
+   "code": "np.testing.assert_allclose(logit_diff(logits, right, wrong)[0], 3.2)",
+   "hint": "The next word is predicted from the final seat: index -1 on the middle axis."
+  },
+  {
+   "name": "above zero means right",
+   "code": "d = logit_diff(logits, right, wrong)\nassert d[0] > 0 and d[3] < 0",
+   "hint": "Right minus wrong. Prompt 3 is one this model gets muddled, so it should be negative."
+  },
+  {
+   "name": "lifting both changes nothing",
+   "code": "np.testing.assert_allclose(logit_diff(logits + 7, right, wrong), logit_diff(logits, right, wrong))",
+   "hint": "Subtract the two logits themselves; no softmax needed."
+  }
+ ],
+ "shows": [
+  {
+   "title": "the last seat's logits",
+   "given": "logits[:, -1]",
+   "kind": "heat",
+   "note": "Each row is a prompt, named after the right answer.",
+   "rows": [
+    "Mary?",
+    "John?",
+    "Tom?",
+    "Ann?"
+   ],
+   "cols": [
+    "Mary",
+    "John",
+    "Tom",
+    "Ann"
+   ],
+   "range": null
+  },
+  {
+   "title": "your lean, prompt by prompt",
+   "mine": "logit_diff(logits, right, wrong)",
+   "want": "logit_diff(logits, right, wrong)",
+   "kind": "bars",
+   "note": "Up: leaning to the right name. Tom only just. Ann goes the other way.",
+   "cols": [
+    "Mary?",
+    "John?",
+    "Tom?",
+    "Ann?"
+   ],
+   "rows": null,
+   "range": null
+  }
+ ],
+ "hints": [
+  "First take the last seat. Then two lookups and a minus.",
+  "last[each, right] pairs prompt 0 with its name, prompt 1 with its name, and so on.",
+  "last = logits[:, -1], then last[each, right] - last[each, wrong]."
+ ],
+ "torch": "last = logits[:, -1]\ndiff = last.gather(1, right[:, None]) - last.gather(1, wrong[:, None])      # [prompt, 1]",
+ "then": "Write last[:, right] without each. What shape comes back, and where do the real answers hide in it?"
+}

@@ -19,8 +19,8 @@ the browser does, and every job starts with a self-test against numbers computed
 
 Run (Windows paths shown; `--lock` takes turns with other GPU users through a `hold()` context manager):
 
-    python run_all.py --data Z:/tara-lab/data --work Z:/tara-lab/work --lock Z:/tara-lab/gpulock.py --smoke
-    python run_all.py --data Z:/tara-lab/data --work Z:/tara-lab/work --lock Z:/tara-lab/gpulock.py
+    python run_all.py --data tara-lab/data --work tara-lab/work --lock tara-lab/gpulock.py --smoke
+    python run_all.py --data tara-lab/data --work tara-lab/work --lock tara-lab/gpulock.py
 
 `--data` holds `owt/` (OpenWebText parquet, a `text` column) and `sae/blocks.N.hook_resid_pre/` (SAELens format).
 Every job is resumable; rerunning skips finished work. Needs torch, numpy, regex, pyarrow, safetensors.

@@ -56,32 +56,6 @@
       /* openDay() is private to the sprint's own IIFE: window.SPRINT exposes
          only days/glossary/env/rng/shp/registerDay, so the day rail is the
          public way in. A future build exporting openDay is preferred if found. */
-      /* Pyodide: pyodide.js is a script from cdn.jsdelivr.net/npm/, which the
-         artifact CSP allows, but loadPyodide() then FETCHES pyodide.asm.wasm,
-         pyodide-lock.json and python_stdlib.zip from the same origin, and the
-         CSP's connect-src allows no host at all. So the interpreter cannot
-         start inside any artifact — this one or the standalone sprint that was
-         published before it. Rather than let the reader click Run and watch a
-         "Downloading Python" line stall, probe connect-src once with a small
-         GET to the same origin: a CSP refusal rejects with a TypeError before
-         a packet leaves. Only when it is refused do we say so, so the notice
-         never appears anywhere the runner would actually have worked. */
-      'window.__appPy={state:"probing"};',
-      '(function(){',
-      '  var V="0.28.3";',
-      '  var IX=window.SPRINT_PYODIDE_INDEX||("https://cdn.jsdelivr.net/npm/pyodide@"+V+"/");',
-      '  function verdict(v,why){',
-      '    window.__appPy={state:v,why:why||"",index:IX};',
-      '    if(v!=="blocked") return;',
-      '    try{ if(window.SPRINT&&window.SPRINT.boot) window.SPRINT.boot().catch(function(){}); }catch(e){}',
-      '    var A=window.__app&&window.__app(); if(A&&A.sprintPyBlocked) A.sprintPyBlocked(why);',
-      '  }',
-      '  try{',
-      '    fetch(IX+"package.json",{method:"GET",cache:"no-store"})',
-      '      .then(function(){ verdict("ok",""); })',
-      '      .catch(function(e){ verdict("blocked",String(e&&e.message||e)); });',
-      '  }catch(e){ verdict("blocked",String(e&&e.message||e)); }',
-      '})();',
       'window.__appOpenDay=function(n){',
       '  if(window.SPRINT&&typeof window.SPRINT.openDay==="function"){',
       '    try{ window.SPRINT.openDay(n); return true; }catch(e){}',
@@ -119,38 +93,11 @@
 
   var openFrame = null;
   var cache = {};
-  var noteEl = null;
-
-  /* Called from inside the frame when the Pyodide probe comes back refused.
-     The notice lives in the shell's own bar, above the frame: the sprint's
-     layout is not touched, so nothing inside it moves. */
-  APP.sprintPyBlocked = function (why) {
-    if (!noteEl) return;
-    if (noteEl.getAttribute('data-shown')) return;
-    noteEl.setAttribute('data-shown', '1');
-    noteEl.hidden = false;
-    noteEl.textContent =
-      'Python exercises cannot run here. Pyodide loads its interpreter by ' +
-      'fetching WebAssembly from a CDN, and this page\u2019s sandbox allows no ' +
-      'network fetches at all. Everything else in the sprint \u2014 all seven ' +
-      'days, the reading levels, the diagrams and every non-Python exercise ' +
-      '\u2014 works normally. Run the Python in the standalone sprint page or a ' +
-      'local copy.';
-    if (why) noteEl.title = 'Pyodide probe: ' + why;
-  };
-
   function mount(el, route) {
     var K = fk();
-    var parts = K.scaffold(el, { backHash: '#today', backLabel: '← Today', opener: true });
+    var parts = K.scaffold(el, { backHash: '#library', backLabel: '← Library', opener: true });
     K.showIndex(parts, false);
     parts.name.textContent = 'Seven Day Crash Sprint';
-    if (!noteEl) {
-      noteEl = document.createElement('p');
-      noteEl.className = 'app-fr-note';
-      noteEl.id = 'app-sprint-pynote';
-      noteEl.hidden = true;
-      parts.wrap.insertBefore(noteEl, parts.host);
-    }
     var r = parse(route);
     return K.show(parts.host, 'sprint', compose).then(function (f) {
       openFrame = f;

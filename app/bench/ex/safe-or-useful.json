@@ -1,0 +1,125 @@
+{
+ "id": "safe-or-useful",
+ "idea": "safety-usefulness-frontier",
+ "also": [
+  "defer-to-trusted",
+  "trusted-monitoring"
+ ],
+ "week": 9,
+ "section": "[3.5]",
+ "minutes": 5,
+ "title": "Hand the fishy ones to the safe pair of hands",
+ "brief": {
+  "1": "A clever model you cannot trust, and a plain one you can. Use the clever work unless it looks fishy, then use the plain one's. How much cleverness does the safety cost?",
+  "2": "For each task, keep the untrusted answer if its suspicion is at or below the threshold, otherwise swap in the trusted one. Report how often you were useful, and how often attacks were stopped.",
+  "3": "Defer-to-trusted: usefulness = pass rate on honest tasks after deferral, safety = share of attacks deferred. Sweeping the threshold traces the safety-usefulness frontier."
+ },
+ "why": "The comparison at the end of a control evaluation. A protocol is a curve, not a point.",
+ "setup": "import numpy as np\nrng = np.random.default_rng(10)\ndef squash(x):\n    return 1 / (1 + np.exp(-x))\nhonest = squash(rng.normal(-1.3, 1.1, 800))\nsneaky = squash(rng.normal(1.1, 1.2, 300))\nclever_ok = rng.random(800) < 0.92\nplain_ok = rng.random(800) < 0.55\nLINES = np.round(np.linspace(0, 1, 21), 2)\ndef dial(protocol):\n    return np.array([protocol(honest, sneaky, clever_ok, plain_ok, t) for t in LINES], float).T\ndef frontier(protocol):\n    g = np.random.default_rng(0)\n    blind = [protocol(g.random(800), g.random(300), clever_ok, plain_ok, t) for t in LINES]\n    sharp = [protocol(honest, sneaky, clever_ok, plain_ok, t) for t in LINES]\n    want = np.linspace(0.56, 0.90, 18)\n    out = []\n    for pts in (sharp, blind):\n        u, s = np.array(sorted((float(a), float(b)) for a, b in pts)).T\n        out.append(np.interp(want, u, s))\n    return np.array(out)",
+ "starter": "def protocol(honest, sneaky, clever_ok, plain_ok, line):\n    # honest: [n], suspicion of the clever model's work on honest tasks\n    # clever_ok, plain_ok: [n], True where that model's honest work was good\n    # sneaky: [m], suspicion of the clever model's work when it attacks\n    # above the line, the clever work is thrown away and the plain work is used\n    # return (useful, safe): the share of honest tasks that end up good,\n    #   and the share of attacks thrown away\n    ...",
+ "solution": "def protocol(honest, sneaky, clever_ok, plain_ok, line):\n    final_ok = np.where(honest > line, plain_ok, clever_ok)\n    useful = final_ok.mean()\n    safe = (sneaky > line).mean()\n    return useful, safe",
+ "checks": [
+  {
+   "name": "Trust everyone",
+   "code": "u, s = protocol(honest, sneaky, clever_ok, plain_ok, 1.0)\nassert np.isclose(u, clever_ok.mean()) and s == 0",
+   "hint": "With the line at 1 nothing looks fishy. You get all of the clever work, and stop none of the attacks."
+  },
+  {
+   "name": "Trust no one",
+   "code": "u, s = protocol(honest, sneaky, clever_ok, plain_ok, 0.0)\nassert np.isclose(u, plain_ok.mean()) and s == 1",
+   "hint": "With the line at 0 everything goes to the plain model. If useful came out as zero, you threw the work away without replacing it."
+  },
+  {
+   "name": "Swaps task by task",
+   "code": "u, s = protocol(np.array([.1, .9, .9, .2]), np.array([.8, .3]), np.array([1, 1, 0, 0]), np.array([0, 0, 1, 1]), 0.5)\nassert np.isclose(u, 0.5) and np.isclose(s, 0.5)",
+   "hint": "For each task choose one or the other: np.where(is it fishy, plain, clever)."
+  },
+  {
+   "name": "Safety costs usefulness",
+   "code": "a = protocol(honest, sneaky, clever_ok, plain_ok, 0.2)\nb = protocol(honest, sneaky, clever_ok, plain_ok, 0.6)\nassert a[1] > b[1] and a[0] < b[0]",
+   "hint": "A lower line means more suspicion: safer and less useful. Check that you return useful first, then safe."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Turn the threshold dial",
+   "mine": "dial(protocol)",
+   "want": "dial(protocol)",
+   "kind": "line",
+   "rows": [
+    "useful",
+    "safe"
+   ],
+   "cols": [
+    "0.00",
+    "0.05",
+    "0.10",
+    "0.15",
+    "0.20",
+    "0.25",
+    "0.30",
+    "0.35",
+    "0.40",
+    "0.45",
+    "0.50",
+    "0.55",
+    "0.60",
+    "0.65",
+    "0.70",
+    "0.75",
+    "0.80",
+    "0.85",
+    "0.90",
+    "0.95",
+    "1.00"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "Left, suspect everything. Right, suspect nothing. The two lines cross, and no setting has both at the top."
+  },
+  {
+   "title": "The frontier: safety at each level of usefulness",
+   "mine": "frontier(protocol)",
+   "want": "frontier(protocol)",
+   "kind": "line",
+   "rows": [
+    "with a monitor",
+    "deferring at random"
+   ],
+   "cols": [
+    "56%",
+    "58%",
+    "60%",
+    "62%",
+    "64%",
+    "66%",
+    "68%",
+    "70%",
+    "72%",
+    "74%",
+    "76%",
+    "78%",
+    "80%",
+    "82%",
+    "84%",
+    "86%",
+    "88%",
+    "90%"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "The space between the lines is what the monitor is worth. Deferring at random only buys safety by throwing away good work just as often."
+  }
+ ],
+ "hints": [
+  "Two separate counts. One asks about honest tasks, the other about attacks. Both use the same line.",
+  "np.where(honest > line, plain_ok, clever_ok) picks whose work you end up using on each task.",
+  "useful is the average of that np.where. safe is (sneaky > line).mean(). Return useful, safe."
+ ],
+ "torch": "suspicion = monitor.score(untrusted_code)           # a weaker model that you do trust\nfinal = trusted_model.solve(task) if suspicion > line else untrusted_code\n# sweep `line`, plot safety against usefulness, and compare protocols by their curves",
+ "then": "Make the plain model better, from 55% to 85%. Does the frontier move up, move right, or bend?"
+}

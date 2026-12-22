@@ -1,0 +1,91 @@
+{
+ "id": "q-learning-step",
+ "idea": "q-learning",
+ "also": [
+  "td-error",
+  "q-value"
+ ],
+ "week": 5,
+ "section": "[2.1]",
+ "minutes": 4,
+ "title": "Learn from one step",
+ "brief": {
+  "1": "No map this time. You take a step, see what happened, and nudge one number: how good that move was. Do it enough and a path appears.",
+  "2": "After each step you hold a guess and a better guess: the reward plus the best you think you can do next. Move the old guess part of the way there.",
+  "3": "Off-policy TD control: Q(s,a) ← Q(s,a) + α[r + γ maxₐ′ Q(s′,a′) − Q(s,a)], with the bootstrap term dropped when s′ is terminal."
+ },
+ "why": "The whole of tabular Q-learning. DQN is this line with a network where the table was.",
+ "setup": "import numpy as np\nROWS, COLS = 5, 8\nWALLS = {(1, 2), (2, 2), (3, 2), (0, 5), (1, 5), (2, 5)}\nGOAL = (1, 7)\nMOVES = [(-1, 0), (0, 1), (1, 0), (0, -1)]\ndef world(s, a):\n    y, x = divmod(s, COLS)\n    dy, dx = MOVES[a]\n    p = (y + dy, x + dx)\n    if not (0 <= p[0] < ROWS and 0 <= p[1] < COLS) or p in WALLS:\n        p = (y, x)\n    return p[0] * COLS + p[1], float(p == GOAL), p == GOAL\ndef play(update, episodes, lr=0.5, gamma=0.9, eps=0.2, seed=3):\n    rng = np.random.default_rng(seed)\n    Q = np.zeros((ROWS * COLS, 4))\n    for _ in range(episodes):\n        s = 3 * COLS\n        for _ in range(150):\n            best = np.flatnonzero(Q[s] == Q[s].max())\n            a = int(rng.integers(4)) if rng.random() < eps or not len(best) else int(rng.choice(best))\n            s2, r, done = world(s, a)\n            out = update(Q, s, a, r, s2, done, lr, gamma)\n            Q = Q if out is None else out\n            s = s2\n            if done:\n                break\n    return Q\ndef as_map(Q):\n    m = Q.max(1).reshape(ROWS, COLS).copy()\n    m[GOAL] = 1.0\n    for w in WALLS:\n        m[w] = np.nan\n    return m",
+ "starter": "def update(Q, s, a, r, s2, done, lr, gamma):\n    # Q: [squares, 4], your current guess for every move from every square\n    # you were on s, made move a, got reward r and landed on s2\n    # done is True if the game just ended\n    # nudge one number in Q by a step of size lr, then return Q\n    ...",
+ "solution": "def update(Q, s, a, r, s2, done, lr, gamma):\n    ahead = 0.0 if done else gamma * Q[s2].max()\n    surprise = r + ahead - Q[s, a]\n    Q[s, a] += lr * surprise\n    return Q",
+ "checks": [
+  {
+   "name": "Only one number changes",
+   "code": "q = np.arange(12.0).reshape(3, 4); out = update(q.copy(), 0, 2, 1.0, 1, False, 0.5, 0.9)\nassert out is not None\nd = np.asarray(out) != q\nassert d[0, 2] and d.sum() == 1",
+   "hint": "Index with both the square and the move: Q[s, a]. And remember to return Q."
+  },
+  {
+   "name": "It moves part way",
+   "code": "out = update(np.zeros((3, 4)), 0, 1, 1.0, 1, False, 0.25, 0.9)\nassert np.isclose(out[0, 1], 0.25)",
+   "hint": "Find the gap between the better guess and the old one, then move lr of that gap. Do not jump all the way."
+  },
+  {
+   "name": "Looks at the best next",
+   "code": "q = np.zeros((3, 4)); q[1] = [0.0, 4.0, 0.0, 0.0]\nassert np.isclose(update(q, 0, 0, 0.0, 1, False, 1.0, 0.5)[0, 0], 2.0)",
+   "hint": "Use the largest number in Q[s2], faded by gamma. An average, or the same move a again, gives something else."
+  },
+  {
+   "name": "Nothing after the end",
+   "code": "q = np.full((3, 4), 5.0)\nassert np.isclose(update(q, 0, 0, 1.0, 1, True, 1.0, 0.9)[0, 0], 1.0)",
+   "hint": "When done is True there is no next step to look forward to, so the better guess is just r."
+  }
+ ],
+ "shows": [
+  {
+   "title": "After 2 games",
+   "mine": "as_map(play(update, 2))",
+   "want": "as_map(play(update, 2))",
+   "kind": "heat",
+   "rows": null,
+   "cols": null,
+   "range": [
+    0,
+    1
+   ],
+   "note": "Only squares right by the goal know anything. Everything before that was wandering."
+  },
+  {
+   "title": "After 12 games",
+   "mine": "as_map(play(update, 12))",
+   "want": "as_map(play(update, 12))",
+   "kind": "heat",
+   "rows": null,
+   "cols": null,
+   "range": [
+    0,
+    1
+   ],
+   "note": "Each game passes the news back a little further along the route it took."
+  },
+  {
+   "title": "After 150 games",
+   "mine": "as_map(play(update, 150))",
+   "want": "as_map(play(update, 150))",
+   "kind": "heat",
+   "rows": null,
+   "cols": null,
+   "range": [
+    0,
+    1
+   ],
+   "note": "A glowing trail from the start on the left, under one wall and round the other. Nobody ever gave it a map."
+  }
+ ],
+ "hints": [
+  "You have an old guess, Q[s, a]. What does this one step suggest it should have been?",
+  "The better guess is r plus gamma times the best number in Q[s2], unless the game is over. The surprise is better minus old.",
+  "Set ahead to 0 if done, otherwise gamma times Q[s2].max(). Add lr times (r + ahead - Q[s, a]) to Q[s, a]. Return Q."
+ ],
+ "torch": "with torch.no_grad():\n    target = r + gamma * (1 - done) * q_net(s2).max(-1).values\nloss = (q_net(s)[range(len(a)), a] - target).pow(2).mean()   # the table became a network\nloss.backward(); opt.step()",
+ "then": "Change the look-ahead from the best next move to the average of the four. Would the trail get brighter or dimmer?"
+}

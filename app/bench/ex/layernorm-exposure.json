@@ -1,0 +1,85 @@
+{
+ "id": "layernorm-exposure",
+ "idea": "layernorm",
+ "also": [
+  "residual-stream"
+ ],
+ "week": 2,
+ "section": "[1.1]",
+ "minutes": 3,
+ "title": "Set the exposure for every token",
+ "brief": {
+  "1": "One seat is shouting, one is whispering. Bring each to the same loudness: centre it on zero, scale it to a normal spread, then let two learned dials adjust the result.",
+  "2": "For each token on its own, subtract its mean and divide by its standard deviation, over the last axis. Then multiply by w and add b. Tokens never see each other here.",
+  "3": "(x − μ)/√(σ² + ε)·w + b over d, with the biased variance and ε inside the root. Per token, so no batch statistics and no train/eval difference."
+ },
+ "why": "It runs before every attention layer and every MLP in GPT-2, and once more at the end.",
+ "setup": "rng = np.random.default_rng(2)\n_base = rng.normal(size=(5, 12))\nx = _base * np.array([1, 9, .1, 2, 1])[:, None] + np.array([0, 3, .5, -8, 1])[:, None]\nw, b = np.ones(12), np.zeros(12)",
+ "starter": "def layernorm(x, w, b, eps=1e-5):\n    # x: [seq, d]    w, b: [d]\n    centred = ...\n    spread = ...           # root of (variance + eps), one per token\n    return ...\n",
+ "solution": "def layernorm(x, w, b, eps=1e-5):\n    centred = x - x.mean(axis=-1, keepdims=True)\n    spread = np.sqrt(x.var(axis=-1, keepdims=True) + eps)\n    return centred / spread * w + b\n",
+ "checks": [
+  {
+   "name": "every token centred",
+   "code": "y = layernorm(x, w, b)\nassert y.shape == x.shape\nnp.testing.assert_allclose(y.mean(-1), 0, atol=1e-6)",
+   "hint": "Take the mean along the last axis, one per row, and keep the axis with keepdims=True."
+  },
+  {
+   "name": "every token just as loud",
+   "code": "np.testing.assert_allclose(layernorm(x, w, b).std(-1), 1, atol=2e-3)",
+   "hint": "Divide by the root of the variance, one number per row."
+  },
+  {
+   "name": "the dials work",
+   "code": "np.testing.assert_allclose(layernorm(x, w * 3, b + 2), layernorm(x, w, b) * 3 + 2)",
+   "hint": "Multiply by w, then add b, after normalising."
+  },
+  {
+   "name": "a flat row stays calm",
+   "code": "y = layernorm(np.full((1, 12), 4.), w, b)\nassert np.all(np.isfinite(y)) and np.allclose(y, 0)",
+   "hint": "A row with no spread divides by zero unless eps is inside the root."
+  }
+ ],
+ "shows": [
+  {
+   "title": "as it arrives",
+   "given": "x",
+   "kind": "heat",
+   "note": "Seat 1 shouts, seat 2 is nearly blank, seat 3 has drifted far below zero.",
+   "rows": [
+    "seat 0",
+    "seat 1",
+    "seat 2",
+    "seat 3",
+    "seat 4"
+   ],
+   "cols": null,
+   "range": null
+  },
+  {
+   "title": "your layernorm",
+   "mine": "layernorm(x, w, b)",
+   "want": "layernorm(x, w, b)",
+   "kind": "heat",
+   "note": "Every row now has its own readable pattern, even the whisper.",
+   "rows": [
+    "seat 0",
+    "seat 1",
+    "seat 2",
+    "seat 3",
+    "seat 4"
+   ],
+   "range": [
+    -3,
+    3
+   ],
+   "cols": null
+  }
+ ],
+ "hints": [
+  "One mean and one spread per row, so work along the last axis.",
+  "keepdims=True on both, or [5] will not line up with [5, 12].",
+  "centred = x - x.mean(-1, keepdims=True). spread = np.sqrt(x.var(-1, keepdims=True) + eps)."
+ ],
+ "torch": "ln = torch.nn.LayerNorm(d_model, eps=1e-5)      # normalises the last axis, then its own w and b",
+ "then": "Make one whole row ten times bigger. What changes in the output?"
+}

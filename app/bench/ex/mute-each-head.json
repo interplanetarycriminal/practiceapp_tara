@@ -1,0 +1,74 @@
+{
+ "id": "mute-each-head",
+ "idea": "ablation",
+ "also": [
+  "hooks",
+  "activation-cache"
+ ],
+ "week": 3,
+ "section": "[1.2]",
+ "minutes": 5,
+ "title": "Mute each player and hear what breaks",
+ "brief": {
+  "1": "Twelve players, one tune. Silence them one at a time and measure how much worse it gets. Most were not doing much. Two were carrying it.",
+  "2": "For each layer and head, run the model with a hook that zeroes that head's output, and record how much the loss rises. Copy before you edit, or the damage stays for the next run.",
+  "3": "Zero ablation over [layer, head]. The hook gets [head, d] and returns an edited copy. A rise means the head mattered on this input, directly or through a later head that reads it."
+ },
+ "why": "Usually the first picture you make when you open up a new model.",
+ "setup": "_rng = np.random.default_rng(6)\n_Z = _rng.normal(size=(3, 4, 8)) * .12\n_right = np.eye(8)[2]\n_flag = np.eye(8)[5]\n_Z[:, :, 5] = 0\n_Z[0, 3] = 2.0 * _flag\n_Z[2, 1] = 0\n_Z[1, 1] += .45 * _right\ndef run(hooks=()):\n    \"\"\"the model's loss. hooks: a list of (layer, function), each function gets z: [head, d]\"\"\"\n    stream = np.zeros(8)\n    for layer in range(3):\n        z = _Z[layer]\n        if layer == 2:\n            z = z + np.outer(np.eye(4)[1], 1.6 * (stream @ _flag) * _right)\n        for at, f in hooks:\n            if at == layer:\n                z = f(z)\n        stream = stream + z.sum(0)\n    return float(np.log(np.exp(stream[:5]).sum()) - stream[2])",
+ "starter": "def mute_each(run, n_layers, n_heads):\n    # run() gives the loss. run([(layer, hook)]) gives the loss with your hook in place\n    normal = run()\n    rise = np.zeros((n_layers, n_heads))\n    for layer in range(n_layers):\n        for head in range(n_heads):\n            def hook(z):                  # z: [head, d], what every head in this layer says\n                ...\n                return z\n            rise[layer, head] = ...\n    return rise\n",
+ "solution": "def mute_each(run, n_layers, n_heads):\n    normal = run()\n    rise = np.zeros((n_layers, n_heads))\n    for layer in range(n_layers):\n        for head in range(n_heads):\n            def hook(z):\n                z = z.copy()\n                z[head] = 0\n                return z\n            rise[layer, head] = run([(layer, hook)]) - normal\n    return rise\n",
+ "checks": [
+  {
+   "name": "a number for every head",
+   "code": "r = mute_each(run, 3, 4)\nassert r.shape == (3, 4) and np.abs(r).sum() > 0",
+   "hint": "Fill rise[layer, head] inside both loops."
+  },
+  {
+   "name": "the biggest player is found",
+   "code": "r = mute_each(run, 3, 4)\nassert np.unravel_index(r.argmax(), r.shape) in [(0, 3), (2, 1)]\nassert r.max() > 1",
+   "hint": "Loss with the head muted, minus the normal loss. A big rise means it mattered."
+  },
+  {
+   "name": "the model is left unhurt",
+   "code": "a = run(); mute_each(run, 3, 4); b = run()\nassert abs(a - b) < 1e-12, 'the model plays differently now: z was edited in place'",
+   "hint": "z is the model's own array. Make a copy first: z = z.copy()."
+  },
+  {
+   "name": "all twelve match",
+   "code": "np.testing.assert_allclose(mute_each(run, 3, 4), ref.mute_each(run, 3, 4))",
+   "hint": "Set the whole row z[head] to 0, and only that head."
+  }
+ ],
+ "shows": [
+  {
+   "title": "how much worse without each head",
+   "mine": "mute_each(run, 3, 4)",
+   "want": "mute_each(run, 3, 4)",
+   "kind": "heat",
+   "note": "Two heads light up equally. One of them only matters because the other listens to it.",
+   "range": [
+    -2,
+    2
+   ],
+   "rows": [
+    "layer 0",
+    "layer 1",
+    "layer 2"
+   ],
+   "cols": [
+    "head 0",
+    "head 1",
+    "head 2",
+    "head 3"
+   ]
+  }
+ ],
+ "hints": [
+  "Inside the hook: silence one row of z. Outside: run with the hook and compare with normal.",
+  "Copy z first, then z[head] = 0.",
+  "rise[layer, head] = run([(layer, hook)]) - normal"
+ ],
+ "torch": "def hook(z, hook):                      # TransformerLens: z is [batch, seq, head, d_head]\n    z[:, :, head] = 0.0\n    return z\nloss = model.run_with_hooks(tokens, return_type=\"loss\",\n                            fwd_hooks=[(f\"blocks.{layer}.attn.hook_z\", hook)])",
+ "then": "Mute both strong heads together. Will the loss rise twice as much?"
+}

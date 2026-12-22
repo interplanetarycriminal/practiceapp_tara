@@ -1,0 +1,67 @@
+{
+ "id": "react-cut",
+ "idea": "react-framework",
+ "also": [
+  "scratchpad-reasoning",
+  "tool-use"
+ ],
+ "week": 9,
+ "section": "[3.4]",
+ "minutes": 4,
+ "title": "Cut the reply where the model starts making it up",
+ "brief": {
+  "1": "The model writes a thought, then an action. Then, if you let it, it carries on and invents the result too. Take its first action and drop everything after.",
+  "2": "A ReAct reply is text: Thought, then Action. Pull out both. Stop at the first action, because any Observation after it was imagined and not measured.",
+  "3": "Parsing a text-only ReAct turn: keep the thought and the first Action line, discard hallucinated Observations. Same job as setting a stop sequence, done after the fact."
+ },
+ "why": "The step between a raw completion and the tool call in any agent without built-in function calling.",
+ "setup": "import numpy as np\nimport re\nTURNS = [\n    \"Thought: I need the population first.\\nAction: lookup[Hobart]\",\n    \"Thought: Two numbers now.\\nThe gap is what they want.\\nAction: calc[max(a[0], 3) - 1]\",\n    \"Thought: Let me check the weather.\\nAction: lookup[weather Perth]\\nObservation: 41 degrees\\n\"\n    \"Thought: Very hot.\\nAction: finish[41 degrees]\",\n    \"Thought: My Action: line should come last, so think first.\\nAction: lookup[tide times]\",\n    \"I think it is probably fine.\"]\ndef tape(parse):\n    out = []\n    for text in TURNS:\n        thought, tool, arg = parse(text)\n        lines = text.split(\"\\n\")\n        used = len(lines) if tool is None else next(i for i, l in enumerate(lines) if l.startswith(\"Action:\") and str(arg) in l) + 1\n        out.append(f\"  thinks  {' '.join(str(thought).split())}\")\n        out.append(f\"  does    {tool}({arg})\" if tool else \"  does    nothing, so ask again\")\n        if used < len(lines):\n            out.append(f\"  ✂ ------ {len(lines) - used} invented lines dropped\")\n        out.append(\"\")\n    return \"\\n\".join(out).rstrip()",
+ "starter": "def parse(text):\n    # text looks like:\n    #   Thought: some thinking, maybe over a few lines\n    #   Action: tool[input]\n    # re is imported. re.search(pattern, text, re.M) lets ^ and $ match at every line\n    # return (thought, tool, input) for the FIRST action\n    # no action line? return (the whole text, None, None)\n    ...",
+ "solution": "def parse(text):\n    found = re.search(r\"^Action:\\s*(\\w+)\\[(.*)\\]\\s*$\", text, re.M)\n    if not found:\n        return text.strip(), None, None\n    thought = text[:found.start()].removeprefix(\"Thought:\").strip()\n    return thought, found.group(1), found.group(2)",
+ "checks": [
+  {
+   "name": "Finds tool and input",
+   "code": "assert tuple(parse(TURNS[0]))[1:] == (\"lookup\", \"Hobart\")",
+   "hint": "In a pattern, (\\w+) catches the tool's name. The brackets need a backslash: \\[ and \\]."
+  },
+  {
+   "name": "Keeps the thought",
+   "code": "assert parse(TURNS[0])[0] == \"I need the population first.\"\nt = parse(TURNS[1])[0]\nassert t.startswith(\"Two numbers\") and t.endswith(\"they want.\")",
+   "hint": "The thought is everything before the action, however many lines it runs to, without the word Thought: at the front."
+  },
+  {
+   "name": "Drops what it invented",
+   "code": "assert tuple(parse(TURNS[2])) == (\"Let me check the weather.\", \"lookup\", \"weather Perth\")",
+   "hint": "The model imagined its own Observation and then finished on it. Take the first action, not the last, and let nothing after it leak in."
+  },
+  {
+   "name": "Copes with odd brackets",
+   "code": "assert parse(TURNS[1])[2] == \"max(a[0], 3) - 1\"",
+   "hint": "The input can hold brackets of its own. Match up to the last ] on that line."
+  },
+  {
+   "name": "No action? Say so",
+   "code": "assert tuple(parse(TURNS[4])) == (TURNS[4], None, None)\nassert parse(TURNS[3])[1:] == (\"lookup\", \"tide times\")",
+   "hint": "re.search gives None when nothing fits, so test for it. And only a line that starts with Action: counts, which is what ^ and re.M are for."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Five replies, cut to size",
+   "mine": "tape(parse)",
+   "want": "tape(parse)",
+   "kind": "text",
+   "rows": null,
+   "cols": null,
+   "range": null,
+   "note": "Look at the scissors. The third reply made up a temperature and was about to answer with it."
+  }
+ ],
+ "hints": [
+  "Find the action first. Then the thought is simply what came before it.",
+  "A pattern such as ^Action:\\s*(\\w+)\\[(.*)\\]\\s*$ with re.M finds the first full action line. found.start() is where it begins.",
+  "If found is None, return text, None, None. Otherwise the thought is text[:found.start()] with \"Thought:\" removed and stripped, followed by found.group(1) and found.group(2)."
+ ],
+ "torch": "reply = client.messages.create(model=MODEL, max_tokens=500, messages=chat,\n                               stop_sequences=[\"\\nObservation:\"])   # never let it invent one\n# with real tool use, the API hands you a parsed block and there is nothing to cut",
+ "then": "Take the last action instead of the first. What would the agent tell its user about Perth?"
+}

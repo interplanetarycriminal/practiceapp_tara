@@ -18,7 +18,7 @@
      The bays keep the places they had when the course followed ARENA's order, and are labelled
      with TARA's weeks (BAY below): bay 6 is W2–3, bay 11 is W7–9, bays 2–4 are all W1.
      URL: #week-08 or #w8 (TARA week 8, opens its bay), #bay-11 (a bay), #<object-id> (that object,
-     highlighted), no hash = this week.
+     highlighted), no hash = your own week on the path.
      ?shot=1 (screenshots: no intro flight, instant moves), ?nowebgl=1 (the plain list).
      Test hooks: window.__hub = { ready, stop(), go(stop, {hl}), list(open), week, stats() }. -->
 <style>
@@ -183,7 +183,7 @@
 <body>
 <div class="k-app h-app" id="app">
   <header class="k-bar">
-    <a class="k-back" id="back" href="../index.html#today"><span aria-hidden="true">◀</span> TARA</a>
+    <a class="k-back" id="back" href="../index.html#path"><span aria-hidden="true">◀</span> TARA</a>
     <h1 class="k-title">Model Room</h1>
     <button type="button" class="h-listbtn" id="listBtn" aria-expanded="false" aria-controls="list">List</button>
   </header>
@@ -197,7 +197,7 @@
     var back = ''; try { back = sessionStorage.getItem('tara.dim.back') || ''; } catch (e) {}
     btn.classList.add('fu-chip');
     var B = TB.mount({ host: bar, tab: 'library', title: 'Model Room', titleTag: 'h1', tools: [btn],
-      dim: TB.inViewer() ? null : { active: '3d', href: TB.shellHref(back || '#today'), title: 'Back to the course (2D)' } });
+      dim: TB.inViewer() ? null : { active: '3d', href: TB.shellHref(back || '#path'), title: 'Back to the course (2D)' } });
     if (B.mode === 'none') return;
     var html = document.documentElement;
     html.classList.add('k-has-bar');
@@ -260,10 +260,9 @@ const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helv
 
 /* ============================================================ the course */
 const WEEKS = 14;                                             // bays in the ring
-const T0 = Date.parse('2026-09-12T00:00:00+10:00');          // W1 Saturday, Brisbane
-function weekNow(now = Date.now()) {                          // TARA week 0-14, same rule as intuition/hook.js
-  const d = (now - T0) / 864e5;
-  return clamp(Math.floor(d / 7) + 1 + (d % 7 > 0.5 ? 1 : 0), 0, 14);
+function weekNow() {                                          // the learner's own week, 0-14 (the app keeps it in tara.path.v1)
+  let w = null; try { w = (JSON.parse(localStorage.getItem('tara.path.v1')) || {}).week; } catch (e) { /* storage off */ }
+  return w == null || !isFinite(w) ? 1 : clamp(Math.round(Number(w)), 0, 14);
 }
 /* TARA's week order on the old bays: bay b holds the objects made for ARENA week b, and teaches
    TARA weeks BAY[b][0]..BAY[b][1]. BAY_OF is the other way round: a TARA week's main bay. */
@@ -272,9 +271,6 @@ const BAY_OF = [1, 2, 5, 7, 8, 9, 10, 11, 11, 11, 12, 13, 14, 14, 14];
 const TW = weekNow(), WEEK = BAY_OF[TW];                      // WEEK: the bay in season now
 const isNow = (b) => TW >= BAY[b][0] && TW <= BAY[b][1];
 const wk = (b) => (BAY[b][0] === BAY[b][1] ? `W${BAY[b][0]}` : `W${BAY[b][0]}–${BAY[b][1]}`);
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-function day(w) { const d = new Date(Date.UTC(2026, 8, 12 + 7 * (w - 1))); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; }
-function sat(b) { const [f, t] = BAY[b]; return f === t ? day(f) : `${day(f)} – ${day(t)}`; }
 const CHAPTERS = [
   { name: 'Fundamentals', from: 1, to: 4, color: C.data },
   { name: 'Mech interp', from: 5, to: 8, color: C.dir },
@@ -296,20 +292,20 @@ const LINE = {
   8: 'Linear probes and patching on IOI, then superposition and sparse autoencoders.',
   9: 'Values, Q-learning and DQN. Vanilla policy gradients open W6.',
   10: 'PPO’s clipped update, then RLHF: climbing a learned reward on a KL leash.',
-  11: 'Three Saturdays: threat models and datasets, then Inspect, then agents.',
+  11: 'Three weeks: threat models and datasets, then Inspect, then agents.',
   12: 'Emergent misalignment and model organisms, steering, LoRA fine-tunes.',
   13: 'Thought anchors (the sentence an answer hangs on), personas and the assistant axis.',
-  14: 'Three project Saturdays, then a research claim that stands like an arch.',
+  14: 'Three project weeks, then a research claim that stands like an arch.',
 };
 const KIND = { weekly: 'weekly object', deep: 'deep dive', north: 'north star' };
 
 async function main() {
   /* ============================================================ page chrome */
   const app = $('app'), bar = document.querySelector('.k-bar'), card = $('card');
-  const backTo = SS.get('tara.dim.back') || '#today';
+  const backTo = SS.get('tara.dim.back') || '#path';
   if (!document.documentElement.classList.contains('k-has-bar') && $('back')) {   // no TARA bar: the old header
     $('back').href = '../index.html' + backTo;
-    bar.appendChild(dimToggle('3d', { back2d: '#today' }));
+    bar.appendChild(dimToggle('3d', { back2d: '#path' }));
   }
 
   const seenMap = () => { try { return JSON.parse(localStorage.getItem('tara.objects.seen') || '{}') || {}; } catch (e) { return {}; } };
@@ -346,7 +342,7 @@ async function main() {
       if (!objs.length) return '';
       const ch = w ? chapterOf(w) : null;
       const head = w
-        ? `<span class="h-wk">${wk(w)}</span><span class="h-date">Sat ${sat(w)}</span><span class="h-chap" style="--cc:${ch.color}">${ch.name}</span>${isNow(w) ? '<span class="h-now">this week</span>' : ''}`
+        ? `<span class="h-wk">${wk(w)}</span><span class="h-chap" style="--cc:${ch.color}">${ch.name}</span>${isNow(w) ? '<span class="h-now">your week</span>' : ''}`
         : `<span class="h-wk">00</span><span class="h-date">The Machine</span><span class="h-chap" style="--cc:${C.brass}">north star</span>`;
       const line = w ? LINE[w] : 'Stands in the centre of the room; every other object is one of its parts.';
       const items = objs.map((o) => {
@@ -543,7 +539,7 @@ async function main() {
     for (const m of [wallIn, wallOut, wallTop, pilasters, rail]) { m.receiveShadow = true; m.castShadow = false; floorGroup.add(m); }
   }
 
-  /* ---------------------------------------------------------------- floor: bay labels ("W3 · 26 Sep" + chapter) */
+  /* ---------------------------------------------------------------- floor: bay labels ("Week 3" + chapter) */
   const FLB = { cols: 2, rows: 8, cw: 512, ch: 128, w: 2.5, h: 0.625, r: R - 1.2 };
   const floorAtlas = atlas(FLB.cols * FLB.cw, FLB.rows * FLB.ch);
   function paintFloorLabels() {
@@ -552,9 +548,9 @@ async function main() {
     g.textBaseline = 'alphabetic';
     for (let w = 1; w <= WEEKS; w++) {
       const x0 = ((w - 1) % FLB.cols) * FLB.cw, y0 = Math.floor((w - 1) / FLB.cols) * FLB.ch, cx = x0 + FLB.cw / 2;
-      const main = `${wk(w)} · ${sat(w)}`, maxW = FLB.cw - 28;
+      const main = wk(w).replace(/^W/, BAY[w][0] === BAY[w][1] ? 'Week ' : 'Weeks '), maxW = FLB.cw - 28;
       if (isNow(w)) {
-        const tail = '  ·  this week';
+        const tail = '  ·  your week';
         let k = 1;
         for (; k > 0.5; k -= 0.02) {
           g.font = `700 ${Math.round(54 * k)}px ${FONT}`; const mw = g.measureText(main).width;
@@ -594,7 +590,7 @@ async function main() {
     floorGroup.add(m);
   }
 
-  /* ---------------------------------------------------------------- this week's glow */
+  /* ---------------------------------------------------------------- your week's glow */
   const glowTex = atlas(256, 256);
   function paintGlow() {
     const { g } = glowTex, [r, gg, b, a] = TH().glow;
@@ -928,7 +924,7 @@ async function main() {
       line.textContent = machine ? machine.subtitle : '';
     } else {
       const c = chapterOf(cur);
-      id.innerHTML = `<span class="h-wk">${wk(cur)}</span><span class="h-date">Sat ${sat(cur)}</span>${isNow(cur) ? '<span class="h-now">this week</span>' : ''}`;
+      id.innerHTML = `<span class="h-wk">${wk(cur)}</span>${isNow(cur) ? '<span class="h-now">your week</span>' : ''}`;
       line.innerHTML = `<b class="h-lc" style="--cc:${c.color}">${c.name}</b> · ${esc(LINE[cur])}`;
     }
     renderRows();

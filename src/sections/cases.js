@@ -19,11 +19,11 @@
   if (!APP || !APP.registerSection) return;
 
   var TIER_NAME = { 1: 'plain', 2: 'generalist', 3: 'expert' };
-  /* TARA's Saturdays (the schedule payload's dates win when it is loaded) */
-  var WEEK_DATE = {
-    0: 'Sat 5 Sep', 1: 'Sat 12 Sep', 2: 'Sat 19 Sep', 3: 'Sat 26 Sep', 4: 'Sat 3 Oct', 5: 'Sat 10 Oct',
-    6: 'Sat 17 Oct', 7: 'Sat 24 Oct', 8: 'Sat 31 Oct', 9: 'Sat 7 Nov', 10: 'Sat 14 Nov', 11: 'Sat 21 Nov',
-    12: 'Sat 28 Nov', 13: 'Sat 5 Dec', 14: 'Sat 12 Dec'
+  /* what each TARA week is about, in two or three words */
+  var WEEK_NAME = {
+    0: 'Tensors and rays', 1: 'Networks that learn', 2: 'The transformer', 3: 'Opening it up', 4: 'Probes and circuits', 5: 'Values and DQN',
+    6: 'PPO and RLHF', 7: 'Eval design', 8: 'Running evals', 9: 'Agents and control', 10: 'Misalignment', 11: 'Reasoning and personas',
+    12: 'Project', 13: 'Project', 14: 'The talk'
   };
   /* TARA's chapters (the brand's chapter keys) and their names */
   var TARA_CH = [
@@ -37,7 +37,7 @@
     for (var i = 0; i < TARA_CH.length; i++) if (n != null && n >= TARA_CH[i].from && n <= TARA_CH[i].to) return TARA_CH[i];
     return null;
   }
-  /* The TARA Saturday a case belongs to, from the ARENA section it comes from.
+  /* The TARA week a case belongs to, from the ARENA section it comes from.
      (The payload's own `week` is ARENA's numbering, which is not TARA's.)
      W0 [0.0] [0.1] · W1 [0.2]-[0.5] · W2 [1.1] · W3 [1.2] · W4 [1.3]-[1.5] ·
      W5 [2.1] [2.2.1] · W6 [2.2.2] [2.3]-[2.5] · W7 [3.1] [3.2] · W8 [3.3] ·
@@ -54,16 +54,7 @@
     if (a === 4) return b <= 2 ? 10 : 11;
     return null;
   }
-  function weekDate(n) {
-    try {
-      var sch = APP.schedule && APP.schedule();
-      var ws = sch && sch.weeks;
-      for (var i = 0; ws && i < ws.length; i++) {
-        if (ws[i].n === n && ws[i].saturday && APP.prettyDate) return APP.prettyDate(ws[i].saturday);
-      }
-    } catch (e) {}
-    return WEEK_DATE[n] || '';
-  }
+  function weekName(n) { return WEEK_NAME[n] || ''; }
   function chHead(ch) {
     /* the schedule's own chapter names for the chapter's weeks, e.g. "Prerequisites and foundations" */
     try {
@@ -385,7 +376,7 @@
         if (chOpen) { mh.push('</section>'); chOpen = false; }
         curCh = chKey; curWk = undefined;
         var ch = chOfWeek(c._tw);
-        var head = ch ? chHead(ch) : 'Without a Saturday';
+        var head = ch ? chHead(ch) : 'Across the weeks';
         var eyebrow = ch ? (ch.from === ch.to ? 'W' + ch.from : 'W' + ch.from + '–' + ch.to) : '—';
         var chId = 'cases-ch-' + chKey;
         chapters.push({ key: chKey, head: head, chip: ch ? ch.chip : '—', eyebrow: eyebrow, id: chId });
@@ -401,14 +392,14 @@
         var gid = 'cases-g-' + chKey + '-' + (curWk == null ? 'none' : curWk);
         var wh;
         if (curWk == null) {
-          wh = '<span class="cases-wk-n">—</span><span class="cases-wk-date">No Saturday</span>';
+          wh = '<span class="cases-wk-n">—</span><span class="cases-wk-name">Any week</span>';
           rh.push('<button type="button" class="cases-rail-wk" data-go="' + gid + '" data-g="' + gid +
-            '"><b>—</b><span>no Saturday</span><span class="cases-n"></span></button>');
+            '"><b>—</b><span>any week</span><span class="cases-n"></span></button>');
         } else {
-          var wd = weekDate(curWk);
-          wh = '<span class="cases-wk-n">W' + curWk + '</span><span class="cases-wk-date">' + esc(wd) + '</span>';
+          var wd = weekName(curWk);
+          wh = '<span class="cases-wk-n">W' + curWk + '</span><span class="cases-wk-name">' + esc(wd) + '</span>';
           rh.push('<button type="button" class="cases-rail-wk" data-go="' + gid + '" data-g="' + gid +
-            '"><b>W' + curWk + '</b><span>' + esc(wd.replace(/^Sat\s+/, '')) + '</span>' +
+            '"><b>W' + curWk + '</b><span>' + esc(wd) + '</span>' +
             '<span class="cases-n"></span></button>');
         }
         mh.push('<section class="cases-week' + (curWk == null ? ' is-capstone' : '') + '" id="' + gid +
@@ -818,6 +809,7 @@
   APP.registerSection({
     id: 'cases',
     title: 'Cases',
+    titleOf: function (r) { var id = r.params && r.params.id; for (var i = 0; id && S.cards && i < S.cards.length; i++) if (S.cards[i].id === id) return S.cards[i].title; return null; },
     navOrder: 60,
 
     mount: function (el, route) {

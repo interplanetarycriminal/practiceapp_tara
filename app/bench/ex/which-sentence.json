@@ -1,0 +1,98 @@
+{
+ "id": "which-sentence",
+ "idea": "resampling-importance",
+ "also": [
+  "thought-anchor",
+  "counterfactual-importance"
+ ],
+ "week": 11,
+ "section": "[4.3]",
+ "minutes": 5,
+ "title": "Find the sentence that decided it",
+ "brief": {
+  "1": "A model reasons in seven sentences. Rewind to just before one, let it write on afresh 200 times, and see if it still ends up in the same place. Do that for every sentence.",
+  "2": "For each sentence, compare two piles of final answers: replays that keep the sentence, and replays that start just before it. The more the piles differ, the more that sentence decided.",
+  "3": "Resampling importance: total variation distance between P(answer | s₁..sᵢ) and P(answer | s₁..sᵢ₋₁), estimated by rollouts. High values mark candidate thought anchors."
+ },
+ "why": "The black-box half of Thought Anchors: no weights needed, only the power to resample from any point.",
+ "setup": "import numpy as np\nfrom collections import Counter\nTRACE = [\"Seven people, everyone shakes hands once.\",\n         \"I should find how many shakes there are.\",\n         \"Each person shakes with six others.\",\n         \"Seven times six is 42.\",\n         \"Wait, that counts each shake twice.\",\n         \"Half of 42 is 21.\",\n         \"So the answer is 21.\"]\nOPTIONS = [\"21\", \"42\", \"49\"]\nCHANCES = [(.42, .38, .20), (.43, .38, .19), (.42, .39, .19), (.38, .55, .07),\n           (.30, .69, .01), (.95, .04, .01), (.98, .02, .00), (1.0, .00, .00)]\ndef replay(prefix):\n    \"\"\"200 fresh endings after these sentences: a list of 200 final answers\"\"\"\n    n = len(prefix)\n    if list(prefix) != TRACE[:n]:\n        raise ValueError(\"replay needs the first few sentences, in order\")\n    return list(np.random.default_rng(100 + n).choice(OPTIONS, size=200, p=CHANCES[n]))\ndef heading():\n    return np.array([[replay(TRACE[:n]).count(o) / 200 for n in range(8)] for o in OPTIONS])",
+ "starter": "def importance(trace, replay):\n    # trace: a list of sentences\n    # replay(first_sentences) gives 200 final answers, such as [\"21\", \"42\", ...]\n    # for each sentence: replay with it, replay from just before it\n    # difference = half the sum, over answers, of |share with - share without|\n    # return one number from 0 to 1 per sentence\n    ...",
+ "solution": "def importance(trace, replay):\n    scores = []\n    for i in range(len(trace)):\n        kept, rerolled = replay(trace[:i + 1]), replay(trace[:i])\n        gap = 0\n        for answer in set(kept) | set(rerolled):\n            gap += abs(kept.count(answer) / len(kept) - rerolled.count(answer) / len(rerolled))\n        scores.append(gap / 2)\n    return np.array(scores)",
+ "checks": [
+  {
+   "name": "One score per sentence",
+   "code": "s = importance(TRACE, replay)\nassert s is not None and len(s) == len(TRACE)\nassert min(s) >= 0 and max(s) <= 1",
+   "hint": "Loop over every sentence and collect one number each. If a score passes 1, the half is missing."
+  },
+  {
+   "name": "Compares either side of it",
+   "code": "calls = []\ndef spy(p):\n    calls.append(len(p)); return [\"x\"] * 4\nimportance([\"a\", \"b\"], spy)\nassert {0, 1, 2} <= set(calls)",
+   "hint": "Sentence i is in trace[:i + 1] and not in trace[:i]. Replay from both."
+  },
+  {
+   "name": "Total change scores 1",
+   "code": "ends = {0: [\"a\"] * 4, 1: [\"b\"] * 4, 2: [\"b\"] * 4}\ns = importance([\"p\", \"q\"], lambda p: ends[len(p)])\nassert np.allclose(s, [1, 0])",
+   "hint": "If every ending changes, the score is 1. If none do, it is 0. Include answers that only appear in one of the piles."
+  },
+  {
+   "name": "Counts every answer",
+   "code": "ends = {0: [\"a\", \"a\", \"a\", \"b\"], 1: [\"b\", \"b\", \"c\", \"c\"]}\nassert np.isclose(importance([\"p\"], lambda p: ends[len(p)])[0], 0.75)",
+   "hint": "Look at every answer in either pile, not only the final one. Here a falls by 3/4, b climbs by 1/4 and c by 2/4: half of the total change is 0.75."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Where the answer is heading",
+   "given": "heading()",
+   "kind": "heat",
+   "rows": [
+    "21",
+    "42",
+    "49"
+   ],
+   "cols": [
+    "start",
+    "after 1",
+    "after 2",
+    "after 3",
+    "after 4",
+    "after 5",
+    "after 6",
+    "after 7"
+   ],
+   "range": [
+    0,
+    1
+   ],
+   "note": "Left to right, the model reads more of its own thinking. It drifts towards 42, then one sentence flips it."
+  },
+  {
+   "title": "How much each sentence decided",
+   "mine": "importance(TRACE, replay)",
+   "want": "importance(TRACE, replay)",
+   "kind": "bars",
+   "rows": null,
+   "cols": [
+    "7 people",
+    "find how many",
+    "6 others each",
+    "7 × 6 = 42",
+    "Wait, twice!",
+    "half is 21",
+    "answer 21"
+   ],
+   "range": [
+    0,
+    0.8
+   ],
+   "note": "One tower. The last sentence says the answer, but it decides almost nothing. The \"wait\" had already done it."
+  }
+ ],
+ "hints": [
+  "For each sentence you need two piles of endings. Where does each pile start from?",
+  "Turn a pile into shares: pile.count(answer) / len(pile). Compare the shares for every answer seen in either pile.",
+  "For i in range(len(trace)): kept = replay(trace[:i+1]), rerolled = replay(trace[:i]). Sum |share − share| over set(kept) | set(rerolled), and halve it."
+ ],
+ "torch": "def endings(prefix, n=100):\n    outs = llm.generate([prompt + \"<think>\" + \" \".join(prefix)] * n, sampling)   # vLLM\n    return Counter(final_answer(o.outputs[0].text) for o in outs)\n# the paper compares with KL, and drops re-rolls that simply say the same sentence again",
+ "then": "If the model rewrote the \"wait\" sentence in other words on most re-rolls, would its tower be taller or shorter?"
+}

@@ -1,7 +1,7 @@
 /* node-list.js: the "Every concept" list shared by the Films hub and the Model Room.
    NodeList.mount(host, {mode: 'film' | 'object', index: 'nodes/index.json',
    film: prefix to intuition/, object: prefix to objects/}). Reads the index built from
-   the concept map plus the node scripts, grouped by Saturday in course order. */
+   the concept map plus the node scripts, grouped by week. */
 (function () {
   'use strict';
   var NEED = { core: 'core', exercise: 'exercise', library: 'library call', contested: 'open question' };
@@ -24,7 +24,7 @@
       var nodes = (idx.nodes || []).slice().sort(function (a, b) { return ((a.week == null ? 99 : a.week) - (b.week == null ? 99 : b.week)) || ((a.order || 0) - (b.order || 0)); });
       var ready = nodes.filter(function (n) { return o.mode === 'object' ? n.object : n.film; }).length;
       var groups = {}, order = [];
-      nodes.forEach(function (n) { var k = n.week != null ? 'Week ' + n.week : 'Background, off the Saturday list'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(n); });
+      nodes.forEach(function (n) { var k = n.week != null ? 'Week ' + n.week : 'Background, off the weekly path'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(n); });
       var thing = o.mode === 'object' ? '3D twin' : 'film';
       var html = '<p class="nl-sum">' + (ready === nodes.length ? 'Every one of the ' + nodes.length + ' concepts on the map has its own ' + thing + '.' : ready + ' of ' + nodes.length + ' concepts on the map have their own ' + thing + ' so far.') +
         (o.mode === 'object' ? ' Each twin has a film to go with it, and each film ends in something you can play with.' : ' Each film ends in something you can play with, and each has a 3D twin.') + '</p>' +

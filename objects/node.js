@@ -1,6 +1,6 @@
 /* Node objects: the 3D twin of every concept-map node, drawn with the Object Lessons
    kit from the "object" block of intuition/nodes/<id>.json.
-   Spec format: /mnt/project-files/node-films/SPEC.md. Page: objects/node.html?id=<concept id>. */
+   Spec format: docs/IDEA-SPEC.md. Page: objects/node.html?id=<concept id>. */
 import { run, THREE, K, C } from './kit.js';
 
 const id = new URLSearchParams(location.search).get('id') || '';
@@ -241,12 +241,13 @@ async function main() {
   const kid = knobs.map((k) => k.id);
   const impl = (KINDS[o.kind] || KINDS.blocks)(o, kid);
   const filmHref = spec.linked_film && !(spec.chapters && spec.chapters.length) ? `../intuition/${spec.linked_film}` : `../intuition/node.html?id=${id}`;
-  const links = [{ label: 'Watch the film (2D)', href: filmHref }, { label: 'On the concept map', href: `../index.html#map/node=${id}` }];
-  if (node.week != null) links.push({ label: `Open week ${node.week}`, href: `../index.html#today/week-${String(node.week).padStart(2, '0')}` });
-  if (node.case) links.push({ label: 'Case study', href: `../index.html#cases/${node.case}` });
+  const links = [{ label: 'Watch the film (2D)', href: filmHref }, { label: 'This idea, step by step', href: `../index.html#idea/${id}` }];
+  if (node.week != null) links.push({ label: `Open week ${node.week}`, href: `../index.html#path/w${node.week}` });
+  if (node.case) links.push({ label: 'Case study', href: `../library.html#cases/${node.case}` });
   document.title = `${o.title || spec.title} · Object Lessons`;
+  const bare = (c) => JSON.parse(JSON.stringify(c || '').replace(/<\/?(?:code|b|i|em)>/g, ''));   // captions here are plain text
   const beats = (o.beats || []).slice(0, 8).map((b) => ({
-    tag: spec.need || 'core', cap: b.cap || '', cam: VIEWS[b.view] || VIEWS.iso,
+    tag: spec.need || 'core', cap: bare(b.cap), cam: VIEWS[b.view] || VIEWS.iso,
     set: Object.fromEntries(Object.entries(b.set || {}).filter(([k]) => kid.includes(k))),
   }));
   if (!beats.length) beats.push({ tag: spec.need || 'core', cap: spec.allegory || '', cam: VIEWS.iso });

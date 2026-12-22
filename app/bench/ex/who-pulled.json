@@ -1,0 +1,65 @@
+{
+ "id": "who-pulled",
+ "idea": "direct-logit-attribution",
+ "also": [
+  "logit-difference",
+  "residual-stream"
+ ],
+ "week": 3,
+ "section": "[1.2]",
+ "minutes": 3,
+ "title": "Score every pull on the rope",
+ "brief": {
+  "1": "The answer is a tug of war between two names. Every part of the model pulled a little. Work out how hard, and which way, each one pulled.",
+  "2": "The final stream is a sum of what each part wrote. The gap between two logits is a dot product with one direction: the right word's column minus the wrong word's. So each part gets its own score.",
+  "3": "Project each component onto W_U[:, right] − W_U[:, wrong]. By linearity the scores sum to the logit difference, once the final norm's scale is frozen (done here)."
+ },
+ "why": "The quickest way from “it got the answer right” to “these two heads did it”.",
+ "setup": "names = [\"embed\", \"attn 0\", \"mlp 0\", \"attn 1\", \"mlp 1\", \"attn 2\", \"mlp 2\"]\n_rng = np.random.default_rng(21)\nW_U = _rng.normal(size=(10, 6)) / np.sqrt(10)\nright, wrong = 1, 4\n_dir = W_U[:, 1] - W_U[:, 4]\n_side = _rng.normal(size=(7, 10)) * .8\n_side -= np.outer(_side @ _dir, _dir) / (_dir @ _dir)\nparts = _side + np.outer([.1, -.3, .2, .4, -.2, 3.1, -1.1], _dir) / (_dir @ _dir)",
+ "starter": "def pulls(parts, W_U, right, wrong):\n    # parts: [part, d], what each part of the model wrote    W_U: [d, vocab]\n    # give back [part]: how hard each pulled towards `right` and away from `wrong`\n    rope = ...              # [d]\n    return ...\n",
+ "solution": "def pulls(parts, W_U, right, wrong):\n    rope = W_U[:, right] - W_U[:, wrong]\n    return parts @ rope\n",
+ "checks": [
+  {
+   "name": "one pull per part",
+   "code": "assert pulls(parts, W_U, right, wrong).shape == (7,)",
+   "hint": "rope is one column of W_U minus another: shape [10]. Then parts @ rope."
+  },
+  {
+   "name": "the pulls add up",
+   "code": "total = parts.sum(0) @ W_U\nnp.testing.assert_allclose(pulls(parts, W_U, right, wrong).sum(), total[right] - total[wrong])",
+   "hint": "All the pulls together should equal the model's own gap. No abs, no softmax: sums only split if everything stays linear."
+  },
+  {
+   "name": "swap the names, flip the sign",
+   "code": "np.testing.assert_allclose(pulls(parts, W_U, wrong, right), -pulls(parts, W_U, right, wrong))",
+   "hint": "It should be right minus wrong, not right alone."
+  }
+ ],
+ "shows": [
+  {
+   "title": "who pulled, and which way",
+   "mine": "pulls(parts, W_U, right, wrong)",
+   "want": "pulls(parts, W_U, right, wrong)",
+   "kind": "bars",
+   "note": "attn 2 did most of it. mlp 2 pulled back.",
+   "cols": [
+    "embed",
+    "attn 0",
+    "mlp 0",
+    "attn 1",
+    "mlp 1",
+    "attn 2",
+    "mlp 2"
+   ],
+   "rows": null,
+   "range": null
+  }
+ ],
+ "hints": [
+  "What single direction makes the right word win and the wrong word lose?",
+  "It is the difference of two columns of W_U.",
+  "rope = W_U[:, right] - W_U[:, wrong], then parts @ rope."
+ ],
+ "torch": "rope = model.W_U[:, right] - model.W_U[:, wrong]\nstack, labels = cache.decompose_resid(return_labels=True)            # [part, batch, seq, d]\npulls = cache.apply_ln_to_stack(stack)[:, 0, -1] @ rope",
+ "then": "Use only the right word's column. Which parts would now look helpful, though they help both names?"
+}

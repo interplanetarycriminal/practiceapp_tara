@@ -2,8 +2,8 @@
 then the list hints (summarise.py, CPU only).
 Each job runs in its own process, so GPU memory is handed back between jobs. Every job is resumable.
 
-    python run_all.py --data Z:/tara-lab/data --work Z:/tara-lab/work --lock Z:/tara-lab/gpulock.py --smoke
-    python run_all.py --data Z:/tara-lab/data --work Z:/tara-lab/work --lock Z:/tara-lab/gpulock.py
+    python run_all.py --data tara-lab/data --work tara-lab/work --lock tara-lab/gpulock.py --smoke
+    python run_all.py --data tara-lab/data --work tara-lab/work --lock tara-lab/gpulock.py
 
 --smoke runs everything on a sliver of the data into <work>/smoke-out, in a minute or two, to prove the pipeline.
 The real run writes into lab/data of this checkout.

@@ -1,45 +1,43 @@
-/* shared/tara-bar.js: the one top bar on TARA's standalone pages (the films, the 3D objects and
-   the Model Room, the Lab). Plain script, no build step, no dependencies. Load it with its
-   stylesheet, then mount it:
+/* shared/tara-bar.js: the one top bar on the pages that live outside the app's front door (the films, the
+   3D objects and the Model Room, the Lab). Plain script, no build step, no dependencies. Load it with
+   its stylesheet, then mount it:
 
      <link rel="stylesheet" href="<root>/shared/tara-bar.css">
      <script src="<root>/shared/tara-bar.js"></script>
      TaraBar.mount({ tab: 'library', title: 'Model Room', onTier: function (n) { ... } });
 
-   The bar: the TARA lockup (to the shell's #today), the tabs, the page's own slot (an "up" link,
-   a title, page tools), the tier control (Plain / Generalist / Expert; keys 1/2/3 unless typing;
-   writes tara.tier + tara.resolution) and, on films and objects, the 2D | 3D switch.
+   The bar: the lockup (to the path), the app's five places (Path, Recall, Build, Lab, Library), the page's
+   own slot (an "up" link, a title, page tools), the depth control (Plain / Generalist / Expert; keys
+   1/2/3 unless typing; writes tara.tier + tara.resolution), the lamp, and on films and objects the
+   2D | 3D switch. A phone on its side (narrower than 1080px and at most 500px tall) gets one row: the mark,
+   the page's slot, the depth, 2D | 3D (no tabs).
 
-   The shell is `sessionStorage['tara.shell']` (V2's next.html writes its own name there) or
-   else the site's index.html, resolved against the site root (the folder that holds shared/).
-   V2 mode (the shell is V2_DOC, or the page is in V2's viewer): V2's five tabs (Today, Weeks,
-   Practice, Library, Lab), the lamp, and the theme from tara.v2.theme. V1 mode (everyone else,
-   the live site's visitors): the places V1's own nav has (Now, Plan, Drill, Films, 3D, Lab), no
-   lamp, and the page follows the device's theme as it always did.
-   A phone on its side (narrower than 1080px and at most 500px tall) gets one row: the mark, the
-   page's slot, the tier, 2D | 3D (no tabs).
+   Coming from somewhere. A page opened with ?from=<app route> (?from=idea/softmax, ?from=path/w4) gets
+   its up link pointed back at that route, whatever the page asked for, and hands ?from on through 2D | 3D.
 
-   Inside the V2 shell's viewer (an iframe whose top window has TARA_SHELL === 'v2') there is
-   no bar: mount() renders at most a slim row (title, page tools, 2D | 3D) and hides nothing
-   else; links back to the shell route the top window to the hash; the Lab opens in the top
-   window. The click protocol with the shell (src/notes/bars.md): handle a click only when
-   !e.defaultPrevented, and preventDefault() when you do, so a click never navigates twice.
+   Framed. The app shows long reading in a frame (index.html > library.html?embed=1 > a film), so any page
+   here may sit one or two frames deep. Framed by this site there is no bar: mount() renders at most a slim
+   row (title, page tools, 2D | 3D). Links then steer the outer windows: an app route goes to the app's hash,
+   a library address to the library's hash, the Lab takes the whole window.
+   The click protocol: handle a click only when !e.defaultPrevented, and preventDefault() when you do, so a
+   click never navigates twice.
 
    API (window.TaraBar; every call is safe before or without a mount):
-     mount(opts) -> bar       opts: { tab: 'today'|'weeks'|'practice'|'library'|'lab' (V2's tab),
-                                v1tab: 'today'|'plan'|'drill'|'films'|'3d'|'lab' (V1's; default:
-                                the page's folder), title, titleTag ('div'|'h1'), titleHref,
-                                up: {href, label},
+     mount(opts) -> bar       opts: { tab: 'path'|'recall'|'build'|'lab'|'library', title,
+                                titleTag ('div'|'h1'), titleHref, up: {href, label, title},
                                 tools: [Element], dim: {active: '2d'|'3d', href, title},
                                 host (fill this element), replace (replace this element),
-                                onTier(n), keys (default true), slim (viewer row, default true),
+                                onTier(n), keys (default true), slim (framed row, default true),
                                 root (site root, when the script cannot find its own URL) }
      bar = { el, mode: 'full'|'slim'|'none', setTitle(t), setUp(u), setDim(d), setTools(list), height() }
      tier() -> 1|2|3   setTier(n)   onTier(fn) -> off()   names {1,2,3}
-     inViewer() -> bool   isV2() -> bool (V2 mode)   docs {v1, v2}: the shells' file names
-     shellDoc() -> the shell's file name   shellHref('#hash') -> URL
-     root() -> site root URL (with a trailing slash)   isShellURL(url)
-     theme() -> applies tara.v2.theme (V2 mode)   toggleTheme() -> the lamp's pull (as the shell's)
+     week() -> the learner's own week 0-14, or null before they start (localStorage tara.path.v1)
+     from() -> {route, href, label} or null
+     inViewer() -> framed by this site?
+     appHref(hash) -> URL in the app; older hashes ('#today', '#weeks/3', '#week-05', '#map/node=x') are
+                      turned into today's routes   (shellHref is the same function under its older name)
+     root() -> site root URL (with a trailing slash)
+     theme() -> applies tara.v2.theme   toggleTheme() -> the lamp's pull
      heights {narrow, wide, short, slim, wideFrom, shortTo}: the bar's px heights (before the safe
      area)   fullHeight() -> the full bar's height at this viewport, for pages that hold its room
 
@@ -68,69 +66,96 @@
   /* ---------------------------------------------------------------- storage (never throws) */
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
-  function ssGet(k) { try { return window.sessionStorage.getItem(k); } catch (e) { return null; } }
 
-  /* ---------------------------------------------------------------- the shell */
-  /* The two shells' file names: the one place that names them (lab/ui/bar.js asks TaraBar.isV2()).
-     Today V1, the live site, is index.html and V2 is the preview at next.html. When V2 takes over
-     the front door, change these two lines to V2_DOC = 'index.html', V1_DOC = 'classic.html'
-     (the classic shell then writes sessionStorage tara.shell = 'classic.html' on boot, as next.html
-     writes 'next.html' today, so its visitors keep V1's tabs). FRONT_DOC never changes: it is what
-     a tab with no tara.shell goes back to, and what the pages' own links name. */
-  var V2_DOC = 'next.html';
-  var V1_DOC = 'index.html';
-  var FRONT_DOC = 'index.html';
-  function shellDoc() {
-    var s = ssGet('tara.shell');
-    return s && /^[A-Za-z0-9._-]+\.html$/.test(s) ? s : FRONT_DOC;
+  /* ---------------------------------------------------------------- the app and the library */
+  /* The two documents these pages link to: the app (index.html: path, ideas, recall, build) and the
+     library (library.html: the long reading, which the app also shows framed under #read/<address>). */
+  var APP_DOC = 'index.html';
+  var LIB_DOC = 'library.html';
+  var NEW = /^(?:path|to|idea|recall|build|library|read)(?:[\/?]|$)/;
+  /* any address this site has ever used -> the app's route for it */
+  function route(h) {
+    h = String(h == null ? '' : h).replace(/^#/, '');
+    var m;
+    if (!h || /^today$/.test(h)) return 'path';
+    if ((m = h.match(/^(?:weeks|today\/week-|plan\/week-)\/?0*(\d{1,2})/))) return 'path/w' + m[1];
+    if (h === 'weeks') return 'path';
+    if (h === 'practice') return 'recall';
+    if ((m = h.match(/^map\/node=([\w-]+)/))) return 'idea/' + m[1];
+    return NEW.test(h) ? h : 'read/' + h;
   }
-  function shellHref(hash) {
-    hash = hash == null ? '' : String(hash);
-    if (hash && hash.charAt(0) !== '#') hash = '#' + hash;
-    return new URL(shellDoc() + hash, root()).href;
+  function appHref(hash) {
+    if (String(hash).replace(/^#/, '') === 'lab') return root() + 'lab/index.html';
+    return root() + APP_DOC + '#' + route(hash);
   }
-  /* a link to a shell document: the site root, the front door or V2 (V1 by any other name, such as
-     classic.html after the swap, is a request for V1 and is left alone) */
-  function isShellURL(u) {
-    try { u = u instanceof URL ? u : new URL(u, location.href); } catch (e) { return false; }
-    if (u.origin !== location.origin) return false;
-    var r = new URL(root()).pathname;
-    return u.pathname === r || u.pathname === r + FRONT_DOC || u.pathname === r + V2_DOC;
+  /* what a same-site URL is: {app: 'idea/x'} | {lib: 'week-05'} | {lab: true} | null */
+  function classify(u) {
+    try { u = u instanceof URL ? u : new URL(u, location.href); } catch (e) { return null; }
+    var r = new URL(root());
+    if (u.origin !== r.origin || u.pathname.indexOf(r.pathname) !== 0) return null;
+    var p = u.pathname.slice(r.pathname.length), h = u.hash.replace(/^#/, '');
+    if (p === '' || p === APP_DOC) return { app: route(h) };
+    if (p === LIB_DOC || p === 'next.html') return { lib: h };
+    if (p.indexOf('lab/') === 0) return { lab: true };
+    return null;
   }
-  function isLabURL(u) {
-    if (u.origin !== location.origin) return false;
-    return u.pathname.indexOf(new URL(root()).pathname + 'lab/') === 0;
+  /* the windows around this one, nearest first, as far as they are ours */
+  function around() {
+    var out = [], w = window;
+    try { while (w !== w.parent && out.length < 5) { w = w.parent; void w.document; out.push(w); } } catch (e) { /* another site's frame */ }
+    return out;
   }
-  function inViewer() {
-    try { return window.top !== window.self && window.top.TARA_SHELL === 'v2'; } catch (e) { return false; }
+  function docOf(w) { try { var r = new URL(root()).pathname, p = w.location.pathname; return p === r ? APP_DOC : p.indexOf(r) === 0 ? p.slice(r.length) : ''; } catch (e) { return ''; } }
+  function framed(doc) { var a = around(); for (var i = 0; i < a.length; i++) if (docOf(a[i]) === doc) return a[i]; return null; }
+  function inViewer() { return !!(framed(APP_DOC) || framed(LIB_DOC)); }
+  function setHash(w, h) {
+    h = '#' + h;
+    if (w.location.hash === h) w.dispatchEvent(new w.HashChangeEvent('hashchange')); else w.location.hash = h;
   }
-  /* V2 mode: inside V2's viewer, or in a tab whose shell is V2 */
-  function isV2() { return inViewer() || shellDoc() === V2_DOC; }
+  /* go there from inside a frame: the nearest window that can show it */
+  function steer(c, u) {
+    var app = framed(APP_DOC), lib = framed(LIB_DOC);
+    try {
+      if (c.app && app) return setHash(app, c.app);
+      if (c.lib != null && lib) return setHash(lib, c.lib || 'library');
+      if (c.lib != null && app) return setHash(app, c.lib ? 'read/' + c.lib : 'library');
+    } catch (e) { /* fall through to a plain navigation */ }
+    window.top.location.href = u.href;
+  }
 
-  /* ---------------------------------------------------------------- theme: follow the shell's lamp */
-  /* V2 mode only: V1 has no lamp, so for its visitors the pages follow the device, as they always did */
+  /* ?from=<app route>: where this page was opened from */
+  function from() {
+    var f = null;
+    try { f = new URLSearchParams(location.search).get('from'); } catch (e) { /* */ }
+    if (!f || !/^(?:path|to|idea|recall|build|library|read)(?:\/[\w.\/=-]*)?$/.test(f)) return null;
+    var k = f.split('/')[0], w = f.match(/^path\/w(\d+)$/);
+    var label = w ? 'Week ' + w[1] : { path: 'Path', to: 'Route', idea: 'The idea', recall: 'Recall', build: 'Build', library: 'Library', read: 'Reading' }[k];
+    return { route: f, href: root() + APP_DOC + '#' + f, label: label };
+  }
+  function withFrom(href) {
+    var f = from();
+    if (!f || !href) return href;
+    try {
+      var u = new URL(href, location.href);
+      if (u.origin !== location.origin || classify(u) || u.searchParams.has('from')) return href;
+      u.searchParams.set('from', f.route);
+      return u.href.replace(/%2F/g, '/');
+    } catch (e) { return href; }
+  }
+  /* the learner's own week on the path; null before they have started */
+  function week() {
+    try { var w = (JSON.parse(lsGet('tara.path.v1')) || {}).week; return w == null || !isFinite(w) ? null : Math.max(0, Math.min(14, Math.round(Number(w)))); }
+    catch (e) { return null; }
+  }
+
+  /* ---------------------------------------------------------------- theme: the lamp's choice, kept in tara.v2.theme */
   var THEME_SET = false;
   function theme() {
-    var html = document.documentElement, v = null;
-    if (inViewer()) {      // the viewer: exactly the shell's resolved theme
-      try { v = window.top.document.documentElement.getAttribute('data-theme'); } catch (e) { v = null; }
-    }
-    if (v !== 'light' && v !== 'dark' && isV2()) {
-      v = String(lsGet('tara.v2.theme') || '').replace(/"/g, '');
-      if (v !== 'light' && v !== 'dark') v = null;
-    }
-    if (v) { if (html.getAttribute('data-theme') !== v) html.setAttribute('data-theme', v); THEME_SET = true; }
+    var html = document.documentElement, v = String(lsGet('tara.v2.theme') || '').replace(/"/g, '');
+    if (v === 'light' || v === 'dark') { if (html.getAttribute('data-theme') !== v) html.setAttribute('data-theme', v); THEME_SET = true; }
     else if (THEME_SET) { html.removeAttribute('data-theme'); THEME_SET = false; }
   }
   theme();
-  var topObs = null;
-  if (inViewer()) {
-    try {
-      topObs = new window.top.MutationObserver(theme);
-      topObs.observe(window.top.document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-      window.addEventListener('pagehide', function () { if (topObs) { topObs.disconnect(); topObs = null; } });
-    } catch (e) { /* */ }
-  }
   /* the lamp (BRAND.md section 10), exactly as the shell's: it flips what you see, and a flip
      that lands on what the device already shows goes back to following the device */
   function osDark() { try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; } }
@@ -203,9 +228,6 @@
     document.documentElement.setAttribute('data-tara-tier', String(n));
     for (var b = 0; b < bars.length; b++) bars[b].paintTier();
     if (changed) for (var i = 0; i < tierFns.length; i++) { try { tierFns[i](n); } catch (e) { if (window.console) console.error(e); } }
-    if (changed && inViewer()) {      // the shell's control follows at once (its storage listener would too)
-      try { var A = window.top.APP; if (A && typeof A.setTier === 'function' && A.tier && A.tier() !== n) A.setTier(n); } catch (e) { /* */ }
-    }
     return n;
   }
   function onTier(fn) {
@@ -216,6 +238,11 @@
     if (!e) return;
     if (e.key === 'tara.tier' || e.key === 'tara.resolution') { var n = readTier(); if (n !== TIER) setTier(n, { write: false }); }
     else if (e.key === 'tara.v2.theme') { theme(); paintLamps(); }
+  });
+  /* the app, or the library around this page, sends the depth down (postMessage, see docs/ARCHITECTURE.md) */
+  window.addEventListener('message', function (e) {
+    var d = e && e.origin === location.origin && e.data;
+    if (d && d.type === 'tara:tier') setTier(d.n, { write: false });
   });
   /* the Lab's reading layer (and anything else that speaks its event) changed the tier */
   window.addEventListener('tara:tier', function (e) {
@@ -244,7 +271,7 @@
     });
   }
 
-  /* ---------------------------------------------------------------- links back to the shell */
+  /* ---------------------------------------------------------------- links back to the app */
   var clicksOn = false;
   function clicks() {
     if (clicksOn) return; clicksOn = true;
@@ -256,25 +283,12 @@
       if (tgt && tgt !== '_self' && tgt !== '_top' && tgt !== '_parent') return;
       var u;
       try { u = new URL(a.getAttribute('href'), location.href); } catch (err) { return; }
-      if (inViewer()) {
-        if (isShellURL(u)) {
-          e.preventDefault();
-          var h = u.hash && u.hash.length > 1 ? u.hash : '#today';
-          try { if (window.top.location.hash === h) window.top.dispatchEvent(new HashChangeEvent('hashchange')); else window.top.location.hash = h; }
-          catch (err) { window.top.location.href = shellHref(h); }
-        } else if (isLabURL(u)) {
-          e.preventDefault();
-          window.top.location.href = u.href;
-        }
-        return;
-      }
-      /* standalone: the pages' links name the front door (index.html); in a tab whose shell is
-         another document, they go there */
-      var r = new URL(root()).pathname;
-      if (u.origin === location.origin && (u.pathname === r || u.pathname === r + FRONT_DOC) && shellDoc() !== FRONT_DOC) {
-        e.preventDefault();
-        location.href = shellHref(u.hash);
-      }
+      var c = classify(u);
+      if (!c) return;
+      if (inViewer()) { e.preventDefault(); steer(c, u); return; }
+      /* on its own: reading opens in the app, under its bar, rather than as a bare library page */
+      if (c.lib != null && !u.search) { e.preventDefault(); location.href = root() + APP_DOC + '#' + (c.lib ? route(c.lib) : 'library'); }
+      else if (c.app && u.hash.slice(1) !== c.app) { e.preventDefault(); location.href = root() + APP_DOC + '#' + c.app; }
     });
   }
 
@@ -285,7 +299,7 @@
   /* the bar's heights in px, before env(safe-area-inset-top); pages that hold the bar's room
      before this script arrives use the same numbers (see shared/tara-bar.css):
      narrow (< wideFrom): two rows; wide: one row; short (< wideFrom and at most shortTo tall, a
-     phone on its side): one row without the tabs; slim: the row in V2's viewer */
+     phone on its side): one row without the tabs; slim: the row when framed */
   var HEIGHTS = { narrow: 99, wide: 67, short: 51, slim: 50, wideFrom: 1080, shortTo: 500 };
   function matches(q) { try { return window.matchMedia(q).matches; } catch (e) { return false; } }
   function fullHeight() {
@@ -293,21 +307,9 @@
     return matches('(max-height: ' + HEIGHTS.shortTo + 'px)') ? HEIGHTS.short : HEIGHTS.narrow;
   }
 
-  /* the tabs: [id, label, where]. V2 mode: V2's five tabs. V1 mode: what V1's own nav offers
-     (its sections Now, Plan and Drill; the hooks' Films, 3D and Lab), so every tab lands where
-     it says. A '#hash' goes to the shell, anything else is a page under the site root. */
-  var TABS_V2 = [['today', 'Today', '#today'], ['weeks', 'Weeks', '#weeks'], ['practice', 'Practice', '#practice'],
-    ['library', 'Library', '#library'], ['lab', 'Lab', '#lab']];
-  var TABS_V1 = [['today', 'Now', '#today'], ['plan', 'Plan', '#plan'], ['drill', 'Drill', '#drill'],
-    ['films', 'Films', 'intuition/index.html'], ['3d', '3D', 'objects/index.html'], ['lab', 'Lab', 'lab/index.html']];
-  /* V1's current tab: opts.v1tab, else the page's folder (films, the 3D objects, the Lab) */
-  function v1Tab(o) {
-    if (o.v1tab) return o.v1tab;
-    var p = location.pathname, r = new URL(root()).pathname;
-    var m = p.indexOf(r) === 0 ? p.slice(r.length).match(/^(intuition|objects|lab)\//) : null;
-    if (m) return { intuition: 'films', objects: '3d', lab: 'lab' }[m[1]];
-    return o.tab === 'lab' || o.tab === 'today' ? o.tab : '';
-  }
+  /* the app's five places: [id, label, where] */
+  var TABS = [['path', 'Path', 'index.html#path'], ['recall', 'Recall', 'index.html#recall'], ['build', 'Build', 'index.html#build'],
+    ['lab', 'Lab', 'lab/index.html'], ['library', 'Library', 'index.html#library']];
 
   /* ---------------------------------------------------------------- building */
   function el(tag, cls, text) {
@@ -328,7 +330,7 @@
         x.title = side === '2d' ? 'You are in 2D' : 'You are in 3D';
       } else {
         x = el('a', 'tb-dimx fu-seg__opt', lab);
-        x.href = d.href || '#';
+        x.href = withFrom(d.href) || '#';
         x.title = d.title || (side === '3d' ? 'Hold this idea in 3D' : 'Back to 2D');
         if (!d.href) x.setAttribute('aria-disabled', 'true');
       }
@@ -370,20 +372,18 @@
 
     if (mode === 'full') {
       var brand = el('a', 'tb-brand fu-lockup fu-lockup--s');
-      brand.href = shellHref('#today');
-      brand.setAttribute('aria-label', 'its okay to fumble upon tara: today');
+      brand.href = root() + APP_DOC + '#path';
+      brand.setAttribute('aria-label', 'its okay to fumble upon tara: your path');
       brand.innerHTML = MARK + WORDMARK;
       r1.appendChild(brand);
 
-      var v2 = isV2(), on = v2 ? o.tab : v1Tab(o);
-      bar.classList.add(v2 ? 'tb-v2' : 'tb-v1');
       var nav = el('nav', 'tb-tabs');
       nav.setAttribute('aria-label', 'Main');
-      (v2 ? TABS_V2 : TABS_V1).forEach(function (t) {
+      TABS.forEach(function (t) {
         var a = el('a', 'tb-tab', t[1]);
-        a.href = t[2].charAt(0) === '#' ? shellHref(t[2]) : root() + t[2];
+        a.href = root() + t[2];
         a.setAttribute('data-tab', t[0]);
-        if (t[0] === on) { a.setAttribute('aria-current', 'true'); a.className += ' is-on'; }
+        if (t[0] === o.tab) { a.setAttribute('aria-current', 'true'); a.className += ' is-on'; }
         nav.appendChild(a);
       });
       r1.appendChild(nav);
@@ -420,7 +420,7 @@
     var dimSlot = el('div', 'tb-dimslot');
     r2.appendChild(dimSlot);
 
-    if (mode === 'full' && isV2()) {          /* the lamp, as in V2's bar (wide screens; V2 mode only) */
+    if (mode === 'full') {                    /* the lamp (wide screens) */
       var lamp = el('button', 'tb-lamp fu-lamp');
       lamp.type = 'button';
       lamp.innerHTML = LAMP;
@@ -441,6 +441,8 @@
     page.appendChild(tools);
 
     B.setUp = function (u) {
+      var f = from();
+      if (f) u = { href: f.href, label: f.label, title: 'Back to ' + (f.label === 'The idea' ? 'the idea you came from' : f.label.toLowerCase()) };
       if (!u || !u.href || viewer) { up.hidden = true; return; }
       up.hidden = false;
       up.href = u.href;
@@ -485,18 +487,17 @@
   }
 
   window.TaraBar = {
-    version: '2.1.0',
+    version: '3.0.0',
     mount: mount,
     tier: function () { return TIER; },
     setTier: function (n) { return setTier(n); },
     onTier: onTier,
     names: NAMES,
+    week: week,
+    from: from,
     inViewer: inViewer,
-    isV2: isV2,
-    docs: { v1: V1_DOC, v2: V2_DOC },
-    shellDoc: shellDoc,
-    shellHref: shellHref,
-    isShellURL: isShellURL,
+    appHref: appHref,
+    shellHref: appHref,
     root: root,
     theme: theme,
     toggleTheme: toggleTheme,

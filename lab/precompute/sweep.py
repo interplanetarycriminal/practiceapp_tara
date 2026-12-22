@@ -11,7 +11,7 @@ Outputs (in --out, normally lab/data):
                       float16 mean log-probability of the chosen tokens [3328, 10]
   sweep/base.json     the baselines; settings go into stats.json under "sweep"
 
-    python sweep.py --lock Z:/tara-lab/gpulock.py
+    python sweep.py --lock tara-lab/gpulock.py
 """
 import argparse
 import json

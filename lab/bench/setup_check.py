@@ -1,7 +1,7 @@
 """Is this PC ready for the bench? Checks step by step, says what to fix, and writes work/setup_check.json.
 
     python setup_check.py                                   # packages, GPU, Hugging Face access, the tiny self-test
-    python setup_check.py --model qwen3.5-2b-base --dict-layer 12 --lock Z:/tara-lab/gpulock.py
+    python setup_check.py --model qwen3.5-2b-base --dict-layer 12 --lock tara-lab/gpulock.py
                                                             # also a real model and its Qwen-Scope dictionary
 
 The model check downloads what it needs into the Hugging Face cache (set HF_HOME to keep it off C:). It never prints
@@ -78,7 +78,7 @@ def hub():
         return
     note('Hugging Face cache', True, str(constants.HF_HUB_CACHE))
     if str(constants.HF_HUB_CACHE).upper().startswith('C:'):
-        note('cache location', None, 'the cache is on C:', 'set HF_HOME=Z:\\tara-lab\\hf before running')
+        note('cache location', None, 'the cache is on C:', 'set HF_HOME=tara-lab\\hf before running')
     note('Hugging Face token', True if get_token() else None,
          'configured' if get_token() else 'none: public Qwen models work; Gemma needs a read token and its licence',
          'run "hf auth login" on this PC (never paste the token into chat)')

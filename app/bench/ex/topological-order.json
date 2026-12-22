@@ -1,0 +1,61 @@
+{
+ "id": "topological-order",
+ "idea": "topological-sort",
+ "also": [
+  "computational-graph",
+  "backprop-and-topological-order"
+ ],
+ "week": 1,
+ "section": "[0.4]",
+ "minutes": 5,
+ "title": "Put the recipe in an order that works",
+ "brief": {
+  "1": "You cannot ice a cake you have not baked. Given what each step needs, list the steps so that everything comes after what it is made from. Each step once, even if two others need it.",
+  "2": "Walk back from the final result. Before adding a node to the list, visit everything it was made from. Remember who you have visited, because shared ingredients come up twice.",
+  "3": "Depth-first post-order with a visited set. Append after recursing into parents and you get a topological order; reverse it and you get the order for backprop."
+ },
+ "why": "loss.backward() runs this first, so each node hears from all its children before it speaks.",
+ "setup": "parents = {\"total\": [\"loss\", \"decay\"], \"loss\": [\"guess\", \"y\"], \"guess\": [\"wx\", \"b\"], \"wx\": [\"w\", \"x\"], \"decay\": [\"w\"]}\ndef chart(names):\n    names = [str(n) for n in names]\n    grid = np.zeros((len(names), len(names)))\n    for i, a in enumerate(names):\n        for j, b in enumerate(names):\n            if b in parents.get(a, []):\n                grid[i, j] = 1 if j < i else -1\n    return dict(data=grid, rows=names, cols=names)",
+ "starter": "def in_order(node, parents):\n    # parents[\"loss\"] is [\"guess\", \"y\"]: what loss was made from.\n    # things made from nothing are not in the dictionary: use parents.get(node, [])\n    done = []\n    def visit(n):\n        ...\n    visit(node)\n    return done\n",
+ "solution": "def in_order(node, parents):\n    done = []\n    def visit(n):\n        if n in done:\n            return\n        for p in parents.get(n, []):\n            visit(p)\n        done.append(n)\n    visit(node)\n    return done\n",
+ "checks": [
+  {
+   "name": "everyone is on the list",
+   "code": "assert set(in_order('total', parents)) == {'total', 'loss', 'decay', 'guess', 'y', 'wx', 'b', 'w', 'x'}",
+   "hint": "Visit every parent of n, and every parent of those, all the way back."
+  },
+  {
+   "name": "nobody is listed twice",
+   "code": "o = in_order('total', parents)\nassert o and len(o) == len(set(o)), 'w is used in two places, so it turns up twice'",
+   "hint": "w feeds both wx and decay. If n is already on the list, stop there."
+  },
+  {
+   "name": "ingredients come first",
+   "code": "o = in_order('total', parents)\nassert o\nfor a, ps in parents.items():\n    for p in ps:\n        assert o.index(p) < o.index(a), f'{a} came before {p}'",
+   "hint": "Add n to the list after its parents have been visited, not before."
+  }
+ ],
+ "shows": [
+  {
+   "title": "who needs whom, in your order",
+   "mine": "chart(in_order('total', parents))",
+   "want": "chart(in_order('total', parents))",
+   "kind": "heat",
+   "note": "Each mark is an ingredient. When the order works, every mark sits below the diagonal.",
+   "range": [
+    -1,
+    1
+   ],
+   "loose": true,
+   "rows": null,
+   "cols": null
+  }
+ ],
+ "hints": [
+  "To add n, first make sure everything it needs is already on the list.",
+  "visit calls itself: go through parents.get(n, []), visit each, then append n.",
+  "If n is in done, return. Otherwise visit each parent, then done.append(n)."
+ ],
+ "torch": "loss.grad_fn.next_functions     # torch keeps the same graph: each node lists what it came from\nloss.backward()                 # and walks it, latest first",
+ "then": "Append n before the loop instead of after. What happens to the marks?"
+}

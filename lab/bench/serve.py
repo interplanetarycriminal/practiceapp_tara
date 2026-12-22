@@ -1,7 +1,7 @@
 """Start the live lab: a small server on this computer that runs the lab's tools on Qwen 3.5 9B on the graphics
 card, for the Lab page's model picker (lab/core/remote.js is its client).
 
-    python serve.py --lock Z:/tara-lab/gpulock.py --nf4-cache Z:/tara-lab/live/nf4 --hf-home Z:/tara-lab/hf
+    python serve.py --lock tara-lab/gpulock.py --nf4-cache tara-lab/live/nf4 --hf-home tara-lab/hf
     python serve.py --models tiny-qwen3.5          # the plumbing on a tiny random model, no GPU needed
 
 It listens on http://127.0.0.1:8790 and answers only the lab's pages. Nothing goes onto the GPU until a page asks

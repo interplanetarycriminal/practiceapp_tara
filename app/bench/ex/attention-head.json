@@ -1,0 +1,78 @@
+{
+ "id": "attention-head",
+ "idea": "attention-head",
+ "also": [
+  "softmax-attention-and-causal-mask",
+  "qk-circuit",
+  "ov-circuit"
+ ],
+ "week": 2,
+ "section": "[1.1]",
+ "minutes": 6,
+ "title": "Build one whole attention head",
+ "brief": {
+  "1": "Every seat asks a question, every seat wears a name tag, every seat holds a note. Match questions to tags, then copy the notes that fit. This head has learned to copy the word just before.",
+  "2": "Make q, k and v from x. Score q against k, divide by root d, mask and softmax (that part is given). Use the pattern to mix the values, then send the mix out through W_O.",
+  "3": "out = softmax_causal(QKᵀ/√d_head) V W_O. The pattern is [query, key]; it left-multiplies V. Scaling keeps the scores' variance near one, so softmax does not saturate at init."
+ },
+ "why": "GPT-2 small has 144 of these. Reading them one at a time is most of early interpretability.",
+ "setup": "words = [\"my\", \"cat\", \"sat\", \"down\", \"now\"]\n_n = 5\nx = np.concatenate([np.eye(_n), np.eye(_n)], axis=1)          # [which word | which seat]\nW_Q = np.zeros((10, 6)); W_K = np.zeros((10, 6)); W_V = np.zeros((10, 6)); W_O = np.zeros((6, 10))\nfor i in range(_n):\n    W_K[5 + i, i] = 1\n    W_Q[5 + i, max(i - 1, 0)] = 11\n    W_V[i, i] = 1\n    W_O[i, i] = 1\ndef causal_softmax(scores):\n    n = scores.shape[-1]\n    s = np.where(np.triu(np.ones((n, n), bool), 1), -np.inf, scores)\n    e = np.exp(s - s.max(-1, keepdims=True))\n    return e / e.sum(-1, keepdims=True)",
+ "starter": "def head(x, W_Q, W_K, W_V, W_O):\n    # x: [seq, d_model]   W_Q, W_K, W_V: [d_model, d_head]   W_O: [d_head, d_model]\n    q = ...\n    k = ...\n    v = ...\n    scores = ...                          # [query, key], divided by root d_head\n    pattern = causal_softmax(scores)      # given: rows add to 1, no looking ahead\n    return ...                            # [seq, d_model]\n",
+ "solution": "def head(x, W_Q, W_K, W_V, W_O):\n    q, k, v = x @ W_Q, x @ W_K, x @ W_V\n    scores = q @ k.T / np.sqrt(q.shape[-1])\n    pattern = causal_softmax(scores)\n    return pattern @ v @ W_O\n",
+ "checks": [
+  {
+   "name": "fits back into the stream",
+   "code": "assert head(x, W_Q, W_K, W_V, W_O).shape == (5, 10)",
+   "hint": "W_O brings the answer back to d_model, so it can be added to x."
+  },
+  {
+   "name": "no peeking ahead",
+   "code": "y = x.copy(); y[4] += 1\nnp.testing.assert_allclose(head(x, W_Q, W_K, W_V, W_O)[:4], head(y, W_Q, W_K, W_V, W_O)[:4])",
+   "hint": "Changing the last word should not touch earlier seats. Scores must be [query, key]: q @ k.T, not k @ q.T."
+  },
+  {
+   "name": "it copies the word before",
+   "code": "o = head(x, W_Q, W_K, W_V, W_O)\nassert list(o[1:, :5].argmax(1)) == [0, 1, 2, 3]",
+   "hint": "The pattern mixes the values: pattern @ v. Then W_O."
+  },
+  {
+   "name": "scores are scaled",
+   "code": "rng = np.random.default_rng(0)\nargs = [rng.normal(size=s) for s in [(4, 7), (7, 3), (7, 3), (7, 3), (3, 7)]]\nnp.testing.assert_allclose(head(*args), ref.head(*args))",
+   "hint": "Divide the scores by the square root of d_head, the width of q."
+  }
+ ],
+ "shows": [
+  {
+   "title": "what each seat wrote down",
+   "mine": "head(x, W_Q, W_K, W_V, W_O)[:, :5]",
+   "want": "head(x, W_Q, W_K, W_V, W_O)[:, :5]",
+   "kind": "heat",
+   "note": "The row for cat holds my, the row for sat holds cat. A previous-word head.",
+   "rows": [
+    "my",
+    "cat",
+    "sat",
+    "down",
+    "now"
+   ],
+   "cols": [
+    "my",
+    "cat",
+    "sat",
+    "down",
+    "now"
+   ],
+   "range": [
+    0,
+    1
+   ]
+  }
+ ],
+ "hints": [
+  "Three projections, one match, one mix, one way out. Each is a single @.",
+  "q = x @ W_Q and so on. scores = q @ k.T / np.sqrt(q.shape[-1]).",
+  "The last line is pattern @ v @ W_O."
+ ],
+ "torch": "q, k, v = self.W_Q(x), self.W_K(x), self.W_V(x)\nout = self.W_O(F.scaled_dot_product_attention(q, k, v, is_causal=True))",
+ "then": "Take away the root d_head scaling. Does the pattern get sharper or softer?"
+}

@@ -1,0 +1,90 @@
+{
+ "id": "seat-and-word",
+ "idea": "positional-embedding",
+ "also": [
+  "embedding"
+ ],
+ "week": 2,
+ "section": "[1.1]",
+ "minutes": 2,
+ "title": "Tell the two “the”s apart",
+ "brief": {
+  "1": "Words come in as numbers. Each number opens a locker holding a vector. Then add a tint for the seat, so the same word in two seats is no longer identical.",
+  "2": "Index the embedding matrix with the token ids: that is a row lookup, no multiplication. Then add the first few rows of the position matrix, one per seat.",
+  "3": "x = W_E[tokens] + W_pos[:seq]. Fancy indexing carries any leading batch axes, and W_pos broadcasts over them, so the same line handles [seq] and [batch, seq]."
+ },
+ "why": "The first line of GPT-2's forward pass. Everything after it only adds.",
+ "setup": "words = [\"the\", \"cat\", \"sat\", \"by\", \"the\", \"hat\"]\ntokens = np.array([0, 1, 2, 3, 0, 4])\nrng = np.random.default_rng(5)\nW_E = np.round(rng.normal(size=(5, 10)), 1)\nW_pos = np.round(np.stack([np.sin(np.arange(8) * f + p) for f, p in zip(np.linspace(.3, 1.4, 10), np.arange(10))], 1) * .8, 1)",
+ "starter": "def embed(tokens, W_E, W_pos):\n    # tokens: [seq] whole numbers    W_E: [vocab, d]    W_pos: [max_seq, d]\n    return ...         # [seq, d]\n",
+ "solution": "def embed(tokens, W_E, W_pos):\n    return W_E[tokens] + W_pos[:tokens.shape[-1]]\n",
+ "checks": [
+  {
+   "name": "a vector per seat",
+   "code": "assert embed(tokens, W_E, W_pos).shape == (6, 10)",
+   "hint": "Six words in, six rows out. W_pos has 8 seats, so take only as many as you have words."
+  },
+  {
+   "name": "the two thes differ",
+   "code": "x = embed(tokens, W_E, W_pos)\nassert not np.allclose(x[0], x[4])",
+   "hint": "Rows 0 and 4 are the same word. Without the seat tint they are twins."
+  },
+  {
+   "name": "the gap is only the seat",
+   "code": "x = embed(tokens, W_E, W_pos)\nnp.testing.assert_allclose(x[4] - x[0], W_pos[4] - W_pos[0])",
+   "hint": "Add the two lookups; do not multiply or join them."
+  },
+  {
+   "name": "a batch works too",
+   "code": "np.testing.assert_allclose(embed(np.stack([tokens, tokens[::-1]]), W_E, W_pos), ref.embed(np.stack([tokens, tokens[::-1]]), W_E, W_pos))",
+   "hint": "For a [batch, seq] input, the length is the last axis: tokens.shape[-1]."
+  }
+ ],
+ "shows": [
+  {
+   "title": "just the word lookup",
+   "given": "W_E[tokens]",
+   "kind": "heat",
+   "note": "Find the two rows called the. They are the same.",
+   "rows": [
+    "the",
+    "cat",
+    "sat",
+    "by",
+    "the",
+    "hat"
+   ],
+   "range": [
+    -3,
+    3
+   ],
+   "cols": null
+  },
+  {
+   "title": "your word plus seat",
+   "mine": "embed(tokens, W_E, W_pos)",
+   "want": "embed(tokens, W_E, W_pos)",
+   "kind": "heat",
+   "note": "Now the two rows differ, and the model can tell them apart.",
+   "rows": [
+    "the",
+    "cat",
+    "sat",
+    "by",
+    "the",
+    "hat"
+   ],
+   "range": [
+    -3,
+    3
+   ],
+   "cols": null
+  }
+ ],
+ "hints": [
+  "Numpy can index with a whole array of row numbers at once.",
+  "W_E[tokens] gives the words. W_pos[:n] gives the first n seats. What is n?",
+  "W_E[tokens] + W_pos[:tokens.shape[-1]]"
+ ],
+ "torch": "x = self.W_E(tokens) + self.W_pos(torch.arange(tokens.shape[-1]))    # two nn.Embedding tables",
+ "then": "Shuffle the words. Which part of each row travels with its word, and which stays put?"
+}

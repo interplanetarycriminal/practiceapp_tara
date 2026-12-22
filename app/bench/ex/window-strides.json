@@ -1,0 +1,71 @@
+{
+ "id": "window-strides",
+ "idea": "as-strided-and-stride-tricks",
+ "also": [
+  "tensor-strides",
+  "convolution"
+ ],
+ "week": 1,
+ "section": "[0.2]",
+ "minutes": 4,
+ "title": "See nine windows in one row of numbers",
+ "brief": {
+  "1": "Memory is one long street of 25 houses. A 5 by 5 picture is just a way of walking it. Give the four step sizes that make the same street look like nine overlapping 3 by 3 windows.",
+  "2": "A tensor is a flat list plus a size and a stride per axis. Windows need four axes: down a window, across a window, down inside it, across inside it. For each, how many houses do you walk to move by one?",
+  "3": "Return size and stride for the [h−k+1, w−k+1, k, k] view of a row-major buffer. The outer and inner axes share the same strides, which is why the windows overlap without copying."
+ },
+ "why": "This view is how a convolution looks at a whole image without a single loop or copy.",
+ "setup": "flat = np.arange(25)\ndef walk(flat, size, stride):\n    \"\"\"look at flat as `size`, moving stride[i] houses for one step along axis i\"\"\"\n    if len(size) != len(stride):\n        raise ValueError(f\"{len(size)} sizes but {len(stride)} strides\")\n    if np.prod(size) > 5000:\n        raise ValueError(\"that is a very big view\")\n    at = sum(np.arange(n).reshape([-1] + [1] * (len(size) - 1 - i)) * s for i, (n, s) in enumerate(zip(size, stride)))\n    if at.max() >= len(flat) or at.min() < 0:\n        raise ValueError(f\"the walk leaves the street: house {at.max()} of {len(flat)}\")\n    return flat[at]\ndef lay_out(win):\n    a, b, h, w = win.shape\n    out = np.full((a * (h + 1) - 1, b * (w + 1) - 1), np.nan)\n    for i in range(a):\n        for j in range(b):\n            out[i * (h + 1):i * (h + 1) + h, j * (w + 1):j * (w + 1) + w] = win[i, j]\n    return out",
+ "starter": "def windows(flat, h, w, k):\n    # flat is an h by w picture, row after row. k is the window's side.\n    size = (h - k + 1, w - k + 1, k, k)\n    stride = (..., ..., ..., ...)       # houses walked for one step along each axis\n    return walk(flat, size, stride)\n",
+ "solution": "def windows(flat, h, w, k):\n    size = (h - k + 1, w - k + 1, k, k)\n    stride = (w, 1, w, 1)\n    return walk(flat, size, stride)\n",
+ "checks": [
+  {
+   "name": "nine 3 by 3 windows",
+   "code": "assert windows(flat, 5, 5, 3).shape == (3, 3, 3, 3)",
+   "hint": "Leave size as it is and fill in four whole numbers for stride."
+  },
+  {
+   "name": "the first window is square",
+   "code": "np.testing.assert_array_equal(windows(flat, 5, 5, 3)[0, 0], [[0, 1, 2], [5, 6, 7], [10, 11, 12]])",
+   "hint": "Inside a window, one step across is the next house. One step down is a whole row of the picture later."
+  },
+  {
+   "name": "the window slides by one",
+   "code": "win = windows(flat, 5, 5, 3)\nassert win[0, 1, 0, 0] == 1 and win[1, 0, 0, 0] == 5",
+   "hint": "Moving the whole window works just like moving one pixel: down is a row, across is one."
+  },
+  {
+   "name": "other sizes work",
+   "code": "np.testing.assert_array_equal(windows(np.arange(24), 4, 6, 2), ref.windows(np.arange(24), 4, 6, 2))",
+   "hint": "A 4 by 6 picture has 6 houses in a row. Use w, not 5 and not h."
+  }
+ ],
+ "shows": [
+  {
+   "title": "the picture: 25 houses in rows of 5",
+   "given": "flat.reshape(5, 5)",
+   "kind": "heat",
+   "note": "",
+   "rows": null,
+   "cols": null,
+   "range": null
+  },
+  {
+   "title": "your nine windows",
+   "mine": "lay_out(windows(flat, 5, 5, 3))",
+   "want": "lay_out(windows(flat, 5, 5, 3))",
+   "kind": "heat",
+   "note": "Neighbouring windows share most of their houses. Nothing was copied to make this.",
+   "rows": null,
+   "cols": null,
+   "range": null
+  }
+ ],
+ "hints": [
+  "Ask it one axis at a time: to move one step along this axis, how many houses do I pass?",
+  "Down by one pixel means passing a whole row, which is w houses.",
+  "Down, across, down, across: (w, 1, w, 1)."
+ ],
+ "torch": "import torch\nwin = img.as_strided(size=(h - k + 1, w - k + 1, k, k), stride=(w, 1, w, 1))\nwin = img.unfold(0, k, 1).unfold(1, k, 1)       # the safer way to say it",
+ "then": "Change the first two strides to (2 * w, 2). Which windows survive? Remember the size must shrink too."
+}

@@ -1,0 +1,91 @@
+{
+ "id": "broadcast-shares",
+ "idea": "broadcasting",
+ "also": [],
+ "week": 0,
+ "section": "[0.0]",
+ "minutes": 2,
+ "title": "Turn every row into shares of one",
+ "brief": {
+  "1": "Each row is one day, in hours. Turn it into shares, so every day adds up to one. The catch: numpy will happily divide by the wrong day and say nothing.",
+  "2": "Divide each row by its own total. The totals have shape [4], and shapes line up from the right, so [4] sits under the columns. Keep the summed axis as a 1 and it stretches the way you meant.",
+  "3": "x / x.sum(1) on a square matrix broadcasts silently along the wrong axis. keepdims=True gives [rows, 1]. On a non-square matrix the same bug raises; here it only looks wrong."
+ },
+ "why": "The normalising step in softmax, in averages over seats, and in half of all silent shape bugs.",
+ "setup": "hours = np.array([[8., 8, 4, 4], [6, 1, 1, 2], [2, 2, 12, 4], [9, 1, 1, 1]])",
+ "starter": "def shares(x):\n    # x: [day, activity] in hours -> same shape, each day adds up to 1\n    return ...\n",
+ "solution": "def shares(x):\n    return x / x.sum(axis=1, keepdims=True)\n",
+ "checks": [
+  {
+   "name": "shape is unchanged",
+   "code": "assert shares(hours).shape == (4, 4)",
+   "hint": "Every cell gets a share, so the grid stays [4, 4]."
+  },
+  {
+   "name": "every day adds up to one",
+   "code": "np.testing.assert_allclose(shares(hours).sum(1), 1)",
+   "hint": "Look at the totals' shape. If it is [4], it lined up with the columns. It needs to be [4, 1]."
+  },
+  {
+   "name": "the day keeps its pattern",
+   "code": "s = shares(hours)\nnp.testing.assert_allclose(s[:, 0] / s[:, 1], hours[:, 0] / hours[:, 1])",
+   "hint": "Inside one day, everything should be divided by the same number."
+  },
+  {
+   "name": "works when not square",
+   "code": "np.testing.assert_allclose(shares(np.ones((3, 5))), .2)",
+   "hint": "Three days, five activities. keepdims=True handles any size."
+  }
+ ],
+ "shows": [
+  {
+   "title": "the hours",
+   "given": "hours",
+   "kind": "heat",
+   "note": "",
+   "rows": [
+    "mon",
+    "tue",
+    "wed",
+    "thu"
+   ],
+   "cols": [
+    "sleep",
+    "work",
+    "play",
+    "chat"
+   ],
+   "range": null
+  },
+  {
+   "title": "your shares",
+   "mine": "shares(hours)",
+   "want": "shares(hours)",
+   "kind": "heat",
+   "note": "Thursday was mostly sleep, whatever its total. Read along the row.",
+   "rows": [
+    "mon",
+    "tue",
+    "wed",
+    "thu"
+   ],
+   "cols": [
+    "sleep",
+    "work",
+    "play",
+    "chat"
+   ],
+   "range": [
+    0,
+    1
+   ]
+  }
+ ],
+ "hints": [
+  "Add up each row first. What shape is that total?",
+  "Totals of shape [4] line up with the columns. You want [4, 1].",
+  "Divide x by x.sum(axis=1, keepdims=True)."
+ ],
+ "torch": "shares = x / x.sum(dim=1, keepdim=True)     # torch says dim and keepdim",
+ "then": "Take keepdims away. Which rows still look believable, and which gives it away?"
+}

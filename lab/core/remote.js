@@ -1,5 +1,5 @@
 /* lab/core/remote.js: the page's handle on a model held by the live lab server on this computer (lab/bench/serve.py,
-   Qwen 3.5 9B on the 3090). It has LabClient's API (client.js), so a tool cannot tell which engine answers:
+   Qwen 3.5 9B on the graphics card). It has LabClient's API (client.js), so a tool cannot tell which engine answers:
 
      const q = new RemoteClient('qwen3.5-9b');
      q.on((status) => ...)        status.state: connecting | offline | idle | loading | waiting | ready | error
@@ -170,7 +170,7 @@ export class RemoteClient {
       } catch (e) {
         if (c.cancelled) throw new Error('cancelled');
         this.setStatus({ state: 'offline', error: OFFLINE });
-        throw new Error(OFFLINE + ' Start it on the PC with the 3090, or pick GPT-2.');
+        throw new Error(OFFLINE + ' Start it on the PC with the graphics card, or pick GPT-2.');
       }
       if (!r.ok) {
         let msg = r.status === 403 ? 'The lab server on this computer refused this page.' : `The lab server answered ${r.status}.`;

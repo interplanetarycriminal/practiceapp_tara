@@ -42,7 +42,7 @@ usual ARENA convention for a single prompt.</p>`,
   qwen: `<p>Qwen 3.5 9B has 896 heads to knock out: 16 in each of its 8 attention layers and 32 in each of its 24 Gated
 DeltaNet layers. A DeltaNet head is knocked out the same way as an attention head: its slice of what goes into the
 layer's output projection is replaced by its average over this prompt (or by zero). Each knock-out is one batched
-forward pass on the 3090, so the whole sweep takes seconds there.</p>`,
+forward pass on the graphics card, so the whole sweep takes seconds there.</p>`,
   why: {
     1: `<p>Knock-outs are the first causal test: they ask "does the model need this?", not just "what does it look like?".
 Week 4's activation patching refines the same idea.</p>`,
@@ -156,7 +156,7 @@ export function mount(el, meta, api) {
   }
 
   whenReady(page, life, async () => {
-    cost.textContent = engine.remote ? 'Seconds on the 3090.' : isGPU() ? 'A few seconds on this graphics card.' : 'Two to three minutes on a processor; it can run while you read.';
+    cost.textContent = engine.remote ? 'Seconds on the graphics card.' : isGPU() ? 'A few seconds on this graphics card.' : 'Two to three minutes on a processor; it can run while you read.';
     const t = await engine.tok(st.text);
     count.textContent = `${t.ids.length - 1} tokens`;
     // show a result straight away if this visit already computed it

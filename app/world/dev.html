@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>The city, on the bench</title>
+<link rel="stylesheet" href="../../src/brand/tokens.css"><link rel="stylesheet" href="../../src/brand/fonts.css">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#1c2140}#host{position:fixed;inset:0}#panel{position:fixed;z-index:5;background:var(--card);color:var(--ink);font:14px/1.4 var(--font-ui);padding:16px;box-sizing:border-box;overflow:auto;border:3px solid var(--ink)}
+#panel.side{left:12px;top:12px;bottom:12px;width:396px;border-radius:14px}#panel.foot{left:0;right:0;bottom:0;height:300px;border-radius:14px 14px 0 0}#panel button,#panel select{font:700 13px var(--font-ui);padding:8px 10px;margin:0 6px 6px 0;border:2px solid var(--ink);border-radius:9px;background:var(--card-2);color:var(--ink);cursor:pointer}#log{font:12px var(--font-mono);white-space:pre-wrap;margin:8px 0 0}</style></head>
+<body><div id="host"></div><div id="panel"><b>City bench</b><p style="margin:.3em 0 .8em">Every call in the API. In the address: <code>?w=4 ?id=dqn ?done=60 ?flat=1 ?still=1 ?reduced=1 ?panel=0</code></p><div id="btn"></div><pre id="log"></pre></div>
+<script type="module">
+import { createWorld } from './world.js';
+const q = new URLSearchParams(location.search), line = await (await fetch('../data/line.json')).json(), $ = s => document.querySelector(s), narrow = innerWidth < 700, panel = q.get('panel') !== '0';
+$('#panel').className = narrow ? 'foot' : 'side'; $('#panel').hidden = !panel;
+const n = Math.min(line.ideas.length, +(q.get('done') ?? 60)), ids = line.ideas.map(d => d.id), done = new Set(ids.slice(0, n)); let cur = q.get('cur') ?? ids[Math.min(n, ids.length - 1)];
+const inset = () => panel ? (narrow ? { bottom: 300 } : { left: 420 }) : {}, log = (...a) => { $('#log').textContent = (a.join(' ') + '\n' + $('#log').textContent).slice(0, 600); };
+const t0 = performance.now(), world = createWorld($('#host'), { line, done, current: cur, inset: inset(), flat: q.get('flat') === '1', still: q.get('still') === '1', reduced: q.get('reduced') === '1' || matchMedia('(prefers-reduced-motion:reduce)').matches,
+  onIdea: id => { log('onIdea', id); world.focusIdea(id); }, onWeek: w => { log('onWeek', w); world.focusWeek(w); }, onHover: id => log('onHover', id), onView: s => log('onView', JSON.stringify(s)) });
+window.world = world; world.ready.then(() => { log('first picture', Math.round(performance.now() - t0), 'ms', JSON.stringify(world.stats())); window.ready = true; });
+if (q.has('w')) world.focusWeek(+q.get('w'), 0); if (q.has('id')) world.focusIdea(q.get('id'), 0);
+const b = (t, f) => { const e = document.createElement('button'); e.textContent = t; e.onclick = f; $('#btn').append(e); };
+b('overview', () => world.overview()); for (let i = 0; i < line.weeks.length; i++) b('w' + i, () => world.focusWeek(i));
+b('travel to next', () => { const i = ids.indexOf(cur), to = ids[i + 1]; world.light(cur); world.travel(cur, to).then(() => log('arrived', to)); cur = to; world.setCurrent(to); });
+b('light 1 more', () => { const i = ids.find(x => !done.has(x)); done.add(i); world.light(i); }); b('done 0', () => { done.clear(); world.setDone(done); }); b('done 60', () => { ids.slice(0, 60).forEach(i => done.add(i)); world.setDone(done); }); b('done all', () => { ids.forEach(i => done.add(i)); world.setDone(done); });
+b('route to dqn', () => { const m = Object.fromEntries(line.ideas.map(d => [d.id, d])), s = new Set(), go = i => { if (s.has(i) || !m[i]) return; s.add(i); m[i].pre.forEach(go); }; go('dqn'); world.setRoute([...s]); world.overview(); }); b('no route', () => world.setRoute(null));
+b('inset 0', () => world.setInset({})); b('inset back', () => world.setInset(inset())); b('pause', () => world.pause()); b('resume', () => world.resume()); b('state', () => log(JSON.stringify(world.state()), JSON.stringify(world.stats())));
+</script></body></html>

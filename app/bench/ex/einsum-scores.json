@@ -1,0 +1,106 @@
+{
+ "id": "einsum-scores",
+ "idea": "einsum",
+ "also": [
+  "attention-head",
+  "attention-pattern"
+ ],
+ "week": 0,
+ "section": "[0.0]",
+ "minutes": 3,
+ "title": "Everyone scores everyone",
+ "brief": {
+  "1": "Each word holds a question and a name tag. Score every question against every name tag: multiply the matching numbers and add them up. Two heads do this side by side without mixing.",
+  "2": "Queries and keys are [head, seat, d]. You want a score for each pair of seats in each head. In einsum, the letter you leave out on the right is the one that gets summed away.",
+  "3": "Batched q·kᵀ as one einsum: keep head, query seat and key seat, contract d. Two seat axes of the same length need two different letters, and their order decides whether you get the transpose."
+ },
+ "why": "This line is the middle of every attention head in every language model.",
+ "setup": "import einops\nwords = [\"a\", \"rose\", \"is\", \"a\", \"rose\", \"is\"]\n_n = len(words)\n_id = np.array([0, 1, 2, 0, 1, 2])\n_seat = np.eye(_n)\nq = np.stack([np.vstack([np.zeros(_n), _seat[:-1]]), np.eye(_n)[_id]])\nk = np.stack([_seat, np.eye(_n)[_id]])\nq[0, 1:] *= np.linspace(1, .6, _n - 1)[:, None]",
+ "starter": "def scores(q, k):\n    # q: [head, query, d]    k: [head, key, d]\n    # give back [head, query, key]\n    return ...\n",
+ "solution": "def scores(q, k):\n    return np.einsum(\"hqd,hkd->hqk\", q, k)\n",
+ "checks": [
+  {
+   "name": "one grid per head",
+   "code": "assert scores(q, k).shape == (2, 6, 6)",
+   "hint": "Six questions by six name tags, for each of two heads: [2, 6, 6]."
+  },
+  {
+   "name": "questions go down",
+   "code": "s = scores(q, k)\nassert s[0, 1, 0] > 0 and s[0, 0, 1] == 0",
+   "hint": "It is on its side. Put the question letter before the name tag letter on the right of the arrow."
+  },
+  {
+   "name": "heads stay apart",
+   "code": "np.testing.assert_allclose(scores(q, k)[1], q[1] @ k[1].T)",
+   "hint": "Head 1 should only ever meet head 1. Use the same letter for head everywhere, and keep it on the right."
+  },
+  {
+   "name": "every score matches",
+   "code": "rng = np.random.default_rng(1)\na, b = rng.normal(size=(3, 4, 5)), rng.normal(size=(3, 7, 5))\nnp.testing.assert_allclose(scores(a, b), ref.scores(a, b))",
+   "hint": "Try it with 4 questions and 7 name tags: the two seat letters must be different letters."
+  }
+ ],
+ "shows": [
+  {
+   "title": "head 0: who came just before me?",
+   "mine": "scores(q, k)[0]",
+   "want": "scores(q, k)[0]",
+   "kind": "heat",
+   "note": "A stripe one step below the diagonal: each word points at the word before it.",
+   "rows": [
+    "a",
+    "rose",
+    "is",
+    "a",
+    "rose",
+    "is"
+   ],
+   "cols": [
+    "a",
+    "rose",
+    "is",
+    "a",
+    "rose",
+    "is"
+   ],
+   "range": [
+    0,
+    1
+   ]
+  },
+  {
+   "title": "head 1: where else is my word?",
+   "mine": "scores(q, k)[1]",
+   "want": "scores(q, k)[1]",
+   "kind": "heat",
+   "note": "Three stripes: a finds a, rose finds rose. The phrase repeats, and you can see it.",
+   "rows": [
+    "a",
+    "rose",
+    "is",
+    "a",
+    "rose",
+    "is"
+   ],
+   "cols": [
+    "a",
+    "rose",
+    "is",
+    "a",
+    "rose",
+    "is"
+   ],
+   "range": [
+    0,
+    1
+   ]
+  }
+ ],
+ "hints": [
+  "Give every axis a letter. The two seat axes need different letters.",
+  "q is h q d and k is h k d. Which of those letters should vanish?",
+  "np.einsum with hqd,hkd on the left and hqk on the right. d is missing, so it is summed."
+ ],
+ "torch": "import torch\ns = torch.einsum(\"hqd,hkd->hqk\", q, k)\ns = q @ k.transpose(-1, -2)            # the same thing, said with a matrix product",
+ "then": "Write hkq on the right instead. What happens to head 0's stripe, and does head 1 change at all?"
+}

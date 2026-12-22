@@ -1,0 +1,82 @@
+{
+ "id": "block-wiring",
+ "idea": "transformer-block",
+ "also": [
+  "residual-stream",
+  "mlp-layer",
+  "layernorm"
+ ],
+ "week": 2,
+ "section": "[1.1]",
+ "minutes": 3,
+ "title": "Wire up one transformer block",
+ "brief": {
+  "1": "First a meeting, where seats swap notes. Then quiet study, where each seat thinks over what it just heard. Nobody erases the page; they only write beside it.",
+  "2": "Two sub-layers. Each reads a normalised copy of the stream and adds its answer back. The MLP must read the stream after attention has written, or it studies yesterday's notes.",
+  "3": "Pre-norm: mid = x + attn(ln1(x)); out = mid + mlp(ln2(mid)). The skip path is never normalised, which is what makes the residual stream a clean sum of parts."
+ },
+ "why": "Stack this block twelve times and you have GPT-2 small.",
+ "setup": "import einops\nrng = np.random.default_rng(4)\nx = np.zeros((5, 9)); x[:, :3] = np.round(rng.uniform(.3, 1, size=(5, 3)), 1)\ndef ln1(x):\n    return x / np.sqrt((x ** 2).mean(-1, keepdims=True) + 1e-5)\nln2 = ln1\ndef attn(x):\n    out = np.zeros_like(x); out[1:, 3:6] = .45 * x[:-1, :3]; out[0, 3:6] = .45 * x[0, :3]\n    return out\ndef mlp(x):\n    out = np.zeros_like(x); out[:, 6:] = np.maximum(x[:, 3:6], 0) * .9\n    return out",
+ "starter": "def block(x, ln1, attn, ln2, mlp):\n    # x: [seq, d]. ln1, attn, ln2 and mlp are functions, each [seq, d] -> [seq, d]\n    mid = ...\n    out = ...\n    return out\n",
+ "solution": "def block(x, ln1, attn, ln2, mlp):\n    mid = x + attn(ln1(x))\n    out = mid + mlp(ln2(mid))\n    return out\n",
+ "checks": [
+  {
+   "name": "the page is never erased",
+   "code": "o = block(x, ln1, lambda z: 0 * z, ln2, lambda z: 0 * z)\nnp.testing.assert_allclose(o, x)",
+   "hint": "If both layers stay silent, x should come out untouched. Add their answers to x."
+  },
+  {
+   "name": "attention adds its notes",
+   "code": "o = block(x, ln1, attn, ln2, lambda z: 0 * z)\nnp.testing.assert_allclose(o, x + attn(ln1(x)))",
+   "hint": "mid is x plus attention's reading of ln1(x)."
+  },
+  {
+   "name": "the mlp reads the new notes",
+   "code": "o = block(x, ln1, attn, ln2, mlp)\nassert np.abs(o[:, 6:]).sum() > 0, 'the third band is empty'",
+   "hint": "The MLP is still reading the old x. Give it ln2(mid)."
+  },
+  {
+   "name": "wired just right",
+   "code": "np.testing.assert_allclose(block(x, ln1, attn, ln2, mlp), ref.block(x, ln1, attn, ln2, mlp))",
+   "hint": "Normalise what each layer reads, not what you add it to."
+  }
+ ],
+ "shows": [
+  {
+   "title": "the stream after your block",
+   "mine": "block(x, ln1, attn, ln2, mlp)",
+   "want": "block(x, ln1, attn, ln2, mlp)",
+   "kind": "heat",
+   "note": "Three bands: what came in, what attention wrote, what the MLP made of that.",
+   "range": [
+    0,
+    1.5
+   ],
+   "rows": [
+    "seat 0",
+    "seat 1",
+    "seat 2",
+    "seat 3",
+    "seat 4"
+   ],
+   "cols": [
+    "in",
+    "in",
+    "in",
+    "attn",
+    "attn",
+    "attn",
+    "mlp",
+    "mlp",
+    "mlp"
+   ]
+  }
+ ],
+ "hints": [
+  "Each half looks the same: stream plus layer(norm(stream)).",
+  "The second half starts from mid, everywhere x was used before.",
+  "mid = x + attn(ln1(x)), then out = mid + mlp(ln2(mid))."
+ ],
+ "torch": "def forward(self, x):\n    x = x + self.attn(self.ln1(x))\n    return x + self.mlp(self.ln2(x))",
+ "then": "Let the MLP read ln2(x) instead of ln2(mid). Which band goes dark?"
+}

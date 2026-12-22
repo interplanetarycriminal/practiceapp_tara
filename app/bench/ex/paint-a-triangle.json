@@ -1,0 +1,65 @@
+{
+ "id": "paint-a-triangle",
+ "idea": "batched-raytracing",
+ "also": [
+  "barycentric-coordinates",
+  "ray-object-intersection"
+ ],
+ "week": 0,
+ "section": "[0.1]",
+ "minutes": 6,
+ "title": "Paint a triangle with 1,600 rays at once",
+ "brief": {
+  "1": "Send one ray through every pixel. Where it lands on the triangle, colour the pixel by how close it is to each corner: red corner, green corner, blue corner. No loops, all at once.",
+  "2": "Each ray gives a 3 by 3 system for s, u and v. Stack all 1,600 and solve them in one call. The three weights 1−u−v, u and v are how much each corner owns the point, so use them as colour.",
+  "3": "Batch the solve of [−D, B−A, C−A][s, u, v]ᵀ = −A over [h, w]. The right-hand side needs a trailing axis of 1 so it reads as column vectors. Mask with u, v ≥ 0 and u+v ≤ 1."
+ },
+ "why": "Every 3D scene is triangles, and this is how a graphics card fills one.",
+ "setup": "_g = np.linspace(-1, 1, 40)\nD = np.stack([np.ones((40, 40)), np.tile(_g, (40, 1)), np.tile(-_g[:, None], (1, 40))], axis=-1)   # [40, 40, 3]\nA, B, C = np.array([2., -1.7, -1.3]), np.array([2.2, 1.8, -1.1]), np.array([1.9, .1, 1.6])",
+ "starter": "def paint(D, A, B, C):\n    # D: [height, width, 3], one direction per pixel. the eye is at 0.\n    M = np.stack(np.broadcast_arrays(-D, B - A, C - A), axis=-1)   # [height, width, 3, 3]\n    rhs = -A[:, None]                                              # [3, 1]\n    suv = np.linalg.solve(M, rhs)[..., 0]                          # [height, width, 3]\n    s, u, v = suv[..., 0], suv[..., 1], suv[..., 2]\n    hit = ...        # True where the ray lands inside\n    colour = ...     # [height, width, 3]: how much corner A, B and C own the point\n    return ...       # colour where it hit, 0 elsewhere\n",
+ "solution": "def paint(D, A, B, C):\n    M = np.stack(np.broadcast_arrays(-D, B - A, C - A), axis=-1)\n    suv = np.linalg.solve(M, -A[:, None])[..., 0]\n    s, u, v = suv[..., 0], suv[..., 1], suv[..., 2]\n    hit = (s >= 0) & (u >= 0) & (v >= 0) & (u + v <= 1)\n    colour = np.stack([1 - u - v, u, v], axis=-1)\n    return colour * hit[..., None]\n",
+ "checks": [
+  {
+   "name": "a colour for every pixel",
+   "code": "assert paint(D, A, B, C).shape == (40, 40, 3)",
+   "hint": "Stack the three weights on a new last axis: [40, 40, 3]."
+  },
+  {
+   "name": "dark outside",
+   "code": "p = paint(D, A, B, C)\nassert np.all(p[0, 0] == 0) and np.all(p[-1, 0] == 0)",
+   "hint": "Inside means all three weights are at least 0. Check u >= 0, v >= 0 and u + v <= 1, each in its own brackets, joined with &."
+  },
+  {
+   "name": "shares add up inside",
+   "code": "p = paint(D, A, B, C)\nt = p.sum(-1)\nassert np.any(t > 0)\nnp.testing.assert_allclose(t[t > 0], 1)",
+   "hint": "u and v belong to corners B and C. What is left over, 1 - u - v, belongs to A."
+  },
+  {
+   "name": "the right corner colours",
+   "code": "np.testing.assert_allclose(paint(D, A, B, C), ref.paint(D, A, B, C), atol=1e-9)",
+   "hint": "A is red, B is green, C is blue: stack in that order."
+  }
+ ],
+ "shows": [
+  {
+   "title": "your triangle",
+   "mine": "paint(D, A, B, C)",
+   "want": "paint(D, A, B, C)",
+   "kind": "image",
+   "note": "Pure colour at the corners, an even mix in the middle. That blend is the three weights.",
+   "range": [
+    0,
+    1
+   ],
+   "rows": null,
+   "cols": null
+  }
+ ],
+ "hints": [
+  "The solve is done. u says how far towards B, v how far towards C. What is left is A's share.",
+  "hit is four conditions joined with &. colour is np.stack of three grids on the last axis.",
+  "colour = np.stack([1 - u - v, u, v], axis=-1), then multiply by hit[..., None] so one yes or no covers three colours."
+ ],
+ "torch": "import torch\nsuv = torch.linalg.solve(M, rhs.expand(*M.shape[:-1], 1)).squeeze(-1)\ns, u, v = suv.unbind(-1)\nhit = (s >= 0) & (u >= 0) & (v >= 0) & (u + v <= 1)\nimage = torch.stack([1 - u - v, u, v], dim=-1) * hit.unsqueeze(-1)",
+ "then": "Delete the u + v <= 1 condition. What shape will appear?"
+}

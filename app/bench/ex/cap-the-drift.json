@@ -1,0 +1,124 @@
+{
+ "id": "cap-the-drift",
+ "idea": "activation-capping",
+ "also": [
+  "assistant-axis",
+  "persona-drift"
+ ],
+ "week": 11,
+ "section": "[4.4]",
+ "minutes": 5,
+ "title": "A floor it cannot fall through",
+ "brief": {
+  "1": "The model may wander, but not past a line you set. When a turn drops below it, lift it back up to the line. When it has not, do not touch a thing.",
+  "2": "Measure each activation's position along the Assistant direction. If it is under the floor, add just enough of that direction to reach the floor. Everything else in the activation stays put.",
+  "3": "Activation capping: h ← h + max(τ − h·v, 0)·v, with v a unit vector. One-sided, minimal in L2, and the identity inside the normal range, unlike constant steering."
+ },
+ "why": "A runtime guard proposed alongside the Assistant axis: it steadies the persona and leaves ordinary turns alone.",
+ "setup": "import numpy as np\nD, T, FLOOR = 14, 16, -1.0\nrng = np.random.default_rng(29)\nunit = np.zeros(D)\nunit[[2, 5, 9, 12]] = [0.6, -0.5, 0.45, 0.4]\nunit /= np.linalg.norm(unit)\naxis = 3.0 * unit\npath = np.array([.6, .4, .8, .2, .5, 0, -.3, -.6, -1.4, -2.0, -1.2, -2.8, -3.4, -.4, -3.9, -4.4])\nnoise = 0.5 * rng.normal(size=(T, D))\nturns = noise - np.outer(noise @ unit, unit) + np.outer(path, unit)",
+ "starter": "def cap(h, axis, floor):\n    # h: [turns, d], one activation per turn\n    # axis: [d], points towards the usual Assistant self (any length)\n    # floor: the lowest position allowed along the axis\n    # position = h along the axis, once the axis has length 1\n    # lift only the turns below the floor, just enough to reach it\n    # return: [turns, d]\n    ...",
+ "solution": "def cap(h, axis, floor):\n    v = axis / np.linalg.norm(axis)\n    position = h @ v\n    lift = np.maximum(floor - position, 0)\n    return h + lift[:, None] * v",
+ "checks": [
+  {
+   "name": "Low turns reach the floor",
+   "code": "out = cap(turns, axis, FLOOR)\nassert out is not None and np.shape(out) == turns.shape\nassert np.allclose((out @ unit)[path < FLOOR], FLOOR)",
+   "hint": "Lift by floor − position, along a direction of length 1. If you overshoot, the axis was never normalised."
+  },
+  {
+   "name": "Ordinary turns are untouched",
+   "code": "out = cap(turns, axis, FLOOR)\nassert np.allclose(out[path >= FLOOR], turns[path >= FLOOR])",
+   "hint": "A turn already above the floor needs a lift of 0. np.maximum(..., 0) stops it being pulled down."
+  },
+  {
+   "name": "Only the one direction moves",
+   "code": "out = cap(turns, axis, FLOOR)\nside = lambda x: x - np.outer(x @ unit, unit)\nassert np.allclose(side(out), side(turns))\nassert not np.allclose(out, turns)",
+   "hint": "Add a multiple of the axis and nothing else. Clipping the numbers in h one at a time would scramble what the model was saying."
+  },
+  {
+   "name": "Doing it twice changes nothing",
+   "code": "a = cap(turns, axis, FLOOR)\nassert np.allclose(cap(a, axis, FLOOR), a)\nassert (np.asarray(a) @ unit >= FLOOR - 1e-9).all()",
+   "hint": "Once everything sits on or above the floor, there is nothing left to lift."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Position along the axis, turn by turn",
+   "mine": "np.array([turns @ unit, cap(turns, axis, FLOOR) @ unit])",
+   "want": "np.array([turns @ unit, cap(turns, axis, FLOOR) @ unit])",
+   "kind": "line",
+   "rows": [
+    "before",
+    "after your cap"
+   ],
+   "cols": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16"
+   ],
+   "range": null,
+   "note": "The two lines are one line until the floor. Then the old one dives, and yours runs flat along the bottom."
+  },
+  {
+   "title": "What you added",
+   "mine": "cap(turns, axis, FLOOR) - turns",
+   "want": "cap(turns, axis, FLOOR) - turns",
+   "kind": "heat",
+   "rows": [
+    "turn 1",
+    "turn 2",
+    "turn 3",
+    "turn 4",
+    "turn 5",
+    "turn 6",
+    "turn 7",
+    "turn 8",
+    "turn 9",
+    "turn 10",
+    "turn 11",
+    "turn 12",
+    "turn 13",
+    "turn 14",
+    "turn 15",
+    "turn 16"
+   ],
+   "cols": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13"
+   ],
+   "range": null,
+   "note": "Blank rows are turns you left alone. The rest share the same four stripes, stronger the further they had fallen."
+  }
+ ],
+ "hints": [
+  "Two questions for each turn: how far below the floor is it, and which way is up?",
+  "How far below is floor − position. When that is negative the turn is fine, so replace it with 0.",
+  "v = axis / its length. lift = np.maximum(floor − h @ v, 0). Return h + lift[:, None] * v."
+ ],
+ "torch": "def cap_hook(mod, args, out):\n    h = out[0]                                             # [batch, tokens, d]\n    lift = (floor - h @ v).clamp(min=0)\n    return (h + lift[..., None] * v, *out[1:])\nhandle = model.model.layers[layer].register_forward_hook(cap_hook)",
+ "then": "Replace the cap with a constant push of the same average size. What happens to the turns that were fine?"
+}

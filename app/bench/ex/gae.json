@@ -1,0 +1,85 @@
+{
+ "id": "gae",
+ "idea": "generalized-advantage-estimation",
+ "also": [
+  "advantage",
+  "actor-critic"
+ ],
+ "week": 6,
+ "section": "[2.3]",
+ "minutes": 6,
+ "title": "Pass the credit backwards",
+ "brief": {
+  "1": "A point is scored. Which moves deserve thanks? Walk backwards from it, handing each earlier move a slightly smaller share, and stop where a new game begins.",
+  "2": "At each step find the surprise: reward plus the next value, minus the value you expected. A move's credit is its own surprise plus a faded copy of the credit after it.",
+  "3": "GAE(γ, λ) as a backward recursion: δₜ = rₜ + γV(sₜ₊₁)(1−dₜ) − V(sₜ), Aₜ = δₜ + γλ(1−dₜ)Aₜ₊₁. λ trades bias against variance."
+ },
+ "why": "Runs once per rollout in every PPO implementation, between collecting the experience and the first gradient step.",
+ "setup": "import numpy as np\nr = np.zeros(14)\nr[[5, 12]] = 1.0\ndone = np.zeros(14)\ndone[5] = 1.0\nV = np.array([.10, .12, .10, .15, .20, .30, .05, .08, .10, .12, .10, .15, .25, .10])\nlast_value = 0.10\ndef lanes(gae, lams=(0.0, 0.5, 0.9, 1.0)):\n    return np.array([gae(r, V, last_value, done, 0.99, l) for l in lams], float)",
+ "starter": "def gae(r, V, last_value, done, gamma, lam):\n    # r, V, done: [steps]; done[t] is 1 if the game ended at step t\n    # last_value: the critic's value for the state after the final step\n    # walk backwards from the last step, carrying the credit with you\n    # return the credit for every step: [steps]\n    adv = np.zeros(len(r))\n    ...\n    return adv",
+ "solution": "def gae(r, V, last_value, done, gamma, lam):\n    adv = np.zeros(len(r))\n    credit, next_v = 0.0, last_value\n    for t in reversed(range(len(r))):\n        going = 1 - done[t]\n        surprise = r[t] + gamma * next_v * going - V[t]\n        credit = surprise + gamma * lam * going * credit\n        adv[t] = credit\n        next_v = V[t]\n    return adv",
+ "checks": [
+  {
+   "name": "Lambda 0: just the surprise",
+   "code": "nv = np.append(V[1:], last_value)\nassert np.allclose(gae(r, V, last_value, done, 0.99, 0.0), r + 0.99 * nv * (1 - done) - V)",
+   "hint": "With lam at 0, each step keeps only its own surprise: r + gamma × next value − V. After the final step, the next value is last_value."
+  },
+  {
+   "name": "Credit fades going back",
+   "code": "z = np.zeros(5); one = np.array([0, 0, 0, 0, 1.0])\nassert np.allclose(gae(one, z, 0.0, z, 1.0, 0.5), [1/16, 1/8, 1/4, 1/2, 1])",
+   "hint": "Carry one number backwards. At each step it becomes this surprise plus gamma × lam × what you were carrying."
+  },
+  {
+   "name": "Nothing leaks between games",
+   "code": "a = gae(r, V, last_value, done, 0.99, 0.95)\nr2 = r.copy(); r2[12] = 50\nassert np.allclose(gae(r2, V, last_value, done, 0.99, 0.95)[:6], a[:6])\nassert not np.allclose(gae(r2, V, last_value, done, 0.99, 0.95)[6:], a[6:])\nassert np.isclose(a[5], 1 - V[5])",
+   "hint": "Steps 0 to 5 are one game, the rest another. Multiply by (1 - done[t]) in two places: the next value, and the credit you carry."
+  },
+  {
+   "name": "Lambda 1: the whole return",
+   "code": "g = 0.99; ret = 0.0\nz = np.zeros(4); rr = np.array([1.0, 2.0, 3.0, 4.0]); v = np.array([.5, .4, .3, .2])\nwant = [sum(g**(k - t) * rr[k] for k in range(t, 4)) + g**(4 - t) * 0.7 - v[t] for t in range(4)]\nassert np.allclose(gae(rr, v, 0.7, z, g, 1.0), want)",
+   "hint": "With lam at 1 the middle values cancel, leaving the full discounted return minus V. Check that both gamma and lam multiply the credit."
+  }
+ ],
+ "shows": [
+  {
+   "title": "Credit for each move",
+   "mine": "lanes(gae)",
+   "want": "lanes(gae)",
+   "kind": "heat",
+   "rows": [
+    "λ 0",
+    "λ 0.5",
+    "λ 0.9",
+    "λ 1"
+   ],
+   "cols": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "point",
+    "new game",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "point",
+    "13"
+   ],
+   "range": [
+    -1,
+    1
+   ],
+   "note": "Two points, at steps 5 and 12. As λ grows, the glow stretches back from each. It never crosses into the game before."
+  }
+ ],
+ "hints": [
+  "Start at the end. The last step only needs last_value. What does the step before it need?",
+  "Carry two things as you walk back: the credit so far, and the value of the step you just left.",
+  "For t from last to first: surprise = r + gamma × next value × (1 − done) − V. credit = surprise + gamma × lam × (1 − done) × credit. Store it, then next value = V[t]."
+ ],
+ "torch": "adv = torch.zeros_like(rewards)              # [steps, envs], all games at once\nnxt = torch.cat([values[1:], last_value[None]])\ndelta = rewards + gamma * nxt * ~ended - values\ncarry = 0\nfor t in range(len(rewards) - 1, -1, -1):\n    carry = adv[t] = delta[t] + gamma * lam * ~ended[t] * carry",
+ "then": "Make the critic perfect, so V already sees each point coming. What would the picture look like?"
+}

@@ -3,17 +3,458 @@
   "title": "Pass the blame back, add it up",
   "week": 1,
   "need": "core",
-  "allegory": "Backprop is a kitchen inquest run backwards from the judge's score: each cook waits until every dish they fed into has sent back a note saying how much the score moves per unit of their ingredient, adds those notes up, and only then sends notes on to their own suppliers.",
+  "allegory": "Backprop is a kitchen inquest run backwards from the judge's score: each cook waits for a note from every dish they fed into, adds the notes up, and only then writes to their own suppliers.",
   "map": [
-    ["the judge's score on the final dish", "the loss L, the root of the graph"],
-    ["a note: how much the score moves per unit of what you supplied", "the gradient arriving along one edge, dL/d(node)"],
-    ["wait until every dish you fed into has reported", "topological order: every consumer runs its backward before the node does"],
-    ["add up the notes from every dish you supplied", "accumulate: dL/da is the sum over all paths from a to L"],
-    ["the farm at the end of the chain files the final tally", "leaf tensors: the gradient is written into .grad"]
+    [
+      "the judge's score on the final dish",
+      "the loss L, the root of the graph"
+    ],
+    [
+      "a note: how much the score moves per unit of what you supplied",
+      "the gradient arriving along one edge, dL/d(node)"
+    ],
+    [
+      "wait until every dish you fed into has reported",
+      "topological order: every consumer runs its backward before the node does"
+    ],
+    [
+      "add up the notes from every dish you supplied",
+      "accumulate: dL/da is the sum over all paths from a to L"
+    ],
+    [
+      "the farm at the end of the chain files the final tally",
+      "leaf tensors: the gradient is written into .grad"
+    ]
   ],
   "credit": "Accumulate-don't-overwrite bug and the topological walk framed as in Andrej Karpathy's micrograd video, The spelled-out intro to neural networks and backpropagation.",
   "linked_film": "films/deep-w04-backprop.html",
   "linked_object": null,
+  "chapters": [
+    {
+      "name": "A salty cake",
+      "need": "core",
+      "dur": 9,
+      "type": "story",
+      "setting": "room",
+      "note": "one score, many cooks. Who changes what?",
+      "actors": [
+        {
+          "pose": "recoil",
+          "x": 0.16,
+          "label": "judge"
+        },
+        {
+          "pose": "shrug",
+          "x": 0.84,
+          "label": "cooks"
+        }
+      ],
+      "props": [
+        {
+          "kind": "circle",
+          "x": 0.36,
+          "y": 0.6,
+          "w": 0.2,
+          "h": 0.2,
+          "label": "too salty",
+          "color": "peach"
+        },
+        {
+          "kind": "box",
+          "x": 0.6,
+          "y": 0.38,
+          "w": 0.16,
+          "h": 0.12,
+          "label": "flour",
+          "color": "butter"
+        },
+        {
+          "kind": "box",
+          "x": 0.6,
+          "y": 0.55,
+          "w": 0.16,
+          "h": 0.12,
+          "label": "salt",
+          "color": "sky"
+        },
+        {
+          "kind": "box",
+          "x": 0.6,
+          "y": 0.72,
+          "w": 0.16,
+          "h": 0.12,
+          "label": "syrup",
+          "color": "mint"
+        }
+      ],
+      "cap": {
+        "1": "The judge tastes the cake: too salty. Hundreds of ingredients went in. You want one number for each: if I nudge this, how much does the score move?",
+        "2": "The cake is the model's output and the score is the loss. Each weight needs its gradient: how much the loss moves per small nudge of that weight.",
+        "3": "Goal: ∂L/∂w for every w. Finite differences need a fresh forward pass per parameter. Reverse mode gets all of them for a small constant multiple of one forward pass."
+      }
+    },
+    {
+      "name": "Notes go backwards",
+      "need": "core",
+      "dur": 10,
+      "type": "story",
+      "setting": "room",
+      "actors": [
+        {
+          "pose": "point",
+          "x": 0.86,
+          "label": "judge"
+        },
+        {
+          "pose": "reach",
+          "x": 0.52,
+          "label": "icing cook"
+        },
+        {
+          "pose": "carry",
+          "x": 0.18,
+          "label": "sugar farm"
+        }
+      ],
+      "props": [
+        {
+          "kind": "card",
+          "x": 0.69,
+          "y": 0.3,
+          "w": 0.17,
+          "h": 0.12,
+          "label": "per spoon: 2",
+          "color": "butter"
+        },
+        {
+          "kind": "card",
+          "x": 0.35,
+          "y": 0.3,
+          "w": 0.17,
+          "h": 0.12,
+          "label": "per gram: 6",
+          "color": "butter"
+        }
+      ],
+      "arrows": [
+        [
+          0.78,
+          0.48,
+          0.6,
+          0.48,
+          ""
+        ],
+        [
+          0.44,
+          0.48,
+          0.26,
+          0.48,
+          ""
+        ]
+      ],
+      "cap": {
+        "1": "The judge writes: \"a spoon more icing moves my score by 2\". A gram of sugar makes 3 spoons of icing, so the cook's note to the farm says 6.",
+        "2": "Each step only knows its own exchange rate. Multiply the note you received by your rate and pass it on. No step needs to see the whole kitchen.",
+        "3": "Every op supplies one local backward function: grad_out → grad_in, using values saved on the forward pass. Chaining them is all backprop does."
+      }
+    },
+    {
+      "name": "A real kitchen",
+      "need": "core",
+      "dur": 11,
+      "type": "graph",
+      "setting": "night",
+      "nodes": [
+        {
+          "id": "a",
+          "label": "a = 2",
+          "x": 0.14,
+          "y": 0.3,
+          "c": "mint"
+        },
+        {
+          "id": "b",
+          "label": "b = 3",
+          "x": 0.14,
+          "y": 0.72,
+          "c": "mint"
+        },
+        {
+          "id": "c",
+          "label": "a·b = 6",
+          "x": 0.42,
+          "y": 0.6,
+          "c": "sky"
+        },
+        {
+          "id": "d",
+          "label": "log = 1.79",
+          "x": 0.68,
+          "y": 0.6,
+          "c": "sky"
+        },
+        {
+          "id": "L",
+          "label": "L = 3.58",
+          "x": 0.88,
+          "y": 0.3,
+          "c": "pink"
+        }
+      ],
+      "edges": [
+        [
+          "L",
+          "d",
+          "×2"
+        ],
+        [
+          "d",
+          "c",
+          "×1/6"
+        ],
+        [
+          "c",
+          "a",
+          "×3"
+        ],
+        [
+          "c",
+          "b",
+          "×2"
+        ],
+        [
+          "L",
+          "a",
+          "×1.79"
+        ]
+      ],
+      "flow": "forward",
+      "cap": {
+        "1": "Here a is used twice: once inside the bowl, once straight in the cake. The notes run backwards from the score, and a gets two of them.",
+        "2": "L = log(a·b) × a. The arrows are backward rates. Along the long route a receives 2 × 1/6 × 3 = 1. Along the short one, 1.79.",
+        "3": "Local derivatives: ∂L/∂d = a = 2, ∂d/∂c = 1/c = 1/6, ∂c/∂a = b = 3, and ∂L/∂a directly = d = log 6 ≈ 1.79. b has one route: 2 · 1/6 · 2 = 0.67."
+      }
+    },
+    {
+      "name": "Multiply, then add",
+      "need": "exercise",
+      "dur": 11,
+      "type": "equation",
+      "actor": {
+        "pose": "write",
+        "x": 0.1
+      },
+      "parts": [
+        {
+          "t": "dL/da",
+          "c": "ink",
+          "note": "a's tally"
+        },
+        {
+          "t": " = ",
+          "c": "ink",
+          "note": ""
+        },
+        {
+          "t": "2·⅙·3",
+          "c": "orange",
+          "note": "the long way"
+        },
+        {
+          "t": " + ",
+          "c": "ink",
+          "note": ""
+        },
+        {
+          "t": "1.79",
+          "c": "sky",
+          "note": "straight in"
+        }
+      ],
+      "cap": {
+        "1": "Multiply along a route, because each step passes on the last one's effect. Add across routes, because a nudge travels down all of them at once. Here: 2.79.",
+        "2": "Nudge a by 0.01: the bowl grows 0.03, its log by 0.005, the cake by 0.01. The other route adds 0.0179. Both happen together, so they add: 0.0279.",
+        "3": "Multivariable chain rule: ∂L/∂a = Σ over children of ∂L/∂child · ∂child/∂a = 1 + log 6 ≈ 2.79. Check it with a central difference before trusting any backward function."
+      }
+    },
+    {
+      "name": "Wait for every note",
+      "need": "core",
+      "dur": 10,
+      "type": "story",
+      "setting": "dusk",
+      "note": "the to-do list: last made, first asked",
+      "actors": [
+        {
+          "pose": "idle",
+          "x": 0.26,
+          "label": "cook a"
+        },
+        {
+          "pose": "run",
+          "x": 0.7,
+          "label": "late note"
+        }
+      ],
+      "props": [
+        {
+          "kind": "card",
+          "x": 0.26,
+          "y": 0.36,
+          "w": 0.2,
+          "h": 0.12,
+          "label": "bowl: 1",
+          "color": "mint"
+        },
+        {
+          "kind": "card",
+          "x": 0.7,
+          "y": 0.4,
+          "w": 0.2,
+          "h": 0.12,
+          "label": "cake: 1.79",
+          "color": "butter"
+        },
+        {
+          "kind": "door",
+          "x": 0.5,
+          "y": 0.62,
+          "w": 0.1,
+          "h": 0.3,
+          "label": "",
+          "color": "lav"
+        }
+      ],
+      "cap": {
+        "1": "Cook a may not pass anything on until both notes are in. Send early and you pass on half the story. Nothing crashes. It is just quietly wrong.",
+        "2": "So sort the steps: every user of a value goes before the value itself. That order is called a <b>topological sort</b>, and it means each step runs once, with its tally complete.",
+        "3": "Depth-first search over parents, post-order, reversed. The graph has no cycles, since each op makes a new tensor. Cost is O(nodes + edges)."
+      }
+    },
+    {
+      "name": "The half-size bug",
+      "need": "exercise",
+      "dur": 11,
+      "type": "compare",
+      "left": {
+        "title": "grad = note",
+        "c": "pink",
+        "lines": [
+          "the second note replaces the first",
+          "x·x at 3 gives 3",
+          "straight chains still pass"
+        ]
+      },
+      "right": {
+        "title": "grad += note",
+        "c": "mint",
+        "lines": [
+          "notes pile up into a tally",
+          "x·x at 3 gives 6",
+          "then zero it before next time"
+        ]
+      },
+      "verdict": "Test on a value that is used twice, or you will not see it.",
+      "cap": {
+        "1": "The classic bug: a new note overwrites the old one. It works on simple chains, so it hides. The moment a value is used twice, half the blame is lost.",
+        "2": "This is the bug Karpathy hits on camera in micrograd. The cure, <code>+=</code>, is also why training loops call <code>zero_grad()</code>: otherwise last batch's notes stay in the tally.",
+        "3": "Its cousin is broadcasting: one value copied across a row is one value used many times, so its gradient must be summed back to its own shape (unbroadcast)."
+      }
+    },
+    {
+      "name": "Why it matters",
+      "need": "core",
+      "dur": 9,
+      "type": "cards",
+      "items": [
+        "One walk back, a number for every weight",
+        "loss.backward() is this walk",
+        "Aim it at a thought: which part mattered?"
+      ],
+      "actor": {
+        "pose": "cheer",
+        "x": 0.91
+      },
+      "cap": {
+        "1": "You build this once, then <code>loss.backward()</code> does it for life. Point the same walk at a model's inner thoughts and it tells you which ones mattered.",
+        "2": "Start from one logit instead of the loss, stop at activations instead of weights, and you get a map of what pushed that answer. That is gradient-based attribution.",
+        "3": "Attribution patching (Nanda) uses it to approximate activation patching everywhere at once: two forward passes and one backward, instead of one run per site. It is a local linear guess, so verify the top hits."
+      }
+    }
+  ],
+  "coda": {
+    "type": "sliders",
+    "title": "The score is a × (a + b). Add up the notes until your line kisses the curve",
+    "params": [
+      {
+        "id": "a",
+        "label": "a, used twice",
+        "min": -2.5,
+        "max": 2.5,
+        "step": 0.1,
+        "value": 1.5
+      },
+      {
+        "id": "b",
+        "label": "b",
+        "min": -2,
+        "max": 3,
+        "step": 0.5,
+        "value": 1
+      },
+      {
+        "id": "keep",
+        "label": "notes you keep",
+        "min": 1,
+        "max": 2,
+        "step": 1,
+        "value": 1
+      }
+    ],
+    "curves": [
+      {
+        "f": "a * (a + b) + (keep > 1 ? 2 * a + b : a + b) * (x - a)",
+        "c": "red",
+        "label": "what your notes say"
+      },
+      {
+        "f": "x * (x + b)",
+        "c": "teal",
+        "label": "the real score"
+      }
+    ],
+    "x": [
+      -3,
+      3
+    ],
+    "y": [
+      -4,
+      12
+    ],
+    "readouts": [
+      {
+        "label": "note 1",
+        "f": "a + b"
+      },
+      {
+        "label": "note 2",
+        "f": "a"
+      },
+      {
+        "label": "your tally",
+        "f": "keep > 1 ? 2 * a + b : a + b"
+      },
+      {
+        "label": "a real nudge says",
+        "f": "round(((a + 0.001) * (a + 0.001 + b) - (a - 0.001) * (a - 0.001 + b)) / 0.002 * 1000) / 1000"
+      }
+    ],
+    "caption": {
+      "1": "With one note kept, your line cuts across the curve. Keep both and it just touches it, wherever you drag a. Can you find an a where one note is enough?",
+      "2": "a appears twice, so two notes come back: (a + b) from the outside slot, a from inside the bowl. Only their sum matches a real nudge. At a = 0 the second note is zero, so the bug is invisible there.",
+      "3": "d/da [a(a + b)] = (a + b) + a. The red line is the first-order model of the score at a. With a term missing it is not the tangent, except where that term vanishes."
+    }
+  },
   "where_else": [
     "loss.backward() in every training loop: this exact walk, done for you by autograd",
     "Build systems and spreadsheets: compute a cell only once everything it depends on is ready",
@@ -29,14 +470,93 @@
     "subtitle": "A small computation graph where pulses of gradient run from the loss back to the weights, adding up where paths meet.",
     "kind": "graph",
     "nodes": [
-      { "id": "L", "label": "L (loss, the root)", "pos": [1.3, 0, 0], "c": "grad" },
-      { "id": "c", "label": "c = a + b", "pos": [0.6, 0, 0], "c": "data" },
-      { "id": "b", "label": "b = f(a)", "pos": [0.05, 0.75, 0.2], "c": "data" },
-      { "id": "a", "label": "a = w·x (used twice)", "pos": [-0.45, 0, 0], "c": "data" },
-      { "id": "w", "label": "w (leaf: .grad lands here)", "pos": [-1.2, 0.6, -0.3], "c": "brass" },
-      { "id": "x", "label": "x (input)", "pos": [-1.2, -0.6, 0.3], "c": "data" }
+      {
+        "id": "L",
+        "label": "L (loss, the root)",
+        "pos": [
+          1.3,
+          0,
+          0
+        ],
+        "c": "grad"
+      },
+      {
+        "id": "c",
+        "label": "c = a + b",
+        "pos": [
+          0.6,
+          0,
+          0
+        ],
+        "c": "data"
+      },
+      {
+        "id": "b",
+        "label": "b = f(a)",
+        "pos": [
+          0.05,
+          0.75,
+          0.2
+        ],
+        "c": "data"
+      },
+      {
+        "id": "a",
+        "label": "a = w·x (used twice)",
+        "pos": [
+          -0.45,
+          0,
+          0
+        ],
+        "c": "data"
+      },
+      {
+        "id": "w",
+        "label": "w (leaf: .grad lands here)",
+        "pos": [
+          -1.2,
+          0.6,
+          -0.3
+        ],
+        "c": "brass"
+      },
+      {
+        "id": "x",
+        "label": "x (input)",
+        "pos": [
+          -1.2,
+          -0.6,
+          0.3
+        ],
+        "c": "data"
+      }
     ],
-    "edges": [["L", "c"], ["c", "a"], ["c", "b"], ["b", "a"], ["a", "w"], ["a", "x"]],
+    "edges": [
+      [
+        "L",
+        "c"
+      ],
+      [
+        "c",
+        "a"
+      ],
+      [
+        "c",
+        "b"
+      ],
+      [
+        "b",
+        "a"
+      ],
+      [
+        "a",
+        "w"
+      ],
+      [
+        "a",
+        "x"
+      ]
+    ],
     "flow": true,
     "knobs": [],
     "beats": [
@@ -88,19 +608,68 @@
     ],
     "predict": [
       {
-        "q": "In c = a + f(a), a feeds both f and the plus. What is dL/da?",
-        "options": [{ "t": "The sum of the gradients from both paths", "ok": true }, { "t": "Whichever path's gradient arrives last" }, { "t": "The average of the two" }],
-        "why": "Each path carries its own share of a's influence on L, and the chain rule adds them. Overwriting keeps one term of a two-term sum."
+        "q": "A cake has 1,000 ingredients and gets one score. You want to know how much each ingredient moved it. What is the cheapest way?",
+        "options": [
+          {
+            "t": "Bake 1,000 more cakes, changing one ingredient each time"
+          },
+          {
+            "t": "Bake one more cake with every ingredient changed slightly"
+          },
+          {
+            "t": "Walk back from the score once, splitting credit at each step",
+            "ok": true
+          }
+        ],
+        "why": "One extra cake mixes all the changes together, and a thousand cakes is a thousand runs. Walking back shares the work. That is backprop."
       },
       {
-        "q": "Your backprop matches PyTorch on a straight chain but gives exactly half on x * x. Most likely bug?",
-        "options": [{ "t": "Assigning each gradient instead of adding it", "ok": true }, { "t": "Floating-point error" }, { "t": "The forward pass is wrong" }],
-        "why": "x * x uses x twice, and each use sends back x. The true gradient is x + x = 2x; overwriting keeps only one x."
+        "q": "In c = a + f(a), a is used twice. What is its total blame?",
+        "options": [
+          {
+            "t": "The sum of the blame from both routes",
+            "ok": true
+          },
+          {
+            "t": "The larger one, as it dominates"
+          },
+          {
+            "t": "The average of the blame from both"
+          }
+        ],
+        "why": "A nudge to a travels down both routes at once, so the effects add."
       },
       {
-        "q": "Why sort the graph before walking it?",
-        "options": [{ "t": "So each node's incoming gradient is complete before its backward runs", "ok": true }, { "t": "To make the forward pass faster" }, { "t": "So the leaves are processed first" }],
-        "why": "Run a node early and it passes on a partial gradient. Nothing errors; the numbers are just quietly too small."
+        "q": "Your backprop matches PyTorch on straight chains but gives exactly half on x·x. Most likely cause?",
+        "options": [
+          {
+            "t": "Rounding error building up along the chain"
+          },
+          {
+            "t": "Each new note overwrites the one before it",
+            "ok": true
+          },
+          {
+            "t": "The forward pass saved the wrong value of x"
+          }
+        ],
+        "why": "x·x uses x twice and each use sends back x. The answer is x + x; overwriting keeps one of them."
+      },
+      {
+        "q": "Why sort the steps before walking back?",
+        "options": [
+          {
+            "t": "So that the forward pass can run faster next time"
+          },
+          {
+            "t": "So that the weights are handled before the loss is"
+          },
+          {
+            "t": "So that each tally is complete before it is passed on",
+            "ok": true
+          }
+        ],
+        "why": "Run a step early and it passes on a partial tally. Nothing errors; the numbers are just wrong."
       }
     ],
     "where": "Any dependency graph handled in reverse order: autograd engines, build systems, spreadsheet recalculation."

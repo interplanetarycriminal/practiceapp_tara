@@ -1,5 +1,5 @@
 /* Node films: one paper-collage film per concept-map node, drawn by IFilm from
-   intuition/nodes/<id>.json. Spec format: /mnt/project-files/node-films/SPEC.md.
+   intuition/nodes/<id>.json. Spec format: docs/IDEA-SPEC.md.
    Page: intuition/node.html?id=<concept id>. */
 (function () {
   'use strict';
@@ -376,7 +376,7 @@
     ctx.restore();
     F.tape(ctx, W / 2 - Math.min(W * .86, u * 8) * .38, H * .38 - u * 1.15, 44, -.35);
     F.stick(ctx, lerp(-u, W * .22, ease.out(clamp(lt / 2.2, 0, 1))), H * .86, Math.min(H * .28, u * 2), t, { pose: lt < 2.2 ? 'walk' : 'wave', t0: 2.2, color: P.chalk });
-    if (c.spec.credit) F.hand(ctx, c.spec.credit, W / 2, H * .64, Math.max(11, u * .22), P.butter, { seed: 'cr', bold: false, reveal: clamp((lt - 1) / 1.5, 0, 1) });
+    if (c.spec.credit) textBlock(ctx, c.spec.credit, W / 2, H * .64, W * .84, u * 1.1, Math.max(11, u * .22), P.butter, { seed: 'cr', reveal: clamp((lt - 1) / 1.5, 0, 1) });
   };
   S._map = function (c, ctx, t, lt, W, H) {
     backdrop(ctx, W, H, t, 'room');
@@ -539,9 +539,7 @@
     document.body.innerHTML = '<div style="font:16px system-ui;color:#fbf6ea;background:#1c2140;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px">' +
       '<div><p>' + esc(msg) + '</p><p><a style="color:#f7e3a0" href="index.html#concepts">Every concept film</a> · <a style="color:#f7e3a0" href="../index.html#map">Concept map</a></p></div></div>';
   }
-  function go(spec, node) {
-    if (spec.linked_film && !(spec.chapters && spec.chapters.length)) { location.replace(spec.linked_film + (location.hash || '')); return; }
-    document.title = (spec.title || node.label || id) + ' · TARA films';
+  function chaptersOf(spec, node) {
     var chapters = [], t0 = 0;
     function add(c, draw) { var d = clamp(+c.dur || 9, 4, 16); chapters.push({ name: c.name || '', need: c.need || spec.need, start: t0, dur: d, cap: c.cap || {}, draw: draw }); t0 += d; }
     var tc = { spec: spec, node: node, dur: 4.5 };
@@ -556,7 +554,16 @@
       c.dur = clamp(+c.dur || 9, 4, 16);
       add(c, function (ctx, t, lt, W, H) { fn(c, ctx, t, lt, W, H); });
     });
-    var cd = spec.coda || {}, maker = CODA[cd.type] || null, coda = maker ? maker(cd) : null;
+    return chapters;
+  }
+  function codaOf(spec) { var cd = spec.coda || {}, maker = CODA[cd.type] || null; return maker ? maker(cd) : null; }
+  /* The idea player (app/idea.js) draws the same scenes on its own stage: it sets window.IFILM_LIB first. */
+  window.NodeScenes = { chapters: function (spec, node) { id = spec.id; return chaptersOf(spec, node); }, coda: codaOf, backdrop: backdrop };
+  if (window.IFILM_LIB) return;
+  function go(spec, node) {
+    if (spec.linked_film && !(spec.chapters && spec.chapters.length)) { location.replace(spec.linked_film + (location.hash || '')); return; }
+    document.title = (spec.title || node.label || id) + ' · TARA films';
+    var chapters = chaptersOf(spec, node), coda = codaOf(spec);
     var links = [];
     var objHref = spec.linked_object ? '../objects/' + spec.linked_object : (spec.object ? '../objects/node.html?id=' + encodeURIComponent(id) : null);
     if (objHref) links.push({ label: 'Hold it in 3D', href: objHref });
