@@ -23,7 +23,7 @@
  */
 'use strict';
 
-const VERSION = '4314a46d33a1';
+const VERSION = '97e3efe5de38';
 const VENDOR = '566e7ceb3c';                    // changes when anything under vendor/ or objects/vendor/ does
 const CORE = [
  "index.html",
@@ -86,6 +86,7 @@ const CORE = [
  "shell/fonts/nunito-latin-700-normal-Dort48En.woff2",
  "shell/fonts/nunito-latin-800-normal-Dz8SOQK_.woff2",
  "shell/fonts/nunito-latin-900-normal-BVB1fGs6.woff2",
+ "shell/fonts/patrick-hand-OFL.txt",
  "shell/fonts/patrick-hand-latin-400-normal.woff2",
  "shared/offline.js",
  "shared/pwa.js",
@@ -242,7 +243,11 @@ async function clean(res) {
 /* ------------------------------------------------------------------ talking to the page (shared/pwa.js) */
 self.addEventListener('message', (event) => {
   const m = event.data || {};
-  if (m === 'skipWaiting' || m.type === 'tara:activate') { self.skipWaiting(); return; }
+  if (m === 'skipWaiting' || (m.type === 'tara:activate' && !m.silent)) { self.skipWaiting(); return; }
+  if (m.type === 'tara:activate') {                // unasked: only when no other tab is still running the older version
+    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((all) => (all.filter((c) => c.frameType !== 'nested').length < 2 ? self.skipWaiting() : null)));
+    return;
+  }
   if (m.type === 'tara:hello' && event.ports[0]) {
     event.waitUntil((async () => event.ports[0].postMessage({ version: VERSION, fresh: await isFresh(event.source && event.source.id) }))());
   }
@@ -328,7 +333,7 @@ async function coreAnswer(event, p) {
     const hit = await (await caches.open(CORE_CACHE)).match(urlOf(p), { ignoreSearch: true, ignoreVary: true });
     if (hit) return hit;
   }
-  try { return await fetch(event.request.mode === 'navigate' ? event.request : new Request(event.request, { cache: 'no-cache' })); }
+  try { return event.request.mode === 'navigate' ? await clean(await fetch(event.request.url, { cache: 'no-cache', credentials: 'same-origin' })) : await fetch(new Request(event.request, { cache: 'no-cache' })); }
   catch (e) { return (await saved(p)) || sorry(event); }
 }
 

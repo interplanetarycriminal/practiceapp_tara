@@ -235,7 +235,7 @@ export async function mountBench(host, opts) {
     if (r && r.ok) { note('is-good', `<p><b>${esc(c.name)}.</b> This one is lit.</p>`); return; }
     const broke = r && r.error ? `<p class="bn-raw">${esc(r.error.kind)}: ${esc(r.error.msg)}</p>` : '';
     const said = r && r.say && !(/^shape is/.test(r.say) && msg.dataset.odd) ? `<p class="bn-raw">${esc(r.say)}</p>` : '';
-    note('is-next', `<p><b>Next lamp: ${esc(c.name)}.</b> ${esc(c.hint)}</p>${said}${broke}${last ? printed(last.out) : ''}`);
+    note('is-next', `<p><b>Next check: ${esc(c.name)}.</b> ${esc(c.hint)}</p>${said}${broke}${last ? printed(last.out) : ''}`);
   }
 
   function report(res) {
@@ -267,7 +267,7 @@ export async function mountBench(host, opts) {
     done = true;
     root.classList.add('is-done');
     note('is-done', `
-      <div class="bn-yay"><span class="bn-spark" aria-hidden="true"></span><span class="bn-spark" aria-hidden="true"></span><span class="bn-spark" aria-hidden="true"></span><h2>That’s it. Every lamp is lit.</h2></div>
+      <div class="bn-yay"><span class="bn-spark" aria-hidden="true"></span><span class="bn-spark" aria-hidden="true"></span><span class="bn-spark" aria-hidden="true"></span><h2>That’s it. Every check passes.</h2></div>
       <p class="bn-lab">the same thing in PyTorch</p><pre class="bn-torch">${paintAll(fit(text(ex.torch), room + 4))}</pre>
       <p class="bn-lab">try next</p><p class="bn-then">${esc(ex.then)}</p>${printed(res.out)}`);
     // the way on becomes the big button; Run stays, quieter, for playing with it

@@ -52,6 +52,26 @@ const WEEK_NAME = ['Tensors and rays', 'Foundations', 'Build a transformer', 'Op
 const SIDE_SECTIONS = new Set(['[0.5]', '[1.3.4]', '[1.4.2]', '[1.5.1]', '[1.5.2]', '[1.5.3]', '[2.1] §3', '[2.5]', '[3.5]', '[4.5]']);
 const CAPSTONE_WEEK = { 'capstone-project': 12, 'paper-replication': 13, 'final-presentation': 14 };
 
+/* `pre` is everything an idea leans on in the course. A route needs less: only what you must have met for this
+   idea to make sense. Where that is a shorter list, it is here, and "Take me to" walks it. */
+const MUST = {
+  convolution: [], 'max-pooling': [], 'residual-block': ['linear-layer'], 'cross-entropy-loss': [], 'distributed-training': ['sgd'], autoencoder: ['linear-layer'],
+  embedding: ['tokenization'], layernorm: [], 'residual-stream': ['embedding'], 'attention-head': ['residual-stream'], 'training-loop': ['cross-entropy-loss', 'sgd'], grokking: ['training-loop'],
+  hooks: ['residual-stream'], 'activation-cache': ['residual-stream'], 'attention-pattern': ['softmax-attention-and-causal-mask'], 'induction-score': ['induction-heads'], 'qk-circuit': ['attention-head'],
+  'steering-vector': ['residual-stream'], 'activation-patching': ['activation-cache', 'logit-difference'], 'attribution-patching': ['activation-patching'], 'sae-steering': ['sae-latent', 'steering-vector'],
+  'model-diffing': ['residual-stream'], 'policy-gradient-theorem': ['policy'], rlhf: ['policy-gradient-theorem'], 'reward-shaping': ['policy'], lora: ['linear-layer'], 'trust-region': ['ppo'], alphazero: ['puct'],
+  'structured-output': [], 'few-shot-prompting': [], 'llm-scorer': ['eval-threat-model-and-spec'], 'inspect-ai': ['eval-threat-model-and-spec'], 'llm-agent': [],
+  'contrastive-steering-vector': ['steering-vector'], 'agentic-misalignment-testbed': ['llm-agent'], 'assistant-axis': ['persona-vector'], 'activation-capping': ['assistant-axis'],
+  'investigator-agent': ['llm-agent'], sandbagging: ['eval-threat-model-and-spec'], 'receiver-head': ['thought-anchor', 'attention-pattern'], 'capstone-project': [],
+};
+const BRIDGE = has('src/data/bridges.json') ? json('src/data/bridges.json') : {};
+const words = (t) => plain(t).split(/\s+/).filter(Boolean).length;
+/* What an idea really takes at Plain: every scene's picture and words, then the guess, the play, two checks and the keep page. */
+const minutesOf = (s) => {
+  const story = (s.chapters || []).slice(0, 9).reduce((t, c) => t + Math.max(6, words(c.cap && c.cap[1]) / 2.8 + 1.5), 0) + ((s.map || []).length ? 12 : 0);
+  return Math.max(2, Math.round((story + 15 + 35 + 35 + 20) / 60));
+};
+
 const CHAPTER = ['Fundamentals', 'Transformers and interpretability', 'Reinforcement learning', 'Evals', 'Alignment science'];
 
 /* ------------------------------------------------------------------ order */
@@ -121,14 +141,14 @@ const packTitle = {}; for (const m of MANIFEST) if (/^pack:/.test(m.key)) {
 /* ------------------------------------------------------------------ ideas */
 const filmIndex = {}; json('intuition/nodes/index.json').nodes.forEach((n) => { filmIndex[n.id] = n; });
 const ideas = ordered.map((n, i) => {
-  const s = json(`intuition/nodes/${n.id}.json`), f = filmIndex[n.id] || {};
-  const scenes = (s.chapters || []).slice(0, 9), secs = scenes.reduce((t, c) => t + Math.max(4, Math.min(16, +c.dur || 9)), 0);
+  const s = json(`intuition/nodes/${n.id}.json`), f = filmIndex[n.id] || {}, br = BRIDGE[n.id] || {};
   const o = {
     id: n.id, label: n.label, title: s.title || n.label, plain: n.plain, al: s.allegory || undefined, w: weekOf(n), sec: n.section.replace(/ §\d+$/, ''), grp: n.section_title,
-    need: s.need || 'core', min: Math.max(2, Math.round((secs + 70) / 60)), pre: n.parents, next: n.children, near: n.siblings, aka: n.aliases,
+    need: s.need || 'core', min: minutesOf(s), br: br.b, find: br.f, pre: n.parents, must: MUST[n.id], next: n.children, near: n.siblings, aka: n.aliases,
   };
   if (isSide(n)) o.side = 1;
   const qs = (s.object && s.object.predict) || [], gi = GF[n.id] || 0, g = GF.fresh[n.id] || qs[gi];
+  if (g) o.ask = g.q;
   if (g) guess[n.id] = { q: g.q, options: g.options, why: g.why, i: GF.fresh[n.id] ? -1 : gi };
   if (packTitle[n.pack_title]) o.pack = [packTitle[n.pack_title], n.pack_title];
   if (s.object) o.d3 = 1;

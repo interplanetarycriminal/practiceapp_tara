@@ -22,5 +22,5 @@ function reader(view, go, arg, st) {
   view.append(back, f); let seen = arg;
   const on = (e) => { if (e.source !== f.contentWindow || e.origin !== location.origin || !e.data || e.data.type !== 'tara:route') return; back.lastChild.textContent = (e.data.title || '').replace(/ [·|].*$/, ''); const h = String(e.data.hash || '').replace(/^#/, ''); if (h && h !== seen) { seen = h; history.replaceState(null, '', '#read/' + h); } };
   addEventListener('message', on); document.body.classList.add('reading');
-  return { stay(p, a) { if (p !== 'read') return false; if (a !== seen) { seen = a; f.contentWindow.location.hash = a; } return true; }, setTier(n) { f.contentWindow.postMessage({ type: 'tara:tier', n }, location.origin); }, destroy() { removeEventListener('message', on); document.body.classList.remove('reading'); } };
+  return { title: 'Library', stay(p, a) { if (p !== 'read') return false; if (a !== seen) { seen = a; f.contentWindow.location.replace('library.html?embed=1#' + a); } return true; }, setTier(n) { f.contentWindow.postMessage({ type: 'tara:tier', n }, location.origin); }, destroy() { removeEventListener('message', on); document.body.classList.remove('reading'); } };
 }

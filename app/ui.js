@@ -42,11 +42,11 @@ const P = {
 };
 export function icon(name) { const s = document.createElement('span'); s.className = 'ico'; s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${P[name] || ''}</svg>`; return s; }
 
-export function minutes(m) { return m < 60 ? `${m} min` : m < 90 ? 'about an hour' : `about ${Math.round(m / 60)} hours`; }
+export function minutes(m) { return m < 60 ? `${m} min` : m < 75 ? 'about an hour' : m < 105 ? 'an hour and a half' : `about ${Math.round(m / 60)} hours`; }
 
 let toastT = 0;
 export function toast(text, action, fn) {
   const host = $('#toast'); clearTimeout(toastT);
-  clear(host).append(el('span', text)); if (action) host.append(el('button', { onclick: () => { host.hidden = true; fn(); } }, action));
+  clear(host).append(el('span', text)); if (action) host.append(el('button', { onclick: () => { host.hidden = true; fn(); } }, action), el('button.x', { 'aria-label': 'Not now', onclick: () => { host.hidden = true; } }, icon('close')));
   host.hidden = false; if (!action) toastT = setTimeout(() => { host.hidden = true; }, 3200);
 }

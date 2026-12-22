@@ -62,7 +62,7 @@ async function waiting(worker) {
   const h = await hello(me);
   /* This page came from the network already, so it is the new version (or the worker in charge is from before
      this protocol): change workers without a word. The page stays as it is. */
-  if (!h || h.fresh) { worker.postMessage({ type: 'tara:activate' }); return; }
+  if (!h || h.fresh) { worker.postMessage({ type: 'tara:activate', silent: true }); return; }
   ready = () => { applying = true; worker.postMessage({ type: 'tara:activate' }); };
   tell('update', ready);
 }

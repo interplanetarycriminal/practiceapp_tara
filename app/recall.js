@@ -7,7 +7,7 @@ export async function mount(view, { L, st, go }) {
   function rest() {
     const n = st.doneSet().size, t = st.soonest(), left = st.due().length;
     clear(box).append(el('div.lampbig', { class: 'lampbig on' }), el('h1', !n ? 'Nothing to recall yet' : at ? 'All steady' : 'Every lamp is steady'),
-      el('p', !n ? 'Light a lamp on the path. It comes back here tomorrow, then after 3 days, a week, a fortnight, longer each time you still have it.' : left ? `${left} more would like a look, whenever you like.` : t && t > Date.now() ? `The next one flickers ${when(t)}.` : 'Come back whenever.'),
+      el('p', !n ? 'Light a lamp on the path. It comes back here in three days, then a week, a fortnight, longer each time you still have it.' : left ? `${left} more would like a look, whenever you like.` : t && t > Date.now() ? `The next one flickers ${when(t)}.` : 'Come back whenever.'),
       left ? el('button.fu-btn.fu-btn--big', { onclick: () => { list = st.due().slice(0, 12); total = list.length; at = 0; one(); } }, 'A few more') : el('a.fu-btn.fu-btn--big', { href: st.next() ? '#idea/' + st.next().id : '#path' }, n ? 'On to the next lamp' : 'Light the first lamp'),
       n && !left ? el('button.link', { onclick: () => { list = [...st.doneSet()].sort(() => Math.random() - .5).slice(0, 6); total = list.length; at = 0; one(); } }, 'Shuffle six I already know') : '');
   }

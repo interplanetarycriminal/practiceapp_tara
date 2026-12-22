@@ -4,16 +4,17 @@ import * as st from './store.js';
 import * as pwa from '../shared/pwa.js';
 
 const norm = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9.]+/g, ' ').trim();
+const SMALL = new Set('a an and are ai can do does for how i in is it llm llms me model models my of on or should the they to what when why with you'.split(' '));
 let index = null;
 function build(L) {
   const out = []; const add = (kind, t, s, href, extra = '', w) => out.push({ kind, t, s, href, w, n: norm(t), all: norm([t, s, extra].join(' ')) });
-  L.ideas.forEach((x) => out.push({ kind: 'idea', x, t: x.label, s: x.title, n: norm(x.label), aka: (x.aka || []).map(norm), all: norm([x.label, x.title, x.plain, x.sec, x.grp, ...(x.aka || [])].join(' ')) }));
+  L.ideas.forEach((x) => out.push({ kind: 'idea', x, t: x.label, s: x.title, n: norm(x.label), aka: (x.aka || []).map(norm), find: (x.find || []).map(norm), all: norm([x.label, x.title, x.plain, x.al || '', x.sec, x.grp, ...(x.aka || []), ...(x.find || [])].join(' ')) }));
   L.weeks.forEach((w) => { add('week', `Week ${w.n}: ${w.name}`, w.title, '#path/w' + w.n, w.arena.join(' ')); [...w.films, ...w.deep].forEach((f) => add('film', f.title, f.blurb, '#read/view/' + f.path)); w.demos.forEach((d) => add('demo', d.title, d.blurb, '#read/demo/' + d.slug)); w.objects.forEach((o) => add('3D', o.title, o.blurb, '#read/view/' + o.path)); w.missions.forEach((m) => add('lab', m.title, 'mission in the live Lab', 'lab/index.html#missions/' + m.id)); w.packs.forEach((p) => add('read', p[1], 'the long read', '#read/' + p[0])); });
-  Object.entries(L.sections).forEach(([k, s]) => add('ARENA', `${k.slice(1, -1)} ${s.title}`, 'every idea in this ARENA section', '#path/all', k));
+  Object.entries(L.sections).forEach(([k, s]) => add('ARENA', `${k.slice(1, -1)} ${s.title}`, 'every idea in this ARENA section', '#path/all/' + k.slice(1, -1), k));
   const seen = new Set(); return out.filter((o) => { const k = o.kind + (o.href || o.x.id) + o.t; return !seen.has(k) && seen.add(k); });
 }
 function score(o, q, ws) {
-  let s = 0; if (o.n === q || (o.aka && o.aka.includes(q))) s = 100; else if (o.n.startsWith(q)) s = 70; else if (o.aka && o.aka.some((a) => a.startsWith(q))) s = 60; else if (o.n.includes(q)) s = 50; else if (ws.every((w) => o.all.includes(w))) s = 20 + ws.filter((w) => o.n.includes(w)).length * 8; else return 0;
+  const has = (t, w) => (' ' + t).includes(' ' + w); let s = 0, part; if (o.n === q || (o.aka && o.aka.includes(q))) s = 100; else if (o.n.startsWith(q)) s = 70; else if (o.aka && o.aka.some((a) => a.startsWith(q))) s = 60; else if (o.n.includes(q)) s = 50; else if (o.find && o.find.some((f) => f === q || f.startsWith(q) || q.includes(f))) s = 55; else if (ws.every((w) => has(o.all, w))) s = 20 + ws.filter((w) => has(o.n, w)).length * 8 + (o.find && ws.every((w) => o.find.some((f) => has(f, w))) ? 25 : 0); else if (ws.length > 1 && o.x && (part = ws.filter((w) => has(o.all, w)).length / ws.length) >= .5) s = 14 * part; else return 0;
   return s + (o.kind === 'idea' ? 6 : 0) + (o.x && !o.x.side ? 1 : 0);
 }
 
@@ -24,12 +25,12 @@ export function find({ go = (h) => { location.hash = h; } } = {}) {
   const open = (o) => { d.close(); if (!o) return; if (o.href) { if (o.href[0] === '#') go(o.href); else location.href = o.href; } else { const r = st.routeTo(o.x.id); go(r.length > 1 && !st.isDone(o.x.id) ? '#to/' + o.x.id : '#idea/' + o.x.id); } };
   const row = (o, i) => { const x = o.x; let tail = o.kind;
     if (x) { const r = st.routeTo(x.id), m = r.reduce((t, y) => t + y.min, 0); tail = st.isDone(x.id) ? 'lit' : r.length > 1 ? `${r.length - 1} on the way, ${minutes(m)}` : `ready, ${x.min} min`; }
-    return el('button.hit', { role: 'option', id: 'hit' + i, 'aria-selected': String(i === cur), onclick: () => open(o), onmousemove: () => { if (cur !== i) { cur = i; mark(); } } }, el('span', el('b', o.t), el('small', x ? x.plain : o.s || '')), el('em', tail)); };
+    return el('button.hit', { role: 'option', id: 'hit' + i, 'aria-selected': String(i === cur), onclick: () => open(o), onmousemove: () => { if (cur !== i) { cur = i; mark(); } } }, el('span', el('b', o.t), el('small', x ? (st.tier() === 1 && x.al ? x.al : x.plain) : o.s || '')), el('em', tail)); };
   const mark = () => { [...list.querySelectorAll('.hit')].forEach((h, i) => h.setAttribute('aria-selected', String(i === cur))); inp.setAttribute('aria-activedescendant', 'hit' + cur); };
   const paint = () => {
     const q = norm(inp.value); cur = 0;
     if (!q) { const pick = ['induction-heads', 'sparse-autoencoder', 'rlhf', 'emergent-misalignment', 'attention-head', 'indirect-object-identification', 'steering-vector', 'ppo-clip', 'lora'].map((i) => index.find((o) => o.x && o.x.id === i)).filter(Boolean).slice(0, 7); hits = pick; clear(list).append(el('p.quiet', 'Places people like to go first. Each one shows the shortest way there.'), ...hits.map(row)); return; }
-    const ws = q.split(' '); hits = index.map((o) => [score(o, q, ws), o]).filter((h) => h[0]).sort((a, b) => b[0] - a[0]).slice(0, 24).map((h) => h[1]);
+    const all = q.split(' '), ws = all.filter((w) => !SMALL.has(w)).length ? all.filter((w) => !SMALL.has(w)) : all; hits = index.map((o) => [score(o, q, ws), o]).filter((h) => h[0]).sort((a, b) => b[0] - a[0]).slice(0, 24).map((h) => h[1]);
     clear(list).append(...(hits.length ? hits.map(row) : [el('p.quiet', 'Nothing by that name. Try a shorter word, or an ARENA section such as 1.3.')])); list.scrollTop = 0;
   };
   inp.oninput = paint; d.onclose = () => d.remove();
@@ -44,12 +45,12 @@ export async function menu() {
   if ($('dialog.menu')) return;
   const d = el('dialog.menu', { 'aria-label': 'Settings' }), body = el('div.menu__body'); d.append(el('div.sheet__top', el('b', 'Settings'), el('button.sq', { 'aria-label': 'Close', onclick: () => d.close() }, icon('close'))), body);
   d.onclose = () => d.remove(); d.onclick = (e) => { if (e.target === d) d.close(); }; document.body.append(d); d.showModal();
-  const root = document.documentElement, theme = () => localStorage.getItem('tara.v2.theme') || 'auto';
-  const seg = (label, opts, now, set) => { const g = el('div.seg', { role: 'group', 'aria-label': label }); const p = () => clear(g).append(...opts.map(([v, t]) => el('button', { 'aria-pressed': String(now() === v), onclick: () => { set(v); p(); } }, t))); p(); return el('div.setrow', el('span', label), g); };
+  const root = document.documentElement, theme = () => st.local.get('tara.v2.theme') || 'auto';
+  const seg = (label, opts, now, set) => { const g = el('div.seg', { role: 'group', 'aria-label': label }); const p = () => clear(g).append(...opts.map(([v, t]) => el('button', { 'aria-pressed': String(now() === v), onclick: (e) => { set(v); const i = [...g.children].indexOf(e.currentTarget); p(); g.children[i]?.focus(); } }, t))); p(); return el('div.setrow', el('span', label), g); };
   body.append(
     seg('How deep the words go', [[1, 'Plain'], [2, 'Generalist'], [3, 'Expert']], st.tier, st.setTier),
     seg('How much of the path', [['core', 'Fast lane'], ['all', 'Whole path']], () => st.state().lane, st.setLane),
-    seg('Lamp', [['auto', 'Follow my device'], ['light', 'Day'], ['dark', 'Night']], theme, (v) => { if (v === 'auto') { localStorage.removeItem('tara.v2.theme'); delete root.dataset.theme; } else { localStorage.setItem('tara.v2.theme', v); root.dataset.theme = v; } }),
+    seg('Lamp', [['auto', 'Follow my device'], ['light', 'Day'], ['dark', 'Night']], theme, (v) => { if (v === 'auto') { st.local.drop('tara.v2.theme'); delete root.dataset.theme; } else { st.local.set('tara.v2.theme', v); root.dataset.theme = v; } }),
     seg('Read each scene to me', [[false, 'Off'], [true, 'On']], () => !!st.pref('read'), (v) => st.pref('read', v)));
   /* install */
   const inst = el('div.setblock'); body.append(inst);

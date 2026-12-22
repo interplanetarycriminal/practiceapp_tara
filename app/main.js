@@ -6,26 +6,27 @@ import { register } from '../shared/pwa.js';
 const PLACES = [['path', 'Path', '#path'], ['recall', 'Recall', '#recall'], ['build', 'Build', '#build'], ['lab', 'Lab', 'lab/index.html'], ['library', 'Library', '#library']];
 const DEPTH = ['', 'Plain', 'Generalist', 'Expert'];
 const view = $('#view'), bar = $('#bar'), lineEl = $('#line'), dock = $('#dock');
-let place = null, live = null, token = 0;
+let place = null, live = null, token = 0, visits = 0;
 
 const L = await fetch('app/data/line.json').then((r) => { if (!r.ok) throw new Error('line ' + r.status); return r.json(); }).catch((e) => {
   view.append(el('div.card.solo', el('h1', 'The map did not arrive'), el('p', 'Check the connection, then try once more.'), el('button.fu-btn.fu-btn--big', { onclick: () => location.reload() }, 'Try again'))); throw e;
 });
 st.open(L);
-if (!localStorage.getItem('tara.tier')) st.setTier(1);
+if (!st.local.get('tara.tier')) st.setTier(1);
 
 /* ------------------------------------------------------------ the bar */
 function paintBar() {
+  const had = bar.contains(document.activeElement) && document.activeElement.dataset.k;
   const t = st.tier(), n = st.due().length;
   const link = ([id, name, href]) => el('a.place', { href, 'aria-current': place === id ? 'page' : null, 'data-p': id }, icon(id), el('span', name), id === 'recall' && n ? el('b.count', { 'aria-label': `${n} waiting` }, String(n)) : null);
   clear(bar).append(
     el('a.brand', { href: '#path', 'aria-label': 'TARA, back to the path' }, el('span.mark', { html: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M33 14c13 1 22 18 22 31 0 9-10 12-23 12S9 54 9 45c0-15 11-32 24-31z" fill="#9B8CFF" stroke="#141A24" stroke-width="4"/><circle cx="25" cy="36" r="6" fill="#fff" stroke="#141A24" stroke-width="2.5"/><circle cx="41" cy="36" r="6" fill="#fff" stroke="#141A24" stroke-width="2.5"/><circle cx="26" cy="37" r="2.4" fill="#141A24"/><circle cx="42" cy="37" r="2.4" fill="#141A24"/></svg>' }), el('b', 'TARA')),
     el('div.places', PLACES.map(link)),
     el('button.find', { onclick: openFind, 'aria-label': 'Find anything' }, icon('search'), el('span', 'Find any idea'), el('kbd', '/')),
-    el('div.depth', { role: 'group', 'aria-label': 'How deep the words go' }, [1, 2, 3].map((i) => el('button', { 'aria-pressed': String(t === i), title: `${DEPTH[i]} (key ${i})`, onclick: () => st.setTier(i) }, el('b', String(i)), el('span', DEPTH[i])))),
-    el('button.depth1', { onclick: () => st.setTier(t % 3 + 1), 'aria-label': `Depth: ${DEPTH[t]}. Change` }, el('b', String(t)), el('span', DEPTH[t])),
+    el('div.depth', { role: 'group', 'aria-label': 'How deep the words go' }, [1, 2, 3].map((i) => el('button', { 'aria-pressed': String(t === i), title: `${DEPTH[i]} (key ${i})`, 'data-k': 't' + i, onclick: () => st.setTier(i) }, el('b', String(i)), el('span', DEPTH[i])))),
+    el('button.depth1', { 'data-k': 'd', onclick: () => st.setTier(t % 3 + 1), 'aria-label': `Depth: ${DEPTH[t]}. Change` }, el('b', String(t)), el('span', DEPTH[t])),
     el('button.sq', { onclick: () => import('./find.js').then((m) => m.menu()), 'aria-label': 'Settings, install, offline' }, icon('menu')));
-  clear(dock).append(...PLACES.map(link));
+  clear(dock).append(...PLACES.map(link)); if (had) $(`[data-k="${had}"]`, bar)?.focus();
 }
 
 /* ------------------------------------------------------------ the line: fifteen weeks, one position */
@@ -46,7 +47,7 @@ export function go(hash) { if (location.hash === hash) route(); else location.ha
 const OLD = /^(week-\d|alignment-science|capstone-weeks|packs|cases|demos?|demo-|map|sprint|manual|drill|plan|view|day-|node=|q=|today|weeks|practice|search)/;
 
 async function route() {
-  let h = decodeURIComponent(location.hash.replace(/^#/, '')); const my = ++token;
+  let h = location.hash.replace(/^#/, ''); try { h = decodeURIComponent(h); } catch { /* a stray percent sign */ } const my = ++token;
   if (!h || h === 'today') h = 'path';
   if (/^today\/week-(\d+)|^weeks\/(\d+)/.test(h)) { location.replace('#path/w' + +(RegExp.$1 || RegExp.$2)); return; }
   if (OLD.test(h)) { location.replace('#read/' + h); return; }
@@ -60,9 +61,12 @@ async function route() {
   if (live && live.stay && live.stay(p, arg)) { place = name; paintBar(); paintLine(); return; }
   if (live && live.destroy) live.destroy();
   live = null; place = name; clear(view); document.body.dataset.place = name; scrollTo(0, 0);
-  live = await mod.mount(view, { L, st, go, arg, kind: p }) || {};
-  if (my !== token) { live.destroy && live.destroy(); return; }
-  paintBar(); paintLine();
+  const box = el('div.page'); view.append(box);                       // a page that arrives late lands in a box nobody sees
+  const m = await mod.mount(box, { L, st, go, arg, kind: p }) || {};
+  if (my !== token) { m.destroy && m.destroy(); box.remove(); return; }
+  live = m; paintBar(); paintLine();
+  document.title = [m.title || PLACES.find((q) => q[0] === name)[1], 'TARA'].join(' \u00b7 ');
+  if (visits++ && !box.contains(document.activeElement)) view.focus({ preventScroll: true });
 }
 addEventListener('hashchange', route);
 

@@ -73,16 +73,7 @@ Requests with an `x-tara-save` header go straight to the network, so saving neve
 
 ## Manifest
 
-`manifest.json` keeps `id: "./"`, so copies installed before carry over. To do: add screenshots, which give Chrome and Edge
-a richer install box, once they exist:
-
-```json
-"screenshots": [
-  { "src": "docs/shots/wide.png", "sizes": "1360x850", "type": "image/png", "form_factor": "wide", "label": "The path" },
-  { "src": "docs/shots/narrow.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "One idea" }
-]
-```
-
+`manifest.json` keeps `id: "./"`, so copies installed before carry over. `screenshots` gives Chrome and Edge a richer install box;
 `sizes` must match the files exactly.
 
 ## Trying it

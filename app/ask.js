@@ -1,5 +1,5 @@
 /* app/ask.js: one question, asked kindly. Used by the player and by Recall. Never a score; every try teaches. */
-import { el, clear, icon, shuffle, md } from './ui.js';
+import { el, $, clear, icon, shuffle, md } from './ui.js';
 
 const cache = {};
 export function bank(week) { return cache[week] || (cache[week] = fetch(`app/data/q/w${week}.json`).then((r) => r.ok ? r.json() : {}).catch(() => { delete cache[week]; return {}; })); }
@@ -12,12 +12,13 @@ const asMcq = (p) => ({ type: 'mcq', stem: p.q, options: p.options.map((o) => ({
 /** Up to n questions about an idea, easiest first at depth 1, never the opening guess again. */
 export async function questions(x, n, tier) {
   const [b, g, s] = await Promise.all([bank(x.w), guess(x.id), spec(x.id).catch(() => null)]);
-  const own = Array.isArray(b[x.id]) ? b[x.id] : Object.values(b).flat().filter((q) => q && q.idea === x.id);
   const pre = ((s && s.object && s.object.predict) || []).filter((_, i) => !g || g.i !== i).map(asMcq);
+  const mine = Object.values(b).filter((q) => q && q.idea === x.id), easy = mine.filter((q) => (q.difficulty || 1) === 1);
+  const own = tier > 1 || !(pre.length || easy.length) ? mine : easy;       // at Plain, nothing that has not been told yet
   const want = tier === 1 ? 1 : tier === 2 ? 2 : 3;
   const far = (q) => Math.abs((q.difficulty || 1) - want) + (tier === 1 && q.type !== 'mcq' ? 1.5 : 0);
   const ranked = shuffle(own).sort((a, c) => far(a) - far(c));
-  const picked = tier === 1 ? [...shuffle(pre).slice(0, 1), ...ranked, ...shuffle(pre).slice(1)] : [...ranked, ...shuffle(pre)];
+  const picked = tier === 1 ? [...shuffle(pre), ...ranked] : [...ranked, ...shuffle(pre)];
   const seen = new Set(), out = [];
   for (const q of picked) if (!seen.has(q.stem)) { seen.add(q.stem); out.push(q); if (out.length === n) break; }
   return out;
@@ -27,7 +28,7 @@ export async function questions(x, n, tier) {
 export function ask(host, q, done) {
   const stems = [q.stem, ...(q.variants || [])], stem = stems[Math.floor(Math.random() * stems.length)];
   const why = el('div.why', { 'aria-live': 'polite' }); let settled = false, clean = true; const btns = [];
-  const settle = (say) => { if (settled) return; settled = true; clear(why).append(el('p', el('b', say)), el('p', { html: md(q.explanation) })); host.classList.add('settled'); done(clean); };
+  const settle = (say) => { if (settled) return; settled = true; clear(why).append(el('p', el('b', say)), el('p', { html: md(q.type === 'mcq' ? named(q.explanation) : q.explanation) })); host.classList.add('settled'); done(clean); };
   const box = el('div.ask', el('p.stem', { html: md(stem) })); clear(host).append(box);
 
   if (q.type === 'numeric') {
@@ -47,7 +48,7 @@ export function ask(host, q, done) {
     const right = q.items, pile = shuffle(right), slots = []; const list = el('ol.slots'), chips = el('div.chips');
     const paint = () => {
       clear(list).append(...slots.map((t, i) => el('li', settled ? el('span', { html: md(t) }) : el('button', { onclick: () => { slots.splice(i, 1); paint(); }, title: 'Put it back' }, el('span', { html: md(t) })))));
-      clear(chips).append(...pile.filter((t) => !slots.includes(t)).map((t) => el('button', { onclick: () => { slots.push(t); paint(); check(); } }, el('span', { html: md(t) }))));
+      clear(chips).append(...pile.filter((t) => !slots.includes(t)).map((t) => el('button', { onclick: () => { slots.push(t); paint(); check(); if (!settled) $('button', chips)?.focus({ preventScroll: true }); } }, el('span', { html: md(t) }))));
     };
     const check = () => {
       const bad = slots.findIndex((t, i) => t !== right[i]);
@@ -58,12 +59,15 @@ export function ask(host, q, done) {
     box.append(list, chips, hint, el('button.link', { onclick: () => { clean = false; slots.splice(0, 99, ...right); settle('Here is the order.'); paint(); } }, 'Show me'), why);
     return { key() {} };
   }
-  const opts = shuffle(q.options);
+  /* The bank's explanations name options by their written place; say the letter that is on this screen. */
+  const opts = shuffle(q.options), shown = (i) => 'ABCDEF'[opts.indexOf(q.options[i])] || '';
+  const named = (t) => String(t).replace(/\b(option|choice|answer)(s?) \(?([a-f])\)?(?![\w'])/gi, (m, w, s, c) => `${w}${s} ${shown('abcdef'.indexOf(c.toLowerCase()))}`).replace(/ \(([a-d])\)(?= (?:is|and|or|has|would|does|describes|misreads|swaps|fails|gives)\b)/g, (m, c) => ' ' + shown('abcdef'.indexOf(c)))
+    .replace(/\b(the )?(first|second|third|fourth|last) (option|choice|answer)\b/gi, (m, t, n, w) => `${w} ${shown({ first: 0, second: 1, third: 2, fourth: 3, last: q.options.length - 1 }[n.toLowerCase()])}`);
   opts.forEach((o, i) => btns.push(el('button.opt', { onclick: () => pick(i) }, el('kbd', 'ABCDEF'[i]), el('span', { html: md(o.text) }))));
   function pick(i) {
     if (settled || btns[i].classList.contains('no')) return;
     if (opts[i].correct) { btns[i].classList.add('yes'); btns[i].append(icon('check')); btns.forEach((b, j) => { if (j !== i) b.disabled = true; }); settle(clean ? 'That\u2019s it.' : 'There it is.'); }
-    else { clean = false; btns[i].classList.add('no'); btns[i].disabled = true; clear(why).append(el('p', 'Not this one. Have another look.')); if (btns.filter((b) => !b.disabled).length === 1) pick(opts.findIndex((o) => o.correct)); }
+    else { clean = false; btns[i].classList.add('no'); btns[i].disabled = true; clear(why).append(el('p', 'Not this one. Have another look.')); if (btns.filter((b) => !b.disabled).length === 1) pick(opts.findIndex((o) => o.correct)); else btns.find((b) => !b.disabled).focus({ preventScroll: true }); }
   }
   box.append(el('div.opts', btns), why);
   return { key(e) { const i = 'abcdef'.indexOf(e.key.toLowerCase()); if (i >= 0 && btns[i]) { e.preventDefault(); pick(i); } } };
