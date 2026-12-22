@@ -199,7 +199,8 @@ export function plain(html) {
     .replace(/&#(x?)([0-9a-f]+);/gi, (m, x, n) => { const c = parseInt(n, x ? 16 : 10); return c <= 0x10ffff ? String.fromCodePoint(c) : m; })
     .replace(/&([a-z]+);/gi, (m, n) => ENTITY[n] ?? m).replace(/\s+/g, ' ').trim();
 }
-const loose = (s) => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').replace(/ ([.,;:!?)])/g, '$1').trim();
+/* without any spacing: highlighted code splits SAE.from_pretrained into five tags */
+const loose = (s) => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, '');
 async function page(ctx, s) {
   const r = await ctx.get(s.url);
   if (r.status === 404 || r.status === 410) return gone(`the page is gone (${r.status})`);

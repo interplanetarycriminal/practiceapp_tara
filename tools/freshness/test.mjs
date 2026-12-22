@@ -126,6 +126,7 @@ test('journals and pages', async () => {
   assert.equal(await state([[p, new Error('x')]], p), 'unknown');
   assert.equal(await state([[p, 'hi', 'https://site.test/']], p), 'gone');
   assert.equal(await state([[p, '<p>It&#8217;s <b>the</b>\n method</p>']], { url: p, expect: "it's the method" }), 'same');
+  assert.equal(await state([[p, '<span>lib</span><span>.</span><span>load</span>(x)']], { url: p, expect: 'lib.load' }), 'same');
   assert.equal(await state([[p, '<p>old</p>']], { url: p, expect: 'the method' }), 'changed');
   assert.equal(plain('<script>x</script>a &amp; b'), 'a & b');
 });
