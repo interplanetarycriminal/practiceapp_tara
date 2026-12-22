@@ -1,5 +1,6 @@
 /* app/path.js: home. The paper city, and one panel that always answers "what now?" */
 import { el, add, $, clear, icon, phone, reduced, minutes } from './ui.js';
+import { keepsakes, card, shelf } from './keepsake.js';
 
 let world = null, making = null, wide = null;          // the city is built once and kept
 const host = $('#city');
@@ -27,6 +28,7 @@ export async function mount(view, ctx) {
   side.append(grip, body); view.append(side); host.classList.add('on');
 
   /* A lamp was just lit in the player: watch it come on, and the light run to the next one. */
+  let keeps = [];
   let lit = st.session.get('tara.lit'); st.session.drop('tara.lit');
   const arrived = st.session.get('tara.arrived'); st.session.drop('tara.arrived');
 
@@ -63,6 +65,8 @@ export async function mount(view, ctx) {
     return el('div.pick2', { role: 'group', 'aria-label': 'How much of the path' }, b('core', 'Fast lane', core), b('all', 'Whole path', all));
   };
 
+  const keep = (n) => { const k = keeps.find((x) => x.week === n), c = st.weekCount(n); return k && c.total ? card(k, c) : null; };
+
   /* ------------------------------------------------ home */
   function homePanel() {
     const n = st.next(), s = st.state(), due = st.due().length;
@@ -78,6 +82,7 @@ export async function mount(view, ctx) {
     const at = s.at && s.at.step && !st.isDone(s.at.id) ? s.at.id : null, total = st.lane().length, on = st.lane().filter((x) => st.isDone(x.id)).length;
     if (s.route) { const to = st.idea(s.route.to), left = s.route.ids.filter((x) => !st.isDone(x)).length; put(el('p.kick', `route to ${to.label}`), el('p.note', left === 1 ? 'This is the one you asked for.' : `${left} lamps to go. `, el('button.link', { onclick: () => st.setRoute(null) }, 'Leave the route'))); }
     if (lit && st.idea(lit)) put(el('p.lit', icon('check'), el('span', el('b', st.idea(lit).label), arrived ? ' is lit. That is where you were heading.' : ' is lit.')));
+    const won = lit && st.idea(lit) && !st.idea(lit).side ? st.idea(lit).w : -1; if (won >= 0 && st.weekCount(won).left === 0 && keeps.length) put(el('p.kick', `every lamp of week ${won} is lit`), keep(won));
     const on_ = lit && !s.route && st.after(lit); if (n && on_ && on_.id !== n.id) put(el('button.link', { onclick: () => { lit = null; st.here(on_.id); } }, `Stay here instead: ${on_.label}`));
     if (n) put(s.route ? null : el('p.kick', `next, in week ${n.w}`), el('h1', n.title), el('p.lede', el('b', n.label + '. '), n.ask || n.plain), at === n.id ? big('Carry on', st.place(n.id).where, '#idea/' + n.id, true) : big(st.isDone(n.id) ? 'Open it again' : on ? 'Go on' : 'Start', `${n.label}, ${n.min} min`, '#idea/' + n.id, true),
       at && at !== n.id ? el('a.door', { href: '#idea/' + at }, icon('play'), el('span', el('b', `Finish ${st.idea(at).label}`), el('small', st.place(at).where))) : null);
@@ -85,7 +90,7 @@ export async function mount(view, ctx) {
     put(el('div.doors',
       due ? el('a.door.warm', { href: '#recall' }, icon('recall'), el('span', el('b', `${due} ${due === 1 ? 'lamp is' : 'lamps are'} flickering`), el('small', `A minute or two of Recall steadies ${due === 1 ? 'it' : 'them'}.`))) : null,
       el('button.door', { onclick: () => import('./find.js').then((m) => m.find({ go })) }, icon('search'), el('span', el('b', 'Take me to an idea'), el('small', 'The shortest way there from what you know.')))),
-      el('p.tally', el('b', String(on)), ` of ${total} lamps lit`), acts(), laneSwitch());
+      el('p.tally', el('b', String(on)), ` of ${total} lamps lit`), keeps.length ? shelf(keeps, st.weekCount) : null, acts(), laneSwitch());
   }
   function acts(first) {
     return el('div.acts', L.acts.map((a) => { const cs = a.weeks.map((w) => st.weekCount(w)), d = cs.reduce((t, c) => t + c.done, 0), n = cs.reduce((t, c) => t + c.total, 0);
@@ -100,7 +105,7 @@ export async function mount(view, ctx) {
     put(el('div.crumb', el('a', { href: '#path' }, icon('left'), 'Whole city'), el('span', n > 0 ? el('a.sq', { href: '#path/w' + (n - 1), 'aria-label': 'Week ' + (n - 1) }, icon('left')) : null, n < 14 ? el('a.sq', { href: '#path/w' + (n + 1), 'aria-label': 'Week ' + (n + 1) }, icon('right')) : null)),
       el('p.kick', { 'data-act': a.id }, `week ${n}, ${a.name}`), el('h1', w.name), el('p.lede', w.title),
       nx ? big(c.done ? 'Go on' : 'Start this week', `${nx.label}, ${nx.min} min`, '#idea/' + nx.id, true) : el('p.note', c.total ? 'Every lamp here is lit.' : 'Nothing here in the fast lane.'),
-      c.total ? el('p.tally', el('b', String(c.done)), ` of ${c.total} lit`, c.left ? `, ${minutes(c.left)} left` : '') : null);
+      c.total ? el('p.tally', el('b', String(c.done)), ` of ${c.total} lit`, c.left ? `, ${minutes(c.left)} left` : '') : null, keep(n));
     $('.go', body)?.addEventListener('click', () => { if (nx) { mute = true; st.here(nx.id); mute = false; } });
     for (const g of groups(main)) put(el('div.grp', el('h2', g.name, g.sec ? el('small', 'ARENA ' + g.sec.slice(1, -1)) : null), g.xs.map(row)));
     const more = [];
@@ -139,6 +144,7 @@ export async function mount(view, ctx) {
       before ? el('a.link', { href: '#idea/' + id }, 'Skip ahead and open it now') : null, el('div.grp.steps', r.map(row)));
   }
 
+  keepsakes().then((k) => { if (k.length && !gone) { keeps = k; paint(true); } });
   paint(); const deaf = st.onChange(() => { if (!mute) paint(true); });
   city(ctx).then((w) => {
     if (gone) { if (!host.classList.contains('on')) w.pause(); return; }

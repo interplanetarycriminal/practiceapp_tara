@@ -59,7 +59,7 @@ const rest = (list) => list.filter((p) => !inCore.has(p));
 
 const GROUPS = [
   { id: 'ideas', label: 'Every idea', about: 'the 215 ideas with their films, cases, questions and 3D models',
-    files: rest([...walk('app/data', (p) => p.endsWith('.json')), ...walk('intuition', live), ...walk('objects', live)]) },
+    files: rest([...walk('app/data', (p) => p.endsWith('.json')), ...walk('app/keepsakes'), ...walk('intuition', live), ...walk('objects', live)]) },
   { id: 'library', label: 'The library', about: 'study packs, demos, cases, the concept map, the sprint and the drill questions',
     files: rest([...ASSETS, ...walk('vendor/fonts', (p) => p.endsWith('.css') || p.endsWith('.woff2')), ...walk('vendor/highlight', (p) => p.endsWith('.js')),
       ...walk('vendor/three-r128', (p) => p.endsWith('.js')), ...walk('vendor/three-0.160', (p) => p.endsWith('.js'))]) },

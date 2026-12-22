@@ -10,6 +10,7 @@ another origin. Every URL is relative, so it works under any folder.
 | `index.html`, `app/` | the app: path, idea player, recall, build | by hand, see `app/CONTRACT.md` |
 | `app/data/line.json`, `q/`, `case/` | the order of everything, the questions, the cases per idea | `tools/build-line.js` |
 | `src/data/bridges.json` | the line that leads from each idea to the next, and the everyday words that find it | by hand |
+| `app/keepsakes/` | one 3D object per week, unlocked when its lamps are lit: `index.json`, a model and a picture each | models made with Tripo3D |
 | `app/bench/` | the Python exercises; `FORMAT.md` says how to write one | `app/bench/build-index.js` |
 | `library.html`, `shell/` | the long-form reader | `tools/build-shell.js` from `src/` |
 | `assets/*.gz` | the reader's 76 pages and banks, named by their contents | `tools/timeless.js` |

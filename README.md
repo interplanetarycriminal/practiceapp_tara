@@ -19,6 +19,8 @@ It runs entirely in your browser, installs like an app and works offline.
 | **Lab** | A real language model, GPT-2 small, that you can open up, patch and steer. |
 | **Library** | Everything long-form: study packs, demos, 104 real cases, films, 3D models, the concept map, a seven-evening warm-up. |
 
+Light every lamp of a week and its keepsake is yours: a small 3D object that holds what the week was about.
+
 Three depths, switchable anywhere: **Plain**, **Generalist**, **Expert**.
 
 ## Install it as an app
@@ -79,7 +81,7 @@ only if you choose it: the Lab can connect to a bigger model running on your own
 The explanations lean on teachers who made these ideas visible: 3Blue1Brown, Andrej Karpathy, Andrew Ng, Richard Hamming,
 Chris Olah and the interpretability community, and the authors of every paper named in the cases.
 
-Built with [three.js](https://threejs.org), [JSCAD](https://openjscad.xyz), [Pyodide](https://pyodide.org) with NumPy and
+The weekly keepsakes were modelled with Tripo3D. Built with [three.js](https://threejs.org), [JSCAD](https://openjscad.xyz), [Pyodide](https://pyodide.org) with NumPy and
 [einops](https://einops.rocks), highlight.js, and GPT-2 small by OpenAI. The Lab's results were computed with PyTorch,
 [TransformerLens](https://github.com/TransformerLensOrg/TransformerLens)-style hooks, Qwen models and Qwen-Scope
 dictionaries. Fonts: Nunito, Cormorant Garamond, Big Shoulders, JetBrains Mono, IBM Plex and others, under the SIL Open
