@@ -57,6 +57,7 @@ touch any other file. Work through your node list in the order given (earliest w
   "chapters": [ ... 5 to 7 chapters, total 45-75 s ... ],
   "coda": { ... one playable ending ... },
   "where_else": ["...", "..."],                          // 2-4 places the same pattern shows up
+  "now": { ... where the field stands, optional ... },    // see "Where this stands" below
   "hamming": { "what": "...", "when": "...", "why": "..." },   // one sentence each
   "object": { ... the 3D twin ... }
 }
@@ -161,3 +162,23 @@ For these nodes set the listed field(s) and skip that half (a linked film needs 
 ## Worked example
 
 See `intuition/nodes/einops-rearrange.json` for the bar to match.
+
+## Where this stands (`now`)
+
+An idea whose practice has moved on carries a dated note, shown on the Keep step by app/standing.js. Leave it out
+when nothing has changed: most of the 215 ideas are maths or definitions and need none.
+
+```jsonc
+"now": {
+  "asof": "2026-12",                 // the month the sources were last read
+  "was": "...",                      // optional: what older lessons got wrong
+  "use": "...",                      // what to do today
+  "emerging": "...",                 // where research is heading, said as a direction and not as a fact
+  "skip": "...",                     // what does not matter for using it
+  "sources": [{ "title": "...", "url": "https://..." }]
+}
+```
+
+One or two plain sentences per line, at most 215 characters, no em dashes. Make the call, and say so when it is
+open. Only cite pages you have read. The checkable facts behind a note also go in `freshness/claims/`, so the
+freshness checker can say when a note needs another look. Change the fact there, the note, and any caption together.
