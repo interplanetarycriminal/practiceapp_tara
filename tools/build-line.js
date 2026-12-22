@@ -37,12 +37,12 @@ const payload = (key) => JSON.parse(zlib.gunzipSync(fs.readFileSync(at(MANIFEST.
 /* ------------------------------------------------------------------ acts and weeks */
 /* One machine, six acts: the story every idea hangs on. */
 const ACTS = [
-  { id: 'found', weeks: [0, 1], name: 'Make it learn', line: 'Numbers, shapes and blame: how anything learns at all.' },
-  { id: 'interp', weeks: [2, 3, 4], name: 'Build it, open it', line: 'Write a language model from nothing, then take the lid off.' },
-  { id: 'rl', weeks: [5, 6], name: 'Reward it', line: 'Shape behaviour with reward, and see what reward gets wrong.' },
-  { id: 'evals', weeks: [7, 8, 9], name: 'Test it', line: 'Ask what it would do, and trust the answer only as far as the test.' },
-  { id: 'align', weeks: [10, 11], name: 'Catch it', line: 'Find the moment it goes wrong, and the direction it went.' },
-  { id: 'project', weeks: [12, 13, 14], name: 'Find something new', line: 'Three weeks, one question nobody has answered.' },
+  { id: 'found', weeks: [0, 1], name: 'Make it learn', line: 'Make a model that learns, and see where what it knows comes from.' },
+  { id: 'interp', weeks: [2, 3, 4], name: 'Build it, open it', line: 'Build a language model, then open it up and watch it think.' },
+  { id: 'rl', weeks: [5, 6], name: 'Reward it', line: 'Shape what a model does with reward, and learn to say what you mean.' },
+  { id: 'evals', weeks: [7, 8, 9], name: 'Test it', line: 'Measure what a model can really do, well enough to act on.' },
+  { id: 'align', weeks: [10, 11], name: 'Catch it', line: 'See a change of character coming, trace it, and turn it back.' },
+  { id: 'project', weeks: [12, 13, 14], name: 'Find something new', line: 'Add one thing to what the field knows.' },
 ];
 const WEEK_NAME = ['Tensors and rays', 'Foundations', 'Build a transformer', 'Open it up', 'Find the circuit', 'Learn from reward',
   'Policies and RLHF', 'Design an eval', 'Run the eval', 'Agents and control', 'Emergent misalignment', 'Thoughts and personas',

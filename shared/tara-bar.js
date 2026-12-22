@@ -293,8 +293,8 @@
   }
 
   /* ---------------------------------------------------------------- the lockup (src/brand/lockup.html) */
-  var MARK = '<svg class="fu-mark tb-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M33 14c13 1 22 18 22 31 0 9-10 12-23 12S9 54 9 45c0-15 11-32 24-31z" fill="#9B8CFF" stroke="#141A24" stroke-width="3"/><ellipse cx="25" cy="37" rx="6" ry="7.5" fill="#fff" stroke="#141A24" stroke-width="1.6"/><ellipse cx="40" cy="39" rx="5" ry="6" fill="#fff" stroke="#141A24" stroke-width="1.6"/><circle cx="27" cy="36" r="3" fill="#141A24"/><circle cx="41.5" cy="38" r="2.5" fill="#141A24"/><path d="M29 50q4 3 8 0" fill="none" stroke="#141A24" stroke-width="2" stroke-linecap="round"/><ellipse cx="24" cy="24" rx="4" ry="2" transform="rotate(-24 24 24)" fill="#fff" opacity=".6"/></svg>';
-  var WORDMARK = '<span class="fu-wordmark tb-wordmark" aria-hidden="true"><span class="fu-wordmark__lead">its okay to</span><span class="fu-wordmark__row"><span class="fu-wordmark__main"><span class="fu-l">f</span><span class="fu-l">u</span><span class="fu-l">m</span><span class="fu-l">b</span><span class="fu-l">l</span><span class="fu-l">e</span></span><span class="fu-wordmark__tail"><span class="fu-l">u</span><span class="fu-l">p</span><span class="fu-l">o</span><span class="fu-l">n</span></span><span class="fu-wordmark__sfx">tara</span></span></span>';
+  var MARK = '<svg class="fu-mark tb-mark" focusable="false" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="#1b1a17" stroke="#fbfaf6" stroke-width="4"/><path d="M42.500 18.500L36.500 26.500" stroke="#ff5a36" stroke-width="6.500" stroke-linecap="round"/></svg>';
+  var WORDMARK = '<span class="tb-wordmark" aria-hidden="true"><b>TARA</b></span>';
   var LAMP = '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path class="fu-lamp__glow" d="M9 17h14l5 13H4z"/><path d="M16 1v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M11.5 6h9l5 10h-19z" fill="#E6CDA0" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path class="fu-lamp__bulb" d="M12.5 16a3.5 3.5 0 0 0 7 0z" stroke="currentColor" stroke-width="2"/><g class="fu-lamp__chain"><path d="M23 16v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.4 1.4"/><circle cx="23" cy="24.6" r="1.8" fill="currentColor"/></g></svg>';
   /* the bar's heights in px, before env(safe-area-inset-top); pages that hold the bar's room
      before this script arrives use the same numbers (see shared/tara-bar.css):
@@ -373,7 +373,7 @@
     if (mode === 'full') {
       var brand = el('a', 'tb-brand fu-lockup fu-lockup--s');
       brand.href = root() + APP_DOC + '#path';
-      brand.setAttribute('aria-label', 'its okay to fumble upon tara: your path');
+      brand.setAttribute('aria-label', 'TARA: your path');
       brand.innerHTML = MARK + WORDMARK;
       r1.appendChild(brand);
 

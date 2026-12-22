@@ -38,7 +38,7 @@ const P = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', close: '<path d="M5 5l14 14M19 5L5 19"/>', left: '<path d="M14.5 5L7.5 12l7 7"/>', right: '<path d="M9.5 5l7 7-7 7"/>',
   check: '<path d="M4.5 12.5l5 5L20 6.5"/>', sound: '<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>', cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12L4 7.5M12 12v9"/>',
-  again: '<path d="M5 12a7 7 0 1 1 2.2 5.1M5 18v-5h5"/>', city: '<path d="M3 21h18M5 21V10h5v11M10 21V5h5v16M15 21v-8h4v8M12.5 8v.5M12.5 12v.5M7.5 13.5v.5M17 16v.5"/>', play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M8 5v14M16 5v14"/>',
+  mute: '<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>', again: '<path d="M5 12a7 7 0 1 1 2.2 5.1M5 18v-5h5"/>', city: '<path d="M3 21h18M5 21V10h5v11M10 21V5h5v16M15 21v-8h4v8M12.5 8v.5M12.5 12v.5M7.5 13.5v.5M17 16v.5"/>', play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M8 5v14M16 5v14"/>',
 };
 export function icon(name) { const s = document.createElement('span'); s.className = 'ico'; s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${P[name] || ''}</svg>`; return s; }
 

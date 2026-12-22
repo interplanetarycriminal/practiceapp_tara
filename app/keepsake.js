@@ -17,7 +17,7 @@ export function card(k, count) {
 /** All fifteen in a row, for home. */
 export function shelf(items, count) {
   const got = items.filter((k) => { const c = count(k.week); return c.total > 0 && c.done >= c.total; });
-  return el('div.shelf', el('p', el('b', 'Your shelf'), ` ${got.length} of ${items.length} keepsakes`),
+  return el('div.keepshelf', el('p', el('b', 'Your shelf'), ` ${got.length} of ${items.length} keepsakes`),
     el('div', items.map((k) => { const on = got.includes(k), pic = el('img', { src: file(k, 'webp'), alt: '', width: 48, height: 48, loading: 'lazy' });
       return on ? el('button.on', { title: k.name, 'aria-label': `${k.name}, from week ${k.week}`, onclick: () => hold(k) }, pic) : el('a', { href: '#path/w' + k.week, title: `Week ${k.week}`, 'aria-label': `Week ${k.week}, not yours yet` }, pic); })));
 }

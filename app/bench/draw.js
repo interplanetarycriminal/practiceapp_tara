@@ -1,10 +1,10 @@
 /* Turns a value from harness.py into a picture. Everything is drawn on the night stage, so a grid of numbers looks
-   like windows at dusk: dark is nothing, warm is plus, cool is minus. The same colours in light and dark mode. */
+   like an instrument plate: dark is nothing, warm is plus, cool is minus. The same colours in light and dark mode. */
 const NS = 'http://www.w3.org/2000/svg';
-const WARM = [[39, 45, 92], [122, 84, 134], [226, 150, 120], [250, 232, 170]];
-const COOL = [[39, 45, 92], [48, 96, 168], [110, 178, 236], [206, 238, 255]];
-const GROUP = ['#8fc1f5', '#f7e3a0', '#b9e3cc', '#f2a8b8', '#c9b3f7'];
-const LINES = ['#f7e3a0', '#8fc1f5', '#b9e3cc', '#f2a8b8', '#c9b3f7', '#f2b48a'];
+const WARM = [[53, 50, 44], [140, 66, 44], [255, 90, 54], [255, 217, 204]];
+const COOL = [[53, 50, 44], [44, 96, 130], [121, 195, 245], [213, 236, 253]];
+const GROUP = ['#8cc8ee', '#ff7a5c', '#8fd0b8', '#e9c46a', '#c8c4b8'];
+const LINES = ['#ff7a5c', '#8cc8ee', '#8fd0b8', '#e9c46a', '#c8c4b8', '#f07f62'];
 
 export function s(tag, attrs = {}, kids = []) {
   const n = document.createElementNS(NS, tag);
@@ -121,7 +121,7 @@ function heat(v, spec, o) {
   const extra = f.lean ? 26 : 0;
   const data = v.data.map(num);
   if (r * c > 700) {
-    const cv = pixels(r, c, (i) => (Number.isFinite(data[i]) ? o.scale.of(data[i]) : [28, 33, 64]));
+    const cv = pixels(r, c, (i) => (Number.isFinite(data[i]) ? o.scale.of(data[i]) : [27, 26, 23]));
     cv.style.width = `${W}px`;
     cv.style.height = `${H}px`;
     return cv;
@@ -137,14 +137,14 @@ function heat(v, spec, o) {
       const val = data[k];
       const gone = Number.isNaN(val);
       if (gone && !(o.off && o.off[k])) continue;
-      const col = gone ? [60, 50, 80] : o.scale.of(val);
+      const col = gone ? [74, 70, 61] : o.scale.of(val);
       const g = s('g', { class: 'bn-cell', style: `--d:${(i + j) * 14}ms` });
       g.append(s('rect', { x: x + gap / 2, y: y + gap / 2, width: f.cell - gap, height: f.high - gap, rx: Math.min(6, f.cell * 0.14), fill: css(col) }));
       if (o.off && o.off[k]) {
         const q = f.cell - gap - 3;
         if (f.cell > 11) g.append(s('rect', { x: x + gap / 2 + 1.5, y: y + gap / 2 + 1.5, width: q, height: q + f.high - f.cell, rx: Math.min(5, f.cell * 0.12), class: 'bn-off' }));
       }
-      if (write) g.append(s('text', { x: x + f.cell / 2, y: y + f.high / 2 + 4.5, class: 'bn-num', 'text-anchor': 'middle', fill: light(col) ? '#141a24' : '#f7f0e1', 'font-size': f.cell < 30 ? 11 : 13, opacity: val === 0 ? 0.4 : null }, fmt(val, f.cell)));
+      if (write) g.append(s('text', { x: x + f.cell / 2, y: y + f.high / 2 + 4.5, class: 'bn-num', 'text-anchor': 'middle', fill: light(col) ? '#1b1a17' : '#fbfaf6', 'font-size': f.cell < 30 ? 11 : 13, opacity: val === 0 ? 0.4 : null }, fmt(val, f.cell)));
       svg.append(g);
     }
   }
@@ -220,7 +220,7 @@ function bars(v, spec, o) {
     const bad = !Number.isFinite(val);
     const h = bad ? 0 : Math.abs(y(val) - y(0));
     const g = s('g', { class: 'bn-bar', style: `--d:${i * 45}ms;transform-origin:0 ${y(0)}px` });
-    g.append(s('rect', { x, y: bad ? y(0) - 2 : Math.min(y(val), y(0)), width: w, height: Math.max(h, 2), rx: Math.min(5, h / 2), fill: val < 0 ? css(mix(COOL, 0.7)) : many ? LINES[(i % c) % LINES.length] : '#f3cf8a' }));
+    g.append(s('rect', { x, y: bad ? y(0) - 2 : Math.min(y(val), y(0)), width: w, height: Math.max(h, 2), rx: Math.min(5, h / 2), fill: val < 0 ? css(mix(COOL, 0.7)) : many ? LINES[(i % c) % LINES.length] : '#ff7a5c' }));
     svg.append(g);
     if (ghost && Number.isFinite(ghost[i]) && o.off && o.off[i]) {
       const gy = Math.min(y(ghost[i]), y(0));
@@ -306,13 +306,13 @@ function plane(v, spec, o) {
       const t = ((at(r, c) * (1 - x + c) + at(r, c + 1) * (x - c)) * (1 - y + r) + (at(r + 1, c) * (1 - x + c) + at(r + 1, c + 1) * (x - c)) * (y - r)) / hi;
       const k = (1 - t) * 10;
       const b = Math.floor(k) / 10 - (k % 1 < 0.07 ? 0.09 : 0);
-      return [30 + b * 48, 35 + b * 58, 68 + b * 92];
+      return [14 + b * 40, 38 + b * 78, 52 + b * 92];
     });
     cv.classList.add('bn-field');
     box.append(cv);
   }
   const id = `bnh${Math.random().toString(36).slice(2, 8)}`;
-  const svg = s('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}` }, [s('defs', {}, s('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse' }, s('path', { d: 'M0 0 L10 5 L0 10 z', fill: '#f7e3a0' })))]);
+  const svg = s('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}` }, [s('defs', {}, s('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse' }, s('path', { d: 'M0 0 L10 5 L0 10 z', fill: '#ff7a5c' })))]);
   if (!p.field) svg.append(s('line', { x1: 0, x2: W, y1: Y(0), y2: Y(0), class: 'bn-base' }), s('line', { x1: X(0), x2: X(0), y1: 0, y2: H, class: 'bn-base' }));
   const ln = get('lines');
   if (ln) for (let i = 0; i < ln.length; i += 4) svg.append(s('line', { x1: X(ln[i]), y1: Y(ln[i + 1]), x2: X(ln[i + 2]), y2: Y(ln[i + 3]), class: 'bn-ray' }));
@@ -324,12 +324,12 @@ function plane(v, spec, o) {
       for (let i = 0; i < len; i++) { const q = (k * len + i) * 2; if (Number.isFinite(path[q]) && Number.isFinite(path[q + 1])) a.push([X(path[q]), Y(path[q + 1])]); }
       const wall = len === 2;
       svg.append(s('polyline', { points: a.map((q) => q.map((z) => z.toFixed(1)).join()).join(' '), class: wall ? 'bn-wall' : 'bn-path', stroke: LINES[k % LINES.length], pathLength: 1 }));
-      if (!wall && len <= 80) a.forEach((q, i) => svg.append(s('circle', { cx: q[0], cy: q[1], r: i === 0 || i === a.length - 1 ? 5.5 : 2.4, fill: i === 0 ? '#f2a8b8' : i === a.length - 1 ? '#b9e3cc' : LINES[k % LINES.length], class: 'bn-dot', style: `--d:${i * 22}ms` })));
+      if (!wall && len <= 80) a.forEach((q, i) => svg.append(s('circle', { cx: q[0], cy: q[1], r: i === 0 || i === a.length - 1 ? 5.5 : 2.4, fill: i === 0 ? '#f3a48f' : i === a.length - 1 ? '#9fe3c0' : LINES[k % LINES.length], class: 'bn-dot', style: `--d:${i * 22}ms` })));
     }
   }
   if (pts) {
     const g = get('group');
-    for (let i = 0; i < pts.length; i += 2) svg.append(s('circle', { cx: X(pts[i]), cy: Y(pts[i + 1]), r: g ? 4.5 : 5.5, fill: g ? GROUP[Math.abs(g[i / 2]) % GROUP.length] : '#f7e3a0', class: 'bn-pt' }));
+    for (let i = 0; i < pts.length; i += 2) svg.append(s('circle', { cx: X(pts[i]), cy: Y(pts[i + 1]), r: g ? 4.5 : 5.5, fill: g ? GROUP[Math.abs(g[i / 2]) % GROUP.length] : '#ff7a5c', class: 'bn-pt' }));
   }
   const ar = get('arrows');
   if (ar) for (let i = 0; i < ar.length; i += 2) if (Number.isFinite(ar[i])) svg.append(s('line', { x1: X(0), y1: Y(0), x2: X(ar[i]), y2: Y(ar[i + 1]), class: 'bn-arrow', 'marker-end': `url(#${id})` }));

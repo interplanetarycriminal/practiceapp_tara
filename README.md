@@ -1,13 +1,13 @@
 # TARA: the alignment path
 
 A free, visual way to learn technical AI safety, from your first tensor to your own research project.
-Every one of the 215 ideas is a lamp in a night city: watch it as a short paper-cut film, hold it in 3D, build it in a
-few lines of Python, and meet it again just before you would forget it.
+Learn to open up an AI model, test it, and keep it safe. 215 ideas, about three minutes each: why it matters, a picture
+you can work with your hands, a few lines of Python, and a reminder just before you would forget it.
 It runs entirely in your browser, installs like an app and works offline.
 
 ## [Open the app →](https://interplanetarycriminal.github.io/practiceapp_tara/)
 
-[![The path: a night city where each lamp is one idea](docs/shots/wide.png)](https://interplanetarycriminal.github.io/practiceapp_tara/)
+[![The path: 215 ideas across a map of the Earth at night](docs/shots/wide.png)](https://interplanetarycriminal.github.io/practiceapp_tara/)
 
 ## Where things are
 
@@ -18,8 +18,6 @@ It runs entirely in your browser, installs like an app and works offline.
 | **Build** | Short Python exercises that run in the page, with the arrays drawn. Nothing to set up. |
 | **Lab** | A real language model, GPT-2 small, that you can open up, patch and steer. |
 | **Library** | Everything long-form: study packs, demos, 104 real cases, films, 3D models, the concept map, a seven-evening warm-up. |
-
-Light every lamp of a week and its keepsake is yours: a small 3D object that holds what the week was about.
 
 Three depths, switchable anywhere: **Plain**, **Generalist**, **Expert**.
 
@@ -81,7 +79,7 @@ only if you choose it: the Lab can connect to a bigger model running on your own
 The explanations lean on teachers who made these ideas visible: 3Blue1Brown, Andrej Karpathy, Andrew Ng, Richard Hamming,
 Chris Olah and the interpretability community, and the authors of every paper named in the cases.
 
-The weekly keepsakes were modelled with Tripo3D. Built with [three.js](https://threejs.org), [JSCAD](https://openjscad.xyz), [Pyodide](https://pyodide.org) with NumPy and
+The map uses town data from [GeoNames](https://www.geonames.org) (CC BY 4.0) and coastlines from [Natural Earth](https://www.naturalearthdata.com). Built with [three.js](https://threejs.org), [JSCAD](https://openjscad.xyz), [Pyodide](https://pyodide.org) with NumPy and
 [einops](https://einops.rocks), highlight.js, and GPT-2 small by OpenAI. The Lab's results were computed with PyTorch,
 [TransformerLens](https://github.com/TransformerLensOrg/TransformerLens)-style hooks, Qwen models and Qwen-Scope
 dictionaries. Fonts: Nunito, Cormorant Garamond, Big Shoulders, JetBrains Mono, IBM Plex and others, under the SIL Open

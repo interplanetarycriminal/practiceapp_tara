@@ -1,44 +1,34 @@
-/* The city's behaviour: what is lit, where we are looking, what a tap means. Renderers (gl.js, flat.js) only draw. */
+/* The map's behaviour: what is done, where we are looking, what a tap means. earth.js only draws. */
 import { View, handle, inOut } from './view.js';
 import { Labels } from './labels.js';
-import { LightMap, WARM, LIME } from './city.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const TEX = 1024;
 
-export function createStage(host, L, city, opts, makeRenderer) {
+export function createStage(host, L, opts, makeRenderer) {
   const root = document.createElement('div'); root.className = 'tw' + (opts.reduced ? ' is-calm' : '');
-  const pan = document.createElement('div'); pan.className = 'tw-pan'; pan.tabIndex = 0; pan.setAttribute('role', 'group'); pan.setAttribute('aria-label', 'City map. Arrow keys move, plus and minus zoom, tab walks through the places.'); root.append(pan); host.append(root);
+  const by = document.createElement('p'); by.className = 'tw-by'; by.textContent = 'Every dot is a real town. GeoNames, Natural Earth.'; root.append(by);
+  const pan = document.createElement('div'); pan.className = 'tw-pan'; pan.tabIndex = 0; pan.setAttribute('role', 'group'); pan.setAttribute('aria-label', 'Map of the path. Arrow keys move, plus and minus zoom, tab walks through the places.'); root.append(pan); host.append(root);
 
-  const N = city.N, view = new View(), light = new LightMap(L), levels = new Float32Array(Math.ceil((N + city.W + 2) / 4) * 4), glow = new Uint8Array(TEX * 4);
+  const view = new View(), levels = new Float32Array(L.ideas.length); let legs = [];
   let done = new Set(opts.done || []), current = L.byId[opts.current] ? opts.current : null, route = null, mode = 'overview', week = current ? L.byId[current].week : 0, id = null;
-  let free = false, hot = null, hotWeek = null, R = null, dead = false, paused = false, raf = 0, timer = 0, tween = null, fling = null, fx = [], t0 = performance.now(), dim = 1, dimTo = 1, slow = 0, resting = 0, sized = false;
+  let free = false, hot = null, hotWeek = null, R = null, dead = false, paused = false, raf = 0, tween = null, fling = null, fx = [], dim = 1, dimTo = 1, slow = 0, resting = 0, sized = false;
   view.inset = { left: 0, right: 0, top: 0, bottom: 0, ...(opts.inset || {}) };
   const now = () => performance.now(), small = () => view.cw < 560;
 
   /* ---- light ---- */
   const pop = new Map(); // idea index -> 0..1.4 while a lamp is coming on
   function relight() {
-    const per = L.weeks.map(() => 0); light.clear();
-    L.ideas.forEach(d => {
-      const on = done.has(d.id), r = route ? route.has(d.id) : null; if (on) per[d.week]++;
-      let v = pop.has(d.i) ? pop.get(d.i) : on ? 1 : 0; if (r) v = Math.max(v, .9); else if (r === false) v *= .3;
-      levels[d.i] = v; const k = v * (d.side ? .62 : 1); if (k > .02) light.stamp(d.x, d.z, 4.3, WARM, 1.05 * k);
-      if (d.id === current) light.stamp(d.x, d.z, 3.6, LIME, 1.5);
-    });
-    L.weeks.forEach(W => { let v = .5 + .5 * per[W.n] / Math.max(1, W.count); if (route) v *= .4; levels[N + W.n] = v; light.stamp(W.mark.x, W.mark.z + 1, Math.max(6.5, W.mark.w * .62), WARM, v * .95); });
-    levels[city.ON] = 1; { const p = L.path.pts[0]; light.stamp(p[0], p[2], 4, WARM, .9); }
-    glow.fill(0); const px = s => s / L.sLen * TEX, dab = (s, r, c, k) => { const a = Math.max(0, Math.floor(px(s - r))), b = Math.min(TEX - 1, Math.ceil(px(s + r))); for (let i = a; i <= b; i++) { const u = Math.abs(i + .5 - px(s)) / px(r); if (u < 1) glow[i * 4 + c] = Math.max(glow[i * 4 + c], 255 * k * (1 - u * u)); } };
-    L.ideas.forEach(d => { const v = levels[d.i]; if (v > .02 && !route) dab(d.s, 1.9, 0, Math.min(1, v)); if (d.id === current) dab(d.s, 1.5, 2, 1); });
-    if (route) { const seq = L.ideas.filter(d => route.has(d.id)); for (let i = 0; i < seq.length - 1; i++) for (const p of L.walk(seq[i].id, seq[i + 1].id)) dab(p[3], .7, 1, .8); seq.forEach(d => dab(d.s, 1.1, 1, 1)); }
-    light.bake(); R?.lights(levels, light, glow);
+    L.ideas.forEach((d) => { const on = done.has(d.id), r = route ? route.has(d.id) : null; let v = pop.has(d.i) ? pop.get(d.i) : on ? 1 : 0; if (r === false) v *= .35; levels[d.i] = v; });
+    // the line behind you is orange between neighbours you have both done; a route is orange all the way
+    legs = []; const main = L.ideas.filter((d) => !d.side); for (let i = 0; i < main.length - 1; i++) { const a = main[i], b = main[i + 1]; if (route ? route.has(a.id) && route.has(b.id) : done.has(a.id) && done.has(b.id)) legs.push([a.s, b.s]); }
+    R?.lights(levels);
   }
 
   /* ---- where to look ---- */
   const B = L.bounds;
   function homeView() {
     const pts = []; L.acts.forEach(A => { pts.push([A.x0 - 1.6, A.y, (A.zf + A.zb) / 2], [A.x1 + 1.6, A.y, (A.zf + A.zb) / 2], [(A.x0 + A.x1) / 2, A.y, A.zf + 2]); }); L.weeks.forEach(W => pts.push([W.mark.x, W.y + W.mark.h, W.mark.z]));
-    const tall = view.cw / view.ch < .82, wide = view.cw / view.ch > .95; if (wide) pts.push([10, 6, -119]); else if (!tall) pts.push([10, 3, -108]);
+    const tall = view.cw / view.ch < .82, wide = view.cw / view.ch > .95; if (wide) pts.push([10, 0, -104]); else if (!tall) pts.push([10, 0, -98]);
     return view.fit(pts, { x: small() ? 6 : 24, top: small() ? 20 : 10, bottom: small() ? 10 : 14 });
   }
   const weekView = n => { const W = L.weeks[n] || L.weeks[0]; return view.fit(W.view, { x: small() ? 24 : 70, top: small() ? 26 : 44, bottom: small() ? 30 : 48 }, view.near * 1.15); };
@@ -60,7 +50,7 @@ export function createStage(host, L, city, opts, makeRenderer) {
     const r = view.dist / view.far; if (user) { if (level === 'overview' ? r < .58 : r < .72) { level = 'week'; const c = nearestWeek(view.cx, view.cy); if (mode !== 'idea' || c !== week) mode = 'week'; week = c; } else { level = 'overview'; mode = 'overview'; id = null; } free = true; const st = JSON.stringify(api.state()); if (st !== told) { told = st; opts.onView?.(api.state()); } } else level = mode === 'overview' ? 'overview' : 'week';
   }
   function nearestWeek(px, py) { let b = 1e9, w = 0; const g = view.ground(px, py, 1.5); L.weeks.forEach(W => { const m = W.mark, d = Math.hypot(Math.max(0, Math.abs(g.x - m.x) - m.w / 2), Math.max(0, Math.abs(g.z - m.z) - m.d / 2)); if (d < b) { b = d; w = W.n; } }); L.ideas.forEach(d => { const q = Math.hypot(g.x - d.x, g.z - d.z); if (q < b) { b = q; w = d.week; } }); return w; }
-  function lampAt(p, r) { let best = null, b = r; const near = (x, y, d, k) => { const e = Math.hypot(x - p.x, y - p.y) - k; if (e < b) { b = e; best = d; } }; for (const d of L.ideas) { const q = view.project(d.x, d.y + 1.2, d.z); near(q.x, q.y, d, 0); const it = labels.ideas[d.i]; if (it.shown && !it.ghost) near(it.x, it.y, d, 5); } return best; } // a lamp answers at its light and at its number
+  function lampAt(p, r) { let best = null, b = r; const near = (x, y, d, k) => { const e = Math.hypot(x - p.x, y - p.y) - k; if (e < b) { b = e; best = d; } }; for (const d of L.ideas) { const q = view.project(d.x, 0, d.z); near(q.x, q.y, d, 0); const it = labels.ideas[d.i]; if (it.shown && !it.ghost) near(it.x, it.y, d, 5); } return best; } // a lamp answers at its light and at its number
   const pick = (p, r) => level === 'week' ? lampAt(p, 11) || labels.nameAt(p) || lampAt(p, r) : labels.nameAt(p);
   function markAt(p) { for (const W of [...L.weeks].reverse()) { const m = W.mark, a = view.project(m.x - m.w / 2, W.y, m.z + m.d / 2), b = view.project(m.x + m.w / 2, W.y + m.h, m.z); if (p.x > a.x && p.x < b.x && p.y < a.y && p.y > b.y) return W.n; } return null; }
 
@@ -74,12 +64,10 @@ export function createStage(host, L, city, opts, makeRenderer) {
     if (dim !== dimTo) { dim += (dimTo - dim) * (opts.reduced ? 1 : .22); if (Math.abs(dim - dimTo) < .01) dim = dimTo; busy = true; }
     const sparks = []; if (fx.length) { fx = fx.filter(f => f((t - f.t0) / f.ms, sparks) !== false); busy = true; }
     labels.place(view, { level, week, current, hot, hotWeek, route, focus: mode === 'idea' ? id : null });
-    if (R) { const s = now(); R.draw(view, { t: opts.reduced ? 0 : (t - t0) / 1000, dim, sparks, moving: busy, current: current && L.byId[current] }); const cost = now() - s; slow = slow * .85 + cost * .15; }
-    if (busy) invalidate(); else ambient();
+    if (R) { const s = now(); R.draw(view, { dim, sparks, legs, moving: busy, current: current && L.byId[current] }); const cost = now() - s; slow = slow * .85 + cost * .15; }
+    if (busy) invalidate();
   }
-  // a little life when nothing else is happening: beam, walker, kite. A low rate, and none at all on slow machines.
-  function ambient() { clearTimeout(timer); if (opts.reduced || opts.still || paused || document.hidden || !R?.alive || R.kind === 'flat' || slow > 24) return; const n = level === 'overview' || [5, 6, 14].includes(week); if (n) timer = setTimeout(invalidate, 66); }
-  const onVis = () => { if (document.hidden) { clearTimeout(timer); cancelAnimationFrame(raf); raf = 0; } else invalidate(); };
+  const onVis = () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else invalidate(); };
   document.addEventListener('visibilitychange', onVis);
 
   /* ---- hands ---- */
@@ -117,14 +105,14 @@ export function createStage(host, L, city, opts, makeRenderer) {
     setDone(s) { done = new Set(s); pop.clear(); labels.progress(done, current, route); relight(); invalidate(); },
     light(i) {
       const d = L.byId[i]; if (!d) return; done.add(i); labels.progress(done, current, route); if (opts.reduced) { relight(); invalidate(); return; }
-      const f = (u, out) => { if (u >= 1) { pop.delete(d.i); relight(); return false; } const k = u < .28 ? u / .28 * 1.7 : 1 + .7 * Math.exp(-(u - .28) * 7) * Math.cos((u - .28) * 16); pop.set(d.i, k); relight(); out.push({ x: d.x, y: d.y + 1.3, z: d.z, r: 1 + 5.5 * Math.sin(Math.min(1, u * 1.5) * Math.PI) ** .7, k: .5 * (1 - u) }); for (let j = 0; j < 12; j++) { const a = j / 12 * 6.283 + d.i, v = 1.2 + (j * 37 % 10) / 9, q = Math.min(1, u * 1.15), e = 1 - (1 - q) ** 2; out.push({ x: d.x + Math.cos(a) * v * e, y: d.y + 1.35 + 2.1 * e - 2.3 * q * q + (j % 3) * .25 * e, z: d.z + Math.sin(a) * v * e * .8, r: .24, k: 1.5 * (1 - q), spark: 1 }); } }; f.t0 = now(); f.ms = 1100; fx.push(f); invalidate();
+      const f = (u, out) => { if (u >= 1) { pop.delete(d.i); relight(); return false; } const k = u < .28 ? u / .28 * 1.7 : 1 + .7 * Math.exp(-(u - .28) * 7) * Math.cos((u - .28) * 16); pop.set(d.i, k); relight(); out.push({ x: d.x, y: 0, z: d.z, r: 1 + 5.5 * Math.sin(Math.min(1, u * 1.5) * Math.PI) ** .7, k: .5 * (1 - u) }); for (let j = 0; j < 12; j++) { const a = j / 12 * 6.283 + d.i, v = 1.2 + (j * 37 % 10) / 9, q = Math.min(1, u * 1.15), e = 1 - (1 - q) ** 2; out.push({ x: d.x + Math.cos(a) * v * e, y: 2.1 * e - 2.3 * q * q + (j % 3) * .25 * e, z: d.z + Math.sin(a) * v * e * .8, r: .24, k: 1.5 * (1 - q), spark: 1 }); } }; f.t0 = now(); f.ms = 1100; fx.push(f); invalidate();
     },
     setCurrent(i) { current = L.byId[i] ? i : null; labels.progress(done, current, route); relight(); invalidate(); },
     setRoute(ids) { route = ids && ids.length ? new Set(ids) : null; dimTo = route ? .42 : 1; if (opts.reduced) dim = dimTo; labels.progress(done, current, route); relight(); invalidate(); },
     setInset(i, ms = 320) { const a = { ...view.inset }, b = { left: 0, right: 0, top: 0, bottom: 0, ...i }; if (['left', 'right', 'top', 'bottom'].every(k => a[k] === b[k])) return; opts.inset = b; const apply = u => { for (const k in b) view.inset[k] = a[k] + (b[k] - a[k]) * u; view.set(); limits(); home = homeView(); if (!free) { if (tween) tween.to = aim(); else view.put(aim()); } }; const my = ++insetTween; if (opts.reduced || !sized || !ms) { apply(1); root.classList.toggle('is-small', small()); labels.measured = false; invalidate(); return; } const f = u => { if (my !== insetTween) return false; apply(inOut(clamp(u, 0, 1))); if (u >= 1) { root.classList.toggle('is-small', small()); labels.measured = false; return false; } }; f.t0 = now(); f.ms = ms; fx.push(f); invalidate(); },
-    pause() { paused = true; root.classList.add('is-paused'); clearTimeout(timer); cancelAnimationFrame(raf); raf = 0; },
+    pause() { paused = true; root.classList.add('is-paused'); cancelAnimationFrame(raf); raf = 0; },
     resume() { paused = false; root.classList.remove('is-paused'); if (tween) tween.t0 = now() - 1; invalidate(); },
-    destroy() { dead = true; clearTimeout(timer); cancelAnimationFrame(raf); ro.disconnect(); hands.off(); root.removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', onVis); R?.destroy(); labels.destroy(); root.remove(); },
+    destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); hands.off(); root.removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', onVis); R?.destroy(); labels.destroy(); root.remove(); },
     state() { return { mode, week: mode === 'overview' ? null : week, id: mode === 'idea' ? id : null }; },
     stats() { return { ...(R?.stats?.() || {}), kind: R?.kind, ms: +slow.toFixed(1) }; }, layout: L, view, labels
   };

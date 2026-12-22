@@ -67,19 +67,13 @@
     return f;
   }
   // Loose words and arrows drawn straight on the backdrop: butter on night and dusk skies, ink on the pale day sky.
-  var LOOSE = P.butter, LOOSE_LINE = 'rgba(253,250,240,.85)';
+  var LOOSE = P.butter, LOOSE_LINE = 'rgba(253, 250, 240,.85)';
+  var FIELD = { day: '#e9e5d9', dusk: '#3a3831', room: '#34322b' }, onDay = false;
   function backdrop(ctx, W, H, t, setting) {
-    setting = setting || 'night';
-    LOOSE = setting === 'day' ? P.ink : P.butter; LOOSE_LINE = setting === 'day' ? 'rgba(43,42,51,.8)' : 'rgba(253,250,240,.85)';
-    if (setting === 'day') { F.sky(ctx, W, H, '#8fb6e6', '#f3dcc0'); F.blob(ctx, W * .85, H * .16, unit(W, H) * .55, P.butter, { seed: 'sun', shadow: false }); }
-    else if (setting === 'dusk') { F.sky(ctx, W, H, P.dusk, '#e79a7c'); F.stars(ctx, W, H * .5, t, 'dusk', 14); }
-    else if (setting === 'room') {
-      F.sky(ctx, W, H, '#3a3566', '#2b3163');
-      F.paper(ctx, W * .5, H * .36, W * 1.1, H * .82, '#3f3a6e', { seed: 'wall', shadow: false, grainA: .35 });
-      F.lantern(ctx, W * .92, H * .08, unit(W, H) * .22, 1, t);
-    } else { F.sky(ctx, W, H); F.stars(ctx, W, H * .6, t, 'nf' + id, 0); F.moon(ctx, W * .88, H * .14, unit(W, H) * .32); }
-    // ground strip
-    F.paper(ctx, W * .5, H * .93, W * 1.08, H * .2, setting === 'day' ? P.green : setting === 'room' ? '#6c5a7e' : P.night2, { seed: 'ground' + setting, shadow: false });
+    setting = setting || 'night'; onDay = setting === 'day';
+    LOOSE = setting === 'day' ? P.ink : P.butter; LOOSE_LINE = setting === 'day' ? 'rgba(27, 26, 23,.8)' : 'rgba(251, 250, 246,.85)';
+    F.sky(ctx, W, H, FIELD[setting] || P.night);
+    F.paper(ctx, W * .5, H * .93, W * 1.08, H * .2, setting === 'day' ? '#cdc9bd' : P.night2, { shadow: false });   // the floor
   }
   function board(ctx, W, H, color) { F.paper(ctx, W * .5, H * .47, W * .94, H * .8, color || P.cream, { seed: 'board' + id, rot: -.004 }); }
   function narrator(ctx, a, W, H, t, lt, dur, ground) {
@@ -88,7 +82,7 @@
     var k = a.to != null ? ease.inOut(clamp(lt / (dur * .55), 0, 1)) : 1, x = lerp(x0, x1, k);
     var walking = a.to != null && k < 1, face = a.to != null && x1 < x0 ? -1 : (a.face || (x0 > W * .6 ? -1 : 1));
     var s = Math.min(H * .3, u * 2.1), gy = ground || H * .86;
-    F.stick(ctx, x, gy, s, t, { pose: walking ? 'walk' : (a.pose || 'idle'), face: face, t0: walking ? null : (a.to != null ? dur * .55 : .15), color: P.chalk });
+    F.stick(ctx, x, gy, s, t, { pose: walking ? 'walk' : (a.pose || 'idle'), face: face, t0: walking ? null : (a.to != null ? dur * .55 : .15), color: onDay ? P.ink : P.chalk });
     if (a.label) F.hand(ctx, a.label, x, gy + u * .32, Math.max(12, u * .26), LOOSE, { seed: 'lab' + a.label });
   }
   function topNote(ctx, text, W, H, lt, color) {
@@ -119,7 +113,7 @@
         F.paper(ctx, x, y, w, h, c, { seed: seed }); ctx.fillStyle = P.ink; ctx.beginPath(); ctx.arc(x + w * .32, y + h * .05, Math.max(2, u * .06), 0, 6.283); ctx.fill();
         if (lbl) textBlock(ctx, lbl, x, y - h * .22, w * .86, h * .4, ls, P.ink); break;
       case 'crate':
-        F.paper(ctx, x, y, w, h, c, { seed: seed }); ctx.strokeStyle = 'rgba(42,41,52,.35)'; ctx.lineWidth = 2;
+        F.paper(ctx, x, y, w, h, c, { seed: seed }); ctx.strokeStyle = 'rgba(42, 41, 52,.35)'; ctx.lineWidth = 2;
         for (var s = 1; s < 4; s++) { ctx.beginPath(); ctx.moveTo(x - w / 2 + 4, y - h / 2 + h * s / 4); ctx.lineTo(x + w / 2 - 4, y - h / 2 + h * s / 4); ctx.stroke(); }
         if (lbl) textBlock(ctx, lbl, x, y, w * .86, h * .5, ls, P.ink); break;
       case 'scale':
@@ -130,7 +124,7 @@
       case 'stack':
         for (var r = 0; r < 3; r++) {
           var yy = y - h / 2 + h * (r + .5) / 3;
-          F.paper(ctx, x, yy + h / 7, w, h * .06, '#8a6f5a', { seed: seed + 's' + r, shadow: false });
+          F.paper(ctx, x, yy + h / 7, w, h * .06, '#787468', { seed: seed + 's' + r, shadow: false });
           for (var j = 0; j < 4; j++) F.blob(ctx, x - w * .36 + j * w * .24, yy - h * .02, Math.min(w * .09, h * .1), [P.mint, P.peach, P.sky, P.pink][(r + j) % 4], { seed: seed + r + j });
         }
         if (lbl) F.hand(ctx, lbl, x, y + h * .66, ls, LOOSE, { seed: seed }); break;
@@ -166,7 +160,7 @@
   };
   S.equation = function (c, ctx, t, lt, W, H) {
     F.sky(ctx, W, H, P.night, P.night2);
-    F.paper(ctx, W * .5, H * .44, W * .92, H * .64, '#2f4a3e', { seed: 'chalk' + id, rot: -.006 });
+    F.paper(ctx, W * .5, H * .44, W * .92, H * .64, '#302e27', { seed: 'chalk' + id, rot: -.006 });
     var u = unit(W, H), parts = c.parts || [], full = parts.map(function (p) { return p.t; }).join('');
     var size = Math.min(u * .75, 54); ctx.save(); ctx.font = '700 ' + size + 'px ' + HAND;
     var tw = ctx.measureText(full).width; ctx.restore();
@@ -189,7 +183,7 @@
   };
   function axes(ctx, box, xr, yr) {
     var X = function (v) { return box.x + (v - xr[0]) / (xr[1] - xr[0]) * box.w; }, Y = function (v) { return box.y + box.h - (v - yr[0]) / (yr[1] - yr[0]) * box.h; };
-    ctx.save(); ctx.strokeStyle = 'rgba(42,41,52,.12)'; ctx.lineWidth = 1;
+    ctx.save(); ctx.strokeStyle = 'rgba(42, 41, 52,.12)'; ctx.lineWidth = 1;
     for (var i = 0; i <= 10; i++) { ctx.beginPath(); ctx.moveTo(box.x + box.w * i / 10, box.y); ctx.lineTo(box.x + box.w * i / 10, box.y + box.h); ctx.moveTo(box.x, box.y + box.h * i / 10); ctx.lineTo(box.x + box.w, box.y + box.h * i / 10); ctx.stroke(); }
     ctx.strokeStyle = P.ink; ctx.lineWidth = 2; ctx.globalAlpha = .75;
     var zx = clamp(X(0), box.x, box.x + box.w), zy = clamp(Y(0), box.y, box.y + box.h);
@@ -217,7 +211,7 @@
     ctx.save(); ctx.font = '700 ' + size + 'px ' + HAND;
     var w = Math.min(ctx.measureText(text).width, box.w * .7), sw = size * 1.1, pad = size * .35, bw = w + sw + pad * 3, bh = size * 1.45;
     var cx = clamp(x, box.x + bw / 2, box.x + box.w - bw / 2), cy = clamp(y, box.y + bh / 2, box.y + box.h - bh / 2), l = cx - bw / 2;
-    ctx.fillStyle = 'rgba(251,246,234,.92)'; ctx.strokeStyle = 'rgba(43,42,51,.18)'; ctx.lineWidth = 1;
+    ctx.fillStyle = 'rgba(251, 246, 234,.92)'; ctx.strokeStyle = 'rgba(43, 42, 51,.18)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.rect(l, cy - bh / 2, bw, bh); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = color; ctx.lineWidth = Math.max(3, size * .24); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(l + pad, cy); ctx.lineTo(l + pad + sw, cy); ctx.stroke(); ctx.restore();
@@ -244,7 +238,7 @@
     keyLabels(ctx, keys, u, box);
     if (c.dot && c.curves && c.curves[0]) {
       var f0 = c.curves[0]._f, k = (Math.sin(lt * .9 - 1.5) + 1) / 2, xv = lerp(xr[0], xr[1], k), yv = f0({ x: xv });
-      if (isFinite(yv)) { var px = A.X(xv), py = A.Y(clamp(yv, yr[0], yr[1])); F.glow(ctx, px, py, u * .5, 'rgba(242,153,90,.6)'); F.blob(ctx, px, py, Math.max(6, u * .14), P.red, { seed: 'dot' }); }
+      if (isFinite(yv)) { var px = A.X(xv), py = A.Y(clamp(yv, yr[0], yr[1])); F.glow(ctx, px, py, u * .5, 'rgba(242, 153, 90,.6)'); F.blob(ctx, px, py, Math.max(6, u * .14), P.red, { seed: 'dot' }); }
     }
     (c.marks || []).forEach(function (m, i) {
       var k2 = clamp((lt - 2 - i * .6) / .6, 0, 1); if (k2 <= 0) return;
@@ -301,7 +295,7 @@
       if (e[2] && k >= 1) F.hand(ctx, e[2], (sx + ex) / 2 - uy * u * .3, (sy + ey) / 2 + ux * u * .3, Math.max(11, u * .24), LOOSE, { seed: 'el' + i });
       if (c.flow && c.flow !== 'none' && k >= 1) {
         var ph = ((lt * .7 + i * .37) % 1), q = c.flow === 'backward' ? 1 - ph : ph;
-        F.glow(ctx, lerp(sx, ex, q), lerp(sy, ey, q), u * .35, c.flow === 'backward' ? 'rgba(232,116,124,.9)' : 'rgba(247,227,160,.9)');
+        F.glow(ctx, lerp(sx, ex, q), lerp(sy, ey, q), u * .35, c.flow === 'backward' ? 'rgba(232, 116, 124,.9)' : 'rgba(247, 227, 160,.9)');
       }
     });
     nodes.forEach(function (n, i) {
@@ -528,16 +522,16 @@
 
   /* ------------------------------------------------------------ page */
   var CSS = '#ifilm .nf-panel{display:flex;flex-direction:column;gap:6px;padding:4px 10px 2px}' +
-    '#ifilm .nf-ttl{font:700 15px ' + HAND + ';color:#f7e3a0}' +
+    '#ifilm .nf-ttl{font:700 15px ' + HAND + ';color:#ffc91f}' +
     '#ifilm .nf-ctl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}' +
-    '#ifilm .nf-sl{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0;font-size:13px}#ifilm .nf-sl span{flex:none;max-width:40%;color:#fbf6ea}#ifilm .nf-sl input{flex:1;min-width:80px}#ifilm .nf-sl b{font:600 12px ' + MONO + ';color:#f7e3a0;min-width:44px;text-align:right}' +
-    '#ifilm .nf-read{display:flex;flex-wrap:wrap;gap:4px 12px;font:600 12.5px ' + MONO + ';color:#b9e3cc}#ifilm .nf-read i{font-style:normal;color:#b8bcd8;font-family:system-ui,sans-serif;font-weight:400}' +
-    '#ifilm details.nf-ham{margin:4px 10px 0;font-size:13px;color:#e6e2d6}#ifilm details.nf-ham summary{cursor:pointer;color:#f7e3a0;font-weight:600}#ifilm details.nf-ham p{margin:4px 0}' +
+    '#ifilm .nf-sl{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0;font-size:13px}#ifilm .nf-sl span{flex:none;max-width:40%;color:#fbfaf6}#ifilm .nf-sl input{flex:1;min-width:80px}#ifilm .nf-sl b{font:600 12px ' + MONO + ';color:#ffc91f;min-width:44px;text-align:right}' +
+    '#ifilm .nf-read{display:flex;flex-wrap:wrap;gap:4px 12px;font:600 12.5px ' + MONO + ';color:#9fe3c0}#ifilm .nf-read i{font-style:normal;color:#c8c4b8;font-family:system-ui,sans-serif;font-weight:400}' +
+    '#ifilm details.nf-ham{margin:4px 10px 0;font-size:13px;color:#eae5d9}#ifilm details.nf-ham summary{cursor:pointer;color:#ffc91f;font-weight:600}#ifilm details.nf-ham p{margin:4px 0}' +
     '@media (max-width:420px){#ifilm .nf-sl span{max-width:46%}}';
 
   function missing(msg) {
-    document.body.innerHTML = '<div style="font:16px system-ui;color:#fbf6ea;background:#1c2140;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px">' +
-      '<div><p>' + esc(msg) + '</p><p><a style="color:#f7e3a0" href="index.html#concepts">Every concept film</a> · <a style="color:#f7e3a0" href="../index.html#map">Concept map</a></p></div></div>';
+    document.body.innerHTML = '<div style="font:16px system-ui;color:#fbfaf6;background:#23211d;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px">' +
+      '<div><p>' + esc(msg) + '</p><p><a style="color:#ffc91f" href="index.html#concepts">Every concept film</a> · <a style="color:#ffc91f" href="../index.html#map">Concept map</a></p></div></div>';
   }
   function chaptersOf(spec, node) {
     var chapters = [], t0 = 0;

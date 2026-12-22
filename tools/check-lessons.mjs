@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 const { LESSONS, PRIMERS, load } = await import('../app/lessons/index.js');
 const ids = new Set(JSON.parse(fs.readFileSync(new URL('../app/data/line.json', import.meta.url))).ideas.map((x) => x.id));
-const bad = [], blocks = [], words = (t) => String(t).replace(/<[^>]+>/g, '').split(/\s+/).filter(Boolean).length;
+const TONES = ['yellow', 'coral', 'green', 'sky', 'lilac'], bad = [], blocks = [], words = (t) => String(t).replace(/<[^>]+>/g, '').split(/\s+/).filter(Boolean).length;
 const val = (v, S) => (typeof v === 'function' ? v(S) : v);
 function step(where, b, base, plain) {
   const S = { ...structuredClone(base), ...structuredClone(b.set || {}) }, say = (t) => bad.push(`${where} "${b.h}": ${t}`);
@@ -25,10 +25,11 @@ function step(where, b, base, plain) {
 function long(where, c) { for (const l of c.split('\n')) if (l.replace(/\s{2,}#.*/, '').length > 54) bad.push(`${where}: code line too long: ${l.trim()}`); }
 for (const id in LESSONS) {
   const m = await load(id); if (!ids.has(id)) bad.push(`${id}: not an idea`);
-  for (const [k, t] of [['plain', m.plain], ['use', m.use]]) {
-    for (const l of t.aim.leans || []) if (!PRIMERS[l] && !ids.has(l)) bad.push(`${id}: leans on ${l}, which does not exist`);
-    [...t.beats, t.challenge].forEach((b) => step(`${id} ${k}`, b, m.state, k === 'plain')); if (!t.keep.today) bad.push(`${id} ${k}: nothing to use today`);
-  }
+  const P = m.play; if (!TONES.includes(m.tone) || P.tone !== m.tone) bad.push(`${id}: its instrument and its ground need the same tone, one of ${TONES.join(', ')}`);
+  if (typeof P.mount !== 'function') bad.push(`${id}: the instrument has no mount()`); if (words(P.h) > 9) bad.push(`${id}: "${P.h}" is long for a first line`); if (words(P.lede) > 28) bad.push(`${id}: ${words(P.lede)} words before their hands are on it`);
+  for (const k of ['use', 'nail']) if (!m.real?.[k]) bad.push(`${id}: real.${k} is missing`); if (!/^https:/.test(m.real?.src?.[1])) bad.push(`${id}: the finding needs its source`);
+  const t = m.use; for (const l of t.aim.leans || []) if (!PRIMERS[l] && !ids.has(l)) bad.push(`${id}: leans on ${l}, which does not exist`);
+  [...t.beats, t.challenge].forEach((b) => step(`${id} use`, b, m.state, false)); if (!t.keep.today) bad.push(`${id}: nothing to use today`);
   if (m.nail.builds.length !== 3) bad.push(`${id}: Expert needs three builds`);
   for (const g of m.nail.builds) { blocks.push([id, g.name, g.code]); long(id, g.code); } blocks.push([id, 'prove', m.nail.prove]); long(id, m.nail.prove);
   for (const n of m.nail.next) if (!ids.has(n)) bad.push(`${id}: next ${n} does not exist`);

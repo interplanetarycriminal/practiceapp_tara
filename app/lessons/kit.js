@@ -40,16 +40,16 @@ function count(label, get, put, max = 6) {
 export const miss = (S, x = S.x, want = S.want) => { const s = dot(S.w[0], x), e = s - want; return { s, e, pen: e * e, rate: 2 * e, blame: x.map((v) => 2 * e * v) }; };
 export const stack = (S) => { const h = S.w.map((r) => dot(r, S.x)), one = [0, 1].map((j) => S.w[0][j] - S.w[1][j]); return { h, plain: h[0] - h[1], bent: Math.max(0, h[0]) - Math.max(0, h[1]), one, single: dot(one, S.x) }; };
 export function desk(host, S, set) {
-  const B = board(host), CX = [250, 412], names = ['unbacked claims', 'sources'];
+  const B = board(host), CX = [250, 412], names = ['reading 1', 'reading 2'];
   const wires = [0, 1].map((r) => [0, 1].map((c) => B.line({ class: 'wire' })));
   const heads = CX.map((x, c) => { const k = count(names[c], () => S.x[c], (v) => set({ x: S.x.map((q, i) => (i === c ? v : q)), touched: (S.touched || 0) + 1 })); B.at(paper('cream.head', el('small', names[c]), k.node), x, 62, 148); return k; });
   const row = (r) => {
-    const tag = B.at(el('div.rowname', el('b', ['Worry', 'Helpful'][r]), el('i.sym', ['W[0]', 'W[1]'][r])), 88, 0, 120);
-    const cells = CX.map((x, c) => { const d = dial(`${['Worry', 'Helpful'][r]} dial for ${names[c]}`, () => S.w[r][c], (v) => set({ w: S.w.map((q, i) => (i === r ? q.map((z, j) => (j === c ? v : z)) : q)) }), S.range), prod = el('small'), blame = el('div.blame'); const node = B.at(paper('slate.cell', d.node, prod), x, 0, 148); B.at(blame, x, 0, 150); return { d, prod, blame, node }; });
+    const tag = B.at(el('div.rowname', el('b', ['Gauge 1', 'Gauge 2'][r]), el('i.sym', ['W[0]', 'W[1]'][r])), 88, 0, 120);
+    const cells = CX.map((x, c) => { const d = dial(`${['Gauge 1', 'Gauge 2'][r]} dial for ${names[c]}`, () => S.w[r][c], (v) => set({ w: S.w.map((q, i) => (i === r ? q.map((z, j) => (j === c ? v : z)) : q)) }), S.range), prod = el('small'), blame = el('div.blame'); const node = B.at(paper('slate.cell', d.node, prod), x, 0, 148); B.at(blame, x, 0, 150); return { d, prod, blame, node }; });
     const out = B.at(el('div.out', el('b')), 568, 0, 92), rate = B.at(el('div.rate'), 568, 0, 120); return { tag, cells, out, rate };
   };
   const R = [row(0), row(1)];
-  const judge = B.at(paper('butter.judge', el('small', 'a person said'), el('b')), 510, 392, 118), pen = B.at(paper('pink.judge', el('small', 'penalty'), el('b'), el('small.calc')), 510, 470, 118);
+  const judge = B.at(paper('butter.judge', el('small', 'should read'), el('b')), 510, 392, 118), pen = B.at(paper('pink.judge', el('small', 'penalty'), el('b'), el('small.calc')), 510, 470, 118);
   const sum = B.at(el('div.sumline'), 320, 0, 600), sum2 = B.at(el('div.sumline.two'), 320, 0, 620);
   const other = B.at(paper('cream.reply'), 190, 432, 330);
   return function up() {
@@ -67,7 +67,7 @@ export function desk(host, S, set) {
     });
     hide(judge, S.want == null); hide(pen, S.want == null);
     if (m) { judge.children[1].textContent = n(S.want); pen.children[1].textContent = n(m.pen, 4); pen.children[2].textContent = `${n(m.e)} × ${n(m.e)}`; pen.classList.toggle('zero', m.pen < 1e-4); }
-    hide(other, !S.other); if (S.other) { const o = miss(S, S.other.x, S.other.want); other.innerHTML = `<small>the second reply: ${S.other.x[0]} claim, ${S.other.x[1]} sources</small><b>scores ${n(o.s)}, a person said ${n(S.other.want)}</b><small class="calc">blame ${n(o.blame[0])} and ${n(o.blame[1])}</small>`; }
+    hide(other, !S.other); if (S.other) { const o = miss(S, S.other.x, S.other.want); other.innerHTML = `<small>the second sentence reads ${S.other.x[0]} and ${S.other.x[1]}</small><b>scores ${n(o.s)}, should read ${n(S.other.want)}</b><small class="calc">blame ${n(o.blame[0])} and ${n(o.blame[1])}</small>`; }
     hide(sum, S.other || (two && !S.second)); sum.style.left = S.want == null ? '50%' : '33%'; hide(sum2, !S.second);
     if (S.second) {
       const k = stack(S), a = S.second === 2 ? k.h.map((v) => Math.max(0, v)) : k.h, last = a[0] - a[1], same = Math.abs(last - k.single) < 1e-9;
@@ -87,15 +87,15 @@ export const stepFrom = (S, p, r) => slopeAt(r, p).map((g, i) => p[i] - S.lr * g
 export function valley(host, S, set) {
   const B = board(host), cv = el('canvas.vmap', { width: 260, height: 208, tabindex: 0, role: 'application', 'aria-label': 'A map of every setting of the two dials. Arrow keys move you.' }); B.at(cv, V.x0 + V.w / 2, V.y0 + V.h / 2, V.w, V.h);
   const over = svg('svg', { viewBox: '0 0 640 520', class: 'lb-lines top', 'aria-hidden': 'true' }); B.box.append(over);
-  const defs = svg('defs'), rg = svg('radialGradient', { id: 'vfog', gradientUnits: 'userSpaceOnUse', r: 105 }, svg('stop', { offset: '35%', 'stop-color': '#1c2140', 'stop-opacity': 0 }), svg('stop', { offset: '100%', 'stop-color': '#1c2140', 'stop-opacity': .97 })); defs.append(rg);
+  const defs = svg('defs'), rg = svg('radialGradient', { id: 'vfog', gradientUnits: 'userSpaceOnUse', r: 105 }, svg('stop', { offset: '35%', 'stop-color': '#1b1a17', 'stop-opacity': 0 }), svg('stop', { offset: '100%', 'stop-color': '#1b1a17', 'stop-opacity': .97 })); defs.append(rg);
   const clip = svg('clipPath', { id: 'vclip' }, svg('rect', { x: V.x0, y: V.y0, width: V.w, height: V.h, rx: 10 })); defs.append(clip); over.append(defs);
   const g = svg('g', { 'clip-path': 'url(#vclip)' }), fog = svg('rect', { x: V.x0, y: V.y0, width: V.w, height: V.h, fill: 'url(#vfog)' }), path = svg('path', { class: 'trail' }), dots = svg('g'), arrow = svg('path', { class: 'vstep' }), me = svg('circle', { r: 13, class: 'me' }); g.append(fog, path, dots, arrow, me); over.append(g);
   const tick = (x, y, t, a = 'middle', c = '') => { const e = svg('text', { x, y, 'text-anchor': a, class: 'tick ' + c }); e.textContent = t; over.append(e); };
   for (let a = -1; a <= 4; a++) tick(vx(a), V.y0 + V.h + 22, n(a)); for (let b = -2; b <= 2; b++) tick(V.x0 - 12, vy(b) + (b === 2 ? 16 : 6), n(b), 'end');
-  tick(V.x0 + V.w, V.y0 + V.h + 46, 'claims dial →', 'end', 'ax'); const yl = svg('text', { class: 'tick ax', transform: `translate(30 ${V.y0 + 4}) rotate(-90)`, 'text-anchor': 'end' }); yl.textContent = 'sources dial →'; over.append(yl);
+  tick(V.x0 + V.w, V.y0 + V.h + 46, 'dial 1 →', 'end', 'ax'); const yl = svg('text', { class: 'tick ax', transform: `translate(30 ${V.y0 + 4}) rotate(-90)`, 'text-anchor': 'end' }); yl.textContent = 'dial 2 →'; over.append(yl);
   const read = B.at(el('div.vread'), 238, 486, 440); let drawn = '';
   const paint = () => {
-    const key = JSON.stringify(S.replies); if (key === drawn) return; drawn = key; const c = cv.getContext('2d'), im = c.createImageData(260, 208), stops = [[255, 224, 130], [242, 178, 104], [200, 110, 120], [104, 78, 140], [44, 50, 98]];
+    const key = JSON.stringify(S.replies); if (key === drawn) return; drawn = key; const c = cv.getContext('2d'), im = c.createImageData(260, 208), stops = [[255, 219, 170], [226, 160, 118], [150, 116, 98], [88, 76, 68], [38, 35, 31]];
     for (let j = 0; j < 208; j++) for (let i = 0; i < 260; i++) { const p = penAt(S, [V.a[0] + (i + .5) / 260 * (V.a[1] - V.a[0]), V.b[1] - (j + .5) / 208 * (V.b[1] - V.b[0])]); let k = Math.min(3.999, Math.floor(Math.sqrt(p) / 8 * 14) / 14 * 4 + .0001); if (p < .03) k = 0; const q = Math.floor(k), f = k - q, o = (j * 260 + i) * 4; for (let z = 0; z < 3; z++) im.data[o + z] = stops[q][z] + (stops[q + 1][z] - stops[q][z]) * f; im.data[o + 3] = 255; }
     c.putImageData(im, 0, 0);
   };
@@ -112,7 +112,7 @@ export function valley(host, S, set) {
 
 /* ------------------------------------------------------------------ the row of words: one asks, the others hold up tags
    q [2] the question, show: tags | match | shares | note, calm: divide by √2, peek: null | none | before | after, tempt */
-export const WORDS = [{ w: 'agent', k: [1, 3], v: [10, 0], c: '#f2c46d' }, { w: 'deleted', k: [0, 0], v: [0, 0], c: '#b9e3cc' }, { w: 'file', k: [3, 0], v: [0, 10], c: '#7fb2f0' }, { w: 'it', k: [0, 0], v: [0, 0], c: '#f7f0e1' }];
+export const WORDS = [{ w: 'council', k: [1, 3], v: [10, 0], c: '#ffc91f' }, { w: 'blocked', k: [0, 0], v: [0, 0], c: '#8fe0bd' }, { w: 'road', k: [3, 0], v: [0, 10], c: '#79c3f5' }, { w: 'it', k: [0, 0], v: [0, 0], c: '#fbfaf6' }];
 export function look(S) {
   const div = S.calm === false ? 1 : Math.SQRT2, raw = WORDS.map((d) => dot(d.k, S.q)), sc = raw.map((v) => v / div); if (S.peek == null) return { raw, sc, sh: softmax(sc), fut: 0, sum: 1 };
   const f = S.tempt / div; if (S.peek === 'before') return { raw, sc, sh: softmax(sc), fut: 0, sum: 1 };
@@ -121,14 +121,14 @@ export function look(S) {
 export const blend = (S) => { const { sh } = look(S); return [0, 1].map((j) => WORDS.reduce((t, d, i) => t + sh[i] * d.v[j], 0)); };
 export function seats(host, S, set) {
   const B = board(host), PX = [72, 196, 320, 444], arcs = [...WORDS, 0].map(() => B.line({ class: 'arc' }));
-  const book = B.at(el('div.carry', el('small'), el('div.bar')), 320, 42, 600), segs = [...WORDS.map((d) => el('i', { style: { background: d.c } })), el('i', { style: { background: '#e8747c' } })]; book.lastChild.append(...segs);
+  const book = B.at(el('div.carry', el('small'), el('div.bar')), 320, 42, 600), segs = [...WORDS.map((d) => el('i', { style: { background: d.c } })), el('i', { style: { background: '#ff5a36' } })]; book.lastChild.append(...segs);
   const cols = WORDS.map((d, i) => { const card = B.at(paper(i === 3 ? 'butter.word' : 'cream.word', el('b', i === 3 ? '“it”' : d.w)), PX[i], 236, 112), tag = B.at(el('div.tag'), PX[i], 290, 122), sc = B.at(el('div.match'), PX[i], 334, 122), sh = B.at(el('div.share', el('b'), el('i')), PX[i], 382, 112); sh.lastChild.style.background = d.c; return { card, tag, sc, sh }; });
-  const next = B.at(paper('pink.word', el('b')), 572, 236, 118), nsc = B.at(el('div.match'), 572, 334, 122), nsh = B.at(el('div.share', el('b'), el('i')), 572, 382, 112); nsh.lastChild.style.background = '#e8747c';
+  const next = B.at(paper('pink.word', el('b')), 572, 236, 118), nsc = B.at(el('div.match'), 572, 334, 122), nsh = B.at(el('div.share', el('b'), el('i')), 572, 382, 112); nsh.lastChild.style.background = '#ff5a36';
   const ask = B.at(el('div.askrow'), 320, 464, 610), dials = [0, 1].map((j) => { const d = dial(['how much “it” looks for a thing', 'how much “it” looks for a doer'][j], () => S.q[j], (v) => set({ q: S.q.map((z, i) => (i === j ? v : z)) }), { min: -2, max: 3, step: .5 }); ask.append(el('label', el('span', j ? 'a doer' : 'a thing'), d.node)); return d; }); ask.prepend(el('span.lead', '“it” is looking for'));
   const tempt = dial('how good a match the hidden word is', () => S.tempt, (v) => set({ tempt: v, dragged: 1 }), { min: -2, max: 12, step: .5 }), trow = B.at(el('div.askrow', el('span.lead', 'pull of the hidden word'), el('label', tempt.node)), 320, 464, 610);
   return function up() {
     const r = look(S), on = { tags: 1, match: 2, shares: 3, note: 4 }[S.show], P = S.peek != null, all = [...r.sh, r.fut], X = [...PX, 572];
-    arcs.forEach((p, i) => { const a = 444, b = X[i], w = all[i], h = i === 3 ? 60 : Math.min(120, 46 + Math.abs(a - b) * .24); p.setAttribute('d', i === 3 ? 'M430 208C404 130 484 130 458 208' : `M${a} 208C${a} ${208 - h} ${b} ${208 - h} ${b} 208`); p.style.strokeWidth = on >= 3 ? 1.5 + w * 24 : 0; p.style.opacity = on >= 3 && (i < 4 || (P && w)) ? .35 + w * .6 : 0; p.style.stroke = i < 4 ? WORDS[i].c : '#e8747c'; });
+    arcs.forEach((p, i) => { const a = 444, b = X[i], w = all[i], h = i === 3 ? 60 : Math.min(120, 46 + Math.abs(a - b) * .24); p.setAttribute('d', i === 3 ? 'M430 208C404 130 484 130 458 208' : `M${a} 208C${a} ${208 - h} ${b} ${208 - h} ${b} 208`); p.style.strokeWidth = on >= 3 ? 1.5 + w * 24 : 0; p.style.opacity = on >= 3 && (i < 4 || (P && w)) ? .35 + w * .6 : 0; p.style.stroke = i < 4 ? WORDS[i].c : '#ff5a36'; });
     cols.forEach((c, i) => { const d = WORDS[i]; c.tag.innerHTML = S.nums ? `k = [${d.k.join(', ')}]` : `thing <b>${d.k[0]}</b><br>doer <b>${d.k[1]}</b>`; hide(c.sc, on < 2); c.sc.innerHTML = S.nums && S.calm !== false ? `${n(r.raw[i])} / √2 = <b>${n(r.sc[i])}</b>` : `match <b>${n(r.raw[i])}</b>`; hide(c.sh, on < 3); c.sh.firstChild.textContent = pct(r.sh[i]); c.sh.lastChild.style.width = Math.max(1, r.sh[i] * 100) + '%'; });
     hide(next, !P); hide(nsh, !P); hide(nsc, !P || S.peek === 'before'); nsc.innerHTML = S.nums ? `${n(S.tempt)} / √2 = <b>${n(S.tempt / Math.SQRT2)}</b>` : `match <b>${n(S.tempt)}</b>`; next.classList.toggle('hid', S.peek === 'before'); next.firstChild.textContent = S.peek === 'before' ? 'covered' : 'was'; nsh.firstChild.textContent = S.peek === 'after' ? 'gone' : S.peek === 'before' ? '0%' : pct(r.fut); nsh.lastChild.style.width = r.fut * 100 + '%';
     hide(book, on < 4 && !P); book.firstChild.textContent = P ? `the shares add up to ${pct(r.sum)}` : S.nums ? `shares @ V = [${blend(S).map((v) => n(v)).join(', ')}]` : 'what “it” now carries'; segs.forEach((s, i) => { s.style.width = (on >= 4 || P ? all[i] * 100 : 0) + '%'; });
@@ -137,7 +137,7 @@ export function seats(host, S, set) {
 }
 
 /* ------------------------------------------------------------------ the staircase: who may read whom. cover: 16 of 0/1 */
-export const STAIR = ['agent', 'deleted', 'file', 'it'], NEXT = ['deleted', 'file', 'it', 'was'];
+export const STAIR = ['council', 'blocked', 'road', 'it'], NEXT = ['blocked', 'road', 'it', 'was'];
 export const stairOk = (S) => S.cover.every((v, i) => !!v === (i % 4 > Math.floor(i / 4)));
 export function stairs(host, S, set) {
   const B = board(host), X = (c) => 232 + c * 92, Y = (r) => 138 + r * 84; B.at(el('div.axis', 'the word being read →'), 370, 28, 400);
@@ -171,6 +171,6 @@ export function curve(host, S, set) {
   return function up() { const p = (S.s - 2) ** 2, k = 2 * (S.s - 2), x = X(S.s), y = Y(p); me.setAttribute('cx', x); me.setAttribute('cy', y); const w = Math.min(.9, 2.2 / Math.max(1, Math.abs(k) / 2)); tan.setAttribute('d', `M${X(S.s - w)} ${Y(p - k * w)}L${X(S.s + w)} ${Y(p + k * w)}`); sl.up(); read.innerHTML = `penalty <b>${n(p)}</b> · slope <b>${n(k)}</b>`; };
 }
 export function shares(host, S, set) {
-  const B = board(host), C = ['#7fb2f0', '#f2c46d', '#7fd6a2'], X = [130, 320, 510], cols = X.map((x, i) => { const pc = B.at(el('div.big'), x, 0, 140), bar = B.at(el('i.col', { style: { background: C[i] } }), x, 0, 110), d = dial(`score ${i + 1}`, () => S.s[i], (v) => set({ s: S.s.map((z, j) => (j === i ? v : z)) }), { min: -5, max: 5, step: 1 }); B.at(paper('slate.cell', el('small', 'score'), d.node), x, 440, 170); return { pc, bar, d }; });
+  const B = board(host), C = ['#79c3f5', '#ffc91f', '#7cc7a0'], X = [130, 320, 510], cols = X.map((x, i) => { const pc = B.at(el('div.big'), x, 0, 140), bar = B.at(el('i.col', { style: { background: C[i] } }), x, 0, 110), d = dial(`score ${i + 1}`, () => S.s[i], (v) => set({ s: S.s.map((z, j) => (j === i ? v : z)) }), { min: -5, max: 5, step: 1 }); B.at(paper('slate.cell', el('small', 'score'), d.node), x, 440, 170); return { pc, bar, d }; });
   return function up() { const p = softmax(S.s); cols.forEach((c, i) => { const h = Math.max(3, p[i] * 290); c.bar.style.height = h / 5.2 + '%'; c.bar.style.top = (350 - h / 2) / 5.2 + '%'; c.pc.style.top = (330 - h) / 5.2 + '%'; c.pc.textContent = pct(p[i]); c.d.up(); }); };
 }

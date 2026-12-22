@@ -1,7 +1,7 @@
 # How to write a lesson
 
-A story explains an idea. A lesson makes you do it. Each lesson has **one working picture** and **three different
-lessons** around it. This page is the recipe; `app/lessons/attention.js` is a good one to copy.
+A story explains an idea. A lesson puts it in your hands. Each lesson is **one instrument**, met at **three depths**.
+This page is the recipe; the linear layer (`app/lessons/linear-layer.js` and `app/lessons/play/gauge.js`) is a good one to copy.
 
 ## What went wrong before
 
@@ -17,28 +17,35 @@ All 215 stories were read as a first-time learner would read them. Five faults k
 
 Think of three versions of one rocket engine: the first with every pipe showing, the last with nothing left to remove.
 
-| | For someone who wants to | Shape |
-| --- | --- | --- |
-| **Plain** | start the engine and go | 4 to 5 small moves, a challenge, one thing to use today. No symbols, no code |
-| **Generalist** | use it, or rebuild one part | the same numbers as code, the shapes, the trap, a challenge |
-| **Expert** | take it apart | one page: the claim, three builds, why it holds, what breaks, an assertion that proves it |
+| | On screen | For someone who wants to | Shape |
+| --- | --- | --- | --- |
+| **Plain** | Use it | start the engine and go | one page, one instrument, about three minutes. No symbols, no code |
+| **Generalist** | Open it up | use it, or rebuild one part | the same dials as code, the shapes, the trap, a challenge |
+| **Expert** | Take it apart | take it apart | one page: the claim, three builds, why it holds, what breaks, an assertion that proves it |
 
 **Three builds** is the heart of Expert: the long way with every pipe showing, the short way, and what people ship. Say
 what each step *removed* and what is *still yours*. Someone who has seen build 1 can rebuild build 3.
 
-The picture is the same at all three depths and nothing in it moves between them. Depth adds names to it.
+## The instrument
 
-## Rules
+- **It does something worth wanting.** The first line says what: "This gauge can read what an AI knows." Not what the idea is.
+- **Hands on within a sentence.** One line of set-up, then the first move. The words answer what they just did.
+- **Same order every time.** A small one by hand; the same thing on something real; a surprise; its name; one thing to try today.
+- **Real readings.** Numbers come from a real model or are computed in the page, and live in `lessons/real.js` with how they
+  were made. The last line on the page says what is real and what was made up to keep the sums small.
+- **The name comes last.** "You just ran backpropagation", once they have.
+- **Why it matters is a reason to care, never a scare.** Say what this lets a good person do. No threats, no doom, no hedged doubt.
+- **No characters, no costumes.** The object is the personality: weight, sound, a needle that swings.
+- One idea to a screen. If a control does not teach, take it off.
 
-- **Say the outcome first.** Two things you can do at the end, and where it leads.
-- **One small machine, the same numbers.** A reply has 3 unbacked claims and 1 source; the dials are 2 and −1; the score
-  is 5; a person said 2. Backprop blames those dials 18 and 6, and SGD turns them. Reuse it before inventing another.
-- **Hands before words.** Every step asks for one move on the picture. The name comes after the thing has happened.
+## Rules for every depth
+
+- **The same dials.** 2 and −1. In the gauge they sort 330 sentences. Deeper in, two round readings, 3 and 1, make it say 5; it
+  should say 2. Backprop blames the dials 18 and 6, and SGD turns them. Reuse them before inventing another.
 - **It works before it breaks.** Traps come once the working version is in their hands.
-- **One new thing a step.** Plain: 45 words or so to set it up, 45 to say what happened.
 - **Nothing is locked.** "Show me" does the move, "Skip ahead" is always there, and nobody is told they are wrong.
 - **Missing maths is one tap away.** `leans` names what a lesson stands on. A refresher (`lessons/primers.js`) opens on
-  top, takes a minute and gives the place back. Experts never see it.
+  top, takes a minute and gives the place back.
 - **End in the world.** `today` is something to do with a real rubric, eval, model or chart, in minutes.
 - **Every number is real.** The picture computes it, the code prints the same one. Run the code before you ship it.
 - Then take things out until it stops working, and put the last one back.
@@ -49,11 +56,15 @@ The picture is the same at all three depths and nothing in it moves between them
 export default {
   pic,                   // a picture from kit.js: pic(host, S, set) returns up()
   state,                 // where the picture starts; each step's `set` is laid over it
-  plain: { aim: { h, p, can: [..], leans: [..], next }, beats: [..], challenge, keep: { what, when, why, names, today } },
-  use:   { ...the same },
+  play, tone,            // the instrument (lessons/play/<name>.js) and its ground: yellow, coral, green, sky or lilac
+  real: { use, nail, src: [name, url] },   // the finding in AI safety that rests on this idea, at two depths, with its source
+  use:   { aim: { h, can: [..], leans: [..] }, beats: [..], challenge, keep: { what, when, why, today } },
   nail:  { one, builds: [{ name, code, p } x3], why: [..], breaks: [..], prove, next: [ids] },
 };
 ```
+
+An instrument is `{ tone, name, h, lede, mount(I) }`. `I` is a handful of verbs (`dev`, `say`, `ask`, `more`, `look`, `end`),
+listed at the top of `app/instrument.js`; knobs, levers, needles and sounds are in `lessons/parts.js`.
 
 A step: `{ h, p, do, set, done(S), solve, after, acts, code(S), pic }`, or `pick: { q, a: [right, wrong, wrong], no }` in
 place of `do`. `done` watches the picture, `solve` is what "Show me" sets, `acts` are buttons `[label, S => patch, S => off]`.

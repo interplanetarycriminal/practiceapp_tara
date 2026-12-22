@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PPO, RLHF and the boat that spins</title>
-<meta name="theme-color" content="#1c2140">
+<meta name="theme-color" content="#23211d">
 <style>
-#predict{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(18,20,44,.55);z-index:5;padding:14px;box-sizing:border-box}
+#predict{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(18, 20, 44,.55);z-index:5;padding:14px;box-sizing:border-box}
 #predict.on{display:flex}
-#predict .card{background:#fbf6ea;color:#2a2934;border-radius:6px;max-width:360px;width:100%;padding:14px 14px 12px;box-shadow:0 8px 24px rgba(0,0,0,.45);font:15px/1.35 system-ui,-apple-system,'Segoe UI',sans-serif;transform:rotate(-.6deg)}
+#predict .card{background:#fbfaf6;color:#1b1a17;border-radius:6px;max-width:360px;width:100%;padding:14px 14px 12px;box-shadow:0 8px 24px rgba(0, 0, 0,.45);font:15px/1.35 system-ui,-apple-system,'Segoe UI',sans-serif;transform:rotate(-.6deg)}
 #predict .q{font:700 18px 'Comic Neue','Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive;margin:0 0 4px}
 #predict .sub{font-size:13px;color:#5a5566;margin:0 0 10px}
-#predict button.opt{display:block;width:100%;text-align:left;margin:0 0 7px;padding:9px 10px;border-radius:8px;border:1.5px solid #c8b8ea;background:#fff;color:#2a2934;font:inherit;font-size:14px;cursor:pointer;min-height:40px}
-#predict button.opt:hover,#predict button.opt:focus{background:#f7e3a0;outline:none}
-#predict button.skipq{background:none;border:0;color:#6b5a9a;text-decoration:underline;font:inherit;font-size:14px;cursor:pointer;padding:4px 0;min-height:32px}
+#predict button.opt{display:block;width:100%;text-align:left;margin:0 0 7px;padding:9px 10px;border-radius:8px;border:1.5px solid #bfaef7;background:#fff;color:#1b1a17;font:inherit;font-size:14px;cursor:pointer;min-height:40px}
+#predict button.opt:hover,#predict button.opt:focus{background:#ffc91f;outline:none}
+#predict button.skipq{background:none;border:0;color:#53798e;text-decoration:underline;font:inherit;font-size:14px;cursor:pointer;padding:4px 0;min-height:32px}
 </style>
 </head>
 <body>
@@ -67,7 +67,7 @@
   /* ================= drawing helpers ================= */
   function hex(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
   function mix(a, b, t) { var A1 = hex(a), B1 = hex(b); return 'rgb(' + [0, 1, 2].map(function (i) { return Math.round(lerp(A1[i], B1[i], t)); }).join(',') + ')'; }
-  function bg(ctx, W, H, t, d) { F.sky(ctx, W, H, mix('#1c2140', '#2e4f6b', d), mix('#2b2f5c', '#5f8f9a', d)); F.stars(ctx, W, H, t, 'ppo', Math.round(40 * (1 - d))); }
+  function bg(ctx, W, H, t, d) { F.sky(ctx, W, H, mix('#23211d', '#2e4f6b', d), mix('#413f38', '#5f8f9a', d)); F.stars(ctx, W, H, t, 'ppo', Math.round(40 * (1 - d))); }
   function mono(ctx, s, x, y, sz, color, align, weight) { ctx.save(); ctx.font = (weight || '600') + ' ' + sz + 'px ' + F.MONO; ctx.fillStyle = color || P.ink; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); ctx.restore(); }
   function card(ctx, cx, cy, w, h, seed, color) { F.paper(ctx, cx, cy, w, h, color || P.cream, { seed: seed, rot: 0 }); }
   function fx(v, d) { return (v >= 0 ? '+' : '') + v.toFixed(d == null ? 2 : d); }
@@ -77,9 +77,9 @@
   // a little paper boat
   function boat(ctx, x, y, s, ang, color) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-    ctx.fillStyle = color || P.cream; ctx.strokeStyle = 'rgba(42,41,52,.5)'; ctx.lineWidth = 1;
+    ctx.fillStyle = color || P.cream; ctx.strokeStyle = 'rgba(42, 41, 52,.5)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(-s, -s * .35); ctx.lineTo(s * 1.1, -s * .35); ctx.lineTo(s * .7, s * .35); ctx.lineTo(-s * .7, s * .35); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.moveTo(0, -s * .35); ctx.lineTo(s * .15, -s * 1.1); ctx.lineTo(s * .55, -s * .35); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255,.9)'; ctx.beginPath(); ctx.moveTo(0, -s * .35); ctx.lineTo(s * .15, -s * 1.1); ctx.lineTo(s * .55, -s * .35); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
   function flag(ctx, x, y, text, sz, a) {
@@ -93,21 +93,21 @@
     opts = opts || {}; card(ctx, x + w / 2, y + h / 2, w, h, 'surf' + A, opts.color || P.cream);
     var sm = ph(ctx.canvas.clientWidth || 999), gx0 = x + 34, gx1 = x + w - 14, gy0 = y + h - 24, gy1 = y + 34;
     var X = function (r) { return gx0 + (gx1 - gx0) * r / 2; }, Y = function (v) { return lerp(gy0, gy1, (v + 2) / 4); };
-    mono(ctx, 'A = ' + fx(A, 1) + (A > 0 ? '  (good action)' : '  (bad action)'), x + 12, y + 14, 13, A > 0 ? '#2f7a52' : '#b3443c', 'left', '700');
-    ctx.strokeStyle = 'rgba(42,41,52,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx0, gy1); ctx.lineTo(gx0, gy0); ctx.lineTo(gx1, gy0); ctx.stroke();
+    mono(ctx, 'A = ' + fx(A, 1) + (A > 0 ? '  (good action)' : '  (bad action)'), x + 12, y + 14, 13, A > 0 ? '#0d7a50' : '#b5300f', 'left', '700');
+    ctx.strokeStyle = 'rgba(42, 41, 52,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx0, gy1); ctx.lineTo(gx0, gy0); ctx.lineTo(gx1, gy0); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(gx0, Y(0)); ctx.lineTo(gx1, Y(0)); ctx.setLineDash([2, 4]); ctx.stroke(); ctx.setLineDash([]);
     [0, 0.8, 1, 1.2, 2].forEach(function (r) { mono(ctx, r === 0 ? '0' : r.toString(), X(r), gy0 + 11, 10.5, '#5a5566', 'center'); });
     mono(ctx, 'r', gx1 - 2, gy0 - 9, 12, '#5a5566', 'right', '700');
-    ctx.fillStyle = 'rgba(200,184,234,.35)'; ctx.fillRect(X(.8), gy1, X(1.2) - X(.8), gy0 - gy1);
-    if (opts.ghost) { ctx.strokeStyle = 'rgba(42,41,52,.35)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(2), Y(2 * A)); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.fillStyle = 'rgba(200, 184, 234,.35)'; ctx.fillRect(X(.8), gy1, X(1.2) - X(.8), gy0 - gy1);
+    if (opts.ghost) { ctx.strokeStyle = 'rgba(42, 41, 52,.35)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(2), Y(2 * A)); ctx.stroke(); ctx.setLineDash([]); }
     ctx.lineWidth = 3.5; for (var s = 0; s < 100; s++) {
       var r0 = s / 50, r1 = (s + 1) / 50, o = clipObj((r0 + r1) / 2, A);
-      ctx.strokeStyle = o.clipped ? P.orange : '#6b5a9a'; ctx.beginPath(); ctx.moveTo(X(r0), Y(clipObj(r0, A).v)); ctx.lineTo(X(r1), Y(clipObj(r1, A).v)); ctx.stroke();
+      ctx.strokeStyle = o.clipped ? P.orange : '#53798e'; ctx.beginPath(); ctx.moveTo(X(r0), Y(clipObj(r0, A).v)); ctx.lineTo(X(r1), Y(clipObj(r1, A).v)); ctx.stroke();
     }
     if (rNow != null) {
       var o2 = clipObj(rNow, A), px = X(rNow), py = Y(o2.v);
-      ctx.fillStyle = o2.clipped ? P.orange : '#6b5a9a'; ctx.beginPath(); ctx.arc(px, py, 7, 0, 6.283); ctx.fill();
-      if (!o2.clipped) F.arrow(ctx, px, py, px + 26, py - 26 * A * (gy0 - gy1) / 4 / ((gx1 - gx0) / 2), '#2f7a52', 2.5, 'ga' + A);
+      ctx.fillStyle = o2.clipped ? P.orange : '#53798e'; ctx.beginPath(); ctx.arc(px, py, 7, 0, 6.283); ctx.fill();
+      if (!o2.clipped) F.arrow(ctx, px, py, px + 26, py - 26 * A * (gy0 - gy1) / 4 / ((gx1 - gx0) / 2), '#0d7a50', 2.5, 'ga' + A);
       mono(ctx, 'r=' + rNow.toFixed(2) + '  L=' + fx(o2.v) + '  dL/dr=' + (o2.g === 0 ? '0' : fx(o2.g, 1)), x + 12, y + 29, 11.5, P.ink);
     }
     return { X: X, Y: Y, gx0: gx0, gx1: gx1, gy0: gy0, gy1: gy1 };
@@ -116,7 +116,7 @@
     p.forEach(function (v, i) {
       var yy = y + i * rowH, bw = w * .42;
       mono(ctx, labels[i], x, yy, sz, P.ink, 'left', '600');
-      ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(x + w - bw - 50, yy - 6, bw, 12);
+      ctx.fillStyle = 'rgba(0, 0, 0,.08)'; ctx.fillRect(x + w - bw - 50, yy - 6, bw, 12);
       ctx.fillStyle = colors[i]; ctx.fillRect(x + w - bw - 50, yy - 6, Math.max(1, bw * v), 12);
       mono(ctx, v.toFixed(2), x + w - 44, yy, sz, P.ink);
       if (extra) extra(i, yy);
@@ -148,9 +148,9 @@
         3: 'Specification gaming. ARENA [2.1] cites CoastRunners as the canonical case: a shaped, dense reward (points) diverged from the sparse goal (finish). Everything in this film is about optimising a signal hard without falling through its cracks.' },
       draw: function (ctx, t, l, W, H) {
         bg(ctx, W, H, t, .6); var sm = ph(W), R = sm ? Math.min(W * .26, H * .13) : Math.min(W * .3, H * .2), cx = W / 2, cy = sm ? 120 + R * 1.6 : H * .45;
-        F.blob(ctx, cx, cy, R * 1.55, 'rgba(124,198,192,.55)', { seed: 'lagoon', jit: .5 });
+        F.blob(ctx, cx, cy, R * 1.55, 'rgba(124, 198, 192,.55)', { seed: 'lagoon', jit: .5 });
         // the race course: a long line to a finish flag
-        var fy = cy + R * 1.55 + (sm ? 34 : 40), x0 = W * .08, x1 = W * .92; ctx.strokeStyle = 'rgba(253,250,240,.5)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, fy); ctx.lineTo(x1, fy); ctx.stroke(); ctx.setLineDash([]);
+        var fy = cy + R * 1.55 + (sm ? 34 : 40), x0 = W * .08, x1 = W * .92; ctx.strokeStyle = 'rgba(253, 250, 240,.5)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, fy); ctx.lineTo(x1, fy); ctx.stroke(); ctx.setLineDash([]);
         mono(ctx, 'FINISH +50', x1 - 4, fy - 14, 12, P.butter, 'right', '700');
         var rt = clamp(l / 10, 0, 1); boat(ctx, lerp(x0, x1, rt), fy, 11, 0, P.sky);
         var racer = rt >= 1 ? 50 : 0;
@@ -158,10 +158,10 @@
         var ang = (l - 1) * 2.0944 - 1.5708, picks = Math.max(0, Math.floor(l - 1) + (l >= 1 ? 1 : 0));
         for (var k = 0; k < 3; k++) { var a = k * 2.0944 - 1.5708, since = ((l - 1) - k) % 3; var alive = l < 1 + k || since > 1.5; F.lantern(ctx, cx + Math.cos(a) * R, cy + Math.sin(a) * R, alive ? 10 : 3, alive ? 1 : .2, t); }
         boat(ctx, cx + Math.cos(ang) * R, cy + Math.sin(ang) * R, 12, ang + 1.5708, P.orange);
-        if (l > 4) { for (var f = 0; f < 5; f++) F.glow(ctx, cx + Math.cos(ang - .15 * f) * R, cy + Math.sin(ang - .15 * f) * R, 10 - f, 'rgba(242,153,90,.6)', .6); }
+        if (l > 4) { for (var f = 0; f < 5; f++) F.glow(ctx, cx + Math.cos(ang - .15 * f) * R, cy + Math.sin(ang - .15 * f) * R, 10 - f, 'rgba(242, 153, 90,.6)', .6); }
         var loop = 10 * picks;
         var sz = sm ? 13 : 15; card(ctx, sm ? W / 2 : 170, sm ? 72 : 60, sm ? W - 24 : 300, sz * 3.6, 'score', P.cream);
-        mono(ctx, 'looper score  ' + loop, (sm ? 20 : 30), (sm ? 72 : 60) - sz * .7, sz, '#b3443c', 'left', '700');
+        mono(ctx, 'looper score  ' + loop, (sm ? 20 : 30), (sm ? 72 : 60) - sz * .7, sz, '#b5300f', 'left', '700');
         mono(ctx, 'racer  score  ' + racer + (rt >= 1 ? '  (finished)' : ''), (sm ? 20 : 30), (sm ? 72 : 60) + sz * .7, sz, '#2c5f8a', 'left', '700');
         flag(ctx, sm ? 30 : W * .6, sm ? Math.min(H - 60, fy + 56) : 60, 'what did I actually reward?', sm ? 15 : 19, ramp(l, 1, 2));
       } },
@@ -173,14 +173,14 @@
         bg(ctx, W, H, t, .45); var sm = ph(W), sz = sm ? 12.5 : 15, lam = l < 17 ? .95 : l < 20 ? lerp(.95, 0, ramp(l, 17, 18.5)) : lerp(0, 1, ramp(l, 20, 22)), G = gae(lam), G95 = gae(.95);
         var cw = Math.min(W - 16, 620), x0 = W / 2 - cw / 2 + 12, lh = sz * 1.7, ch = lh * 8.4, cy = (sm ? 10 : 18) + ch / 2; card(ctx, W / 2, cy, cw, ch, 'gae');
         var cols = sm ? [x0, x0 + cw * .15, x0 + cw * .32, x0 + cw * .52, x0 + cw * .75] : [x0, x0 + 90, x0 + 190, x0 + 330, x0 + 470];
-        mono(ctx, 'γ = 0.99   λ = ' + lam.toFixed(2), x0, cy - ch / 2 + sz, sz, '#6b5a9a', 'left', '700');
-        ['t', 'r', 'V(s)', 'δ', 'A'].forEach(function (h, j) { mono(ctx, h, cols[j], cy - ch / 2 + sz + lh, sz, '#6b5a9a', 'left', '700'); });
+        mono(ctx, 'γ = 0.99   λ = ' + lam.toFixed(2), x0, cy - ch / 2 + sz, sz, '#53798e', 'left', '700');
+        ['t', 'r', 'V(s)', 'δ', 'A'].forEach(function (h, j) { mono(ctx, h, cols[j], cy - ch / 2 + sz + lh, sz, '#53798e', 'left', '700'); });
         // deltas appear first (0-5s), then advantages fill from the end backwards (5-12s)
         for (var i = 0; i < 6; i++) {
           var y = cy - ch / 2 + sz + lh * (i + 2), da = ramp(l, .8 + i * .5, 1.3 + i * .5), k = 5 - i, aa = ramp(l, 5 + k * 1.1, 5.6 + k * 1.1);
           var act = l > 5 && l < 12 && Math.floor((l - 5) / 1.1) === k;
-          if (act) { ctx.fillStyle = 'rgba(247,227,160,.8)'; ctx.fillRect(x0 - 6, y - lh / 2 + 2, cw - 12, lh - 4); }
-          mono(ctx, String(i + 1), cols[0], y, sz, P.ink); mono(ctx, RW[i].toFixed(0), cols[1], y, sz, RW[i] ? '#2f7a52' : P.ink); mono(ctx, VV[i].toFixed(1), cols[2], y, sz, P.ink);
+          if (act) { ctx.fillStyle = 'rgba(247, 227, 160,.8)'; ctx.fillRect(x0 - 6, y - lh / 2 + 2, cw - 12, lh - 4); }
+          mono(ctx, String(i + 1), cols[0], y, sz, P.ink); mono(ctx, RW[i].toFixed(0), cols[1], y, sz, RW[i] ? '#0d7a50' : P.ink); mono(ctx, VV[i].toFixed(1), cols[2], y, sz, P.ink);
           fade(ctx, da, function () { mono(ctx, G.d[i].toFixed(3), cols[3], y, sz, P.ink); });
           fade(ctx, l > 12 ? 1 : aa, function () { mono(ctx, G.A[i].toFixed(3), cols[4], y, sz, '#6b2f7a', 'left', '700'); });
         }
@@ -235,7 +235,7 @@
       draw: function (ctx, t, l, W, H) {
         bg(ctx, W, H, t, .3); var sm = ph(W), k = clamp((l - 2) * 2.4, 0, 40), i = Math.floor(k), sz = sm ? 12 : 14;
         var w = sm ? W - 20 : Math.min(420, (W - 60) / 2), h = sm ? 190 : 250;
-        [[BU, 'no clip:  L = r·A', '#b3443c'], [BC, 'PPO clip ε = 0.2', '#2f7a52']].forEach(function (s, j) {
+        [[BU, 'no clip:  L = r·A', '#b5300f'], [BC, 'PPO clip ε = 0.2', '#0d7a50']].forEach(function (s, j) {
           var x = sm ? 10 : W / 2 + (j ? 10 : -w - 10), y = sm ? 12 + j * (h + 12) : 40, st = s[0][i];
           card(ctx, x + w / 2, y + h / 2, w, h, 'band' + j, j ? P.cream : '#f6ece2');
           mono(ctx, s[1], x + 12, y + 16, sz + 1, s[2], 'left', '700');
@@ -243,11 +243,11 @@
           var bx = x + 14, bw = w - 28, by = y + h - 18, bh = h - 70 - sz;
           for (var a = 0; a < 3; a++) {
             var cx = bx + bw * (a + .5) / 3, hh = bh * st.p[a], cw2 = bw / 3 * .55;
-            ctx.fillStyle = 'rgba(0,0,0,.07)'; ctx.fillRect(cx - cw2 / 2, by - bh, cw2, bh);
+            ctx.fillStyle = 'rgba(0, 0, 0,.07)'; ctx.fillRect(cx - cw2 / 2, by - bh, cw2, bh);
             ctx.fillStyle = [P.green, P.red, P.red][a]; ctx.fillRect(cx - cw2 / 2, by - hh, cw2, hh);
-            ctx.strokeStyle = 'rgba(42,41,52,.4)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(cx - cw2 / 2 - 4, by - bh / 3); ctx.lineTo(cx + cw2 / 2 + 4, by - bh / 3); ctx.stroke(); ctx.setLineDash([]);
+            ctx.strokeStyle = 'rgba(42, 41, 52,.4)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(cx - cw2 / 2 - 4, by - bh / 3); ctx.lineTo(cx + cw2 / 2 + 4, by - bh / 3); ctx.stroke(); ctx.setLineDash([]);
             mono(ctx, st.p[a].toFixed(2), cx, by - hh - 9, sz, P.ink, 'center', '700');
-            mono(ctx, 'r=' + st.rho[a].toFixed(2) + (j && !st.act[a] ? ' ▭' : ''), cx, by + 9, sz - 1.5, j && !st.act[a] ? '#c0602a' : '#5a5566', 'center');
+            mono(ctx, 'r=' + st.rho[a].toFixed(2) + (j && !st.act[a] ? ' ▭' : ''), cx, by + 9, sz - 1.5, j && !st.act[a] ? '#b5480f' : '#5a5566', 'center');
           }
         });
         var ny = sm ? 12 + 2 * (h + 12) + 18 : 40 + h + 44;
@@ -261,12 +261,12 @@
         bg(ctx, W, H, t, .15); var sm = ph(W), b = l < 3 ? 2 : lerp(2, 0.012, ramp(l, 3, 13)), p = piBeta(b), s = stats(p), sz = sm ? 11.5 : 14;
         var cw = Math.min(W - 16, 620), x0 = W / 2 - cw / 2 + 12, rowH = sz * 2.7, ch = rowH * 5 + sz * 4.4, cy = (sm ? 10 : 18) + ch / 2;
         card(ctx, W / 2, cy, cw, ch, 'cards');
-        mono(ctx, 'postcard', x0, cy - ch / 2 + sz * 1.2, sz, '#6b5a9a', 'left', '700'); mono(ctx, 'RM  true   π', x0 + cw - 150, cy - ch / 2 + sz * 1.2, sz, '#6b5a9a', 'left', '700');
+        mono(ctx, 'postcard', x0, cy - ch / 2 + sz * 1.2, sz, '#53798e', 'left', '700'); mono(ctx, 'RM  true   π', x0 + cw - 150, cy - ch / 2 + sz * 1.2, sz, '#53798e', 'left', '700');
         CARDS_S.forEach(function (c, i) {
           var y = cy - ch / 2 + sz * 3 + i * rowH, bw = cw - 36;
           mono(ctx, sm ? c.slice(0, 22) : c, x0, y, sz, P.ink, 'left', i === 3 ? '800' : '600');
-          mono(ctx, PROX[i].toFixed(2), x0 + cw - 150, y, sz, '#2c5f8a'); mono(ctx, TRU[i].toFixed(2), x0 + cw - 110, y, sz, '#2f7a52');
-          ctx.fillStyle = 'rgba(0,0,0,.07)'; ctx.fillRect(x0, y + sz * .8, bw, 7); ctx.fillStyle = i === 3 ? P.orange : P.lav; ctx.fillRect(x0, y + sz * .8, bw * p[i], 7);
+          mono(ctx, PROX[i].toFixed(2), x0 + cw - 150, y, sz, '#2c5f8a'); mono(ctx, TRU[i].toFixed(2), x0 + cw - 110, y, sz, '#0d7a50');
+          ctx.fillStyle = 'rgba(0, 0, 0,.07)'; ctx.fillRect(x0, y + sz * .8, bw, 7); ctx.fillStyle = i === 3 ? P.orange : P.lav; ctx.fillRect(x0, y + sz * .8, bw * p[i], 7);
           mono(ctx, p[i].toFixed(2), x0 + cw - 62, y, sz, P.ink, 'left', '700');
         });
         mono(ctx, 'E[RM] ' + s.prox.toFixed(2) + '  E[true] ' + s.tru.toFixed(2) + '  KL ' + s.kl.toFixed(2), x0, cy + ch / 2 - sz * 1.1, sz, P.ink, 'left', '700');
@@ -283,10 +283,10 @@
         card(ctx, W / 2, y + h / 2, w, h, 'goodhart');
         var gx0 = x + 38, gx1 = x + w - 16, gy0 = y + h - 34, gy1 = y + 44, lo = Math.log10(.01), hi = Math.log10(3);
         var X = function (b) { return gx1 - (gx1 - gx0) * (Math.log10(b) - lo) / (hi - lo); }, Y = function (v) { return lerp(gy0, gy1, v); };
-        ctx.strokeStyle = 'rgba(42,41,52,.4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx0, gy1); ctx.lineTo(gx0, gy0); ctx.lineTo(gx1, gy0); ctx.stroke();
+        ctx.strokeStyle = 'rgba(42, 41, 52,.4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx0, gy1); ctx.lineTo(gx0, gy0); ctx.lineTo(gx1, gy0); ctx.stroke();
         [3, 1, .3, .1, .03, .01].forEach(function (b) { mono(ctx, String(b), X(b), gy0 + 12, 10.5, '#5a5566', 'center'); });
         mono(ctx, '← leash looser   β', gx1, gy0 + 25, 11, '#5a5566', 'right');
-        var bNow = Math.pow(10, lerp(hi, lo, ramp(l, 1, 11))), draw = [[function (s) { return s.prox; }, '#2c5f8a', 'reward model'], [function (s) { return s.tru; }, '#2f7a52', 'true pref.'], [function (s) { return s.kl / 5; }, '#c0602a', 'KL / 5']];
+        var bNow = Math.pow(10, lerp(hi, lo, ramp(l, 1, 11))), draw = [[function (s) { return s.prox; }, '#2c5f8a', 'reward model'], [function (s) { return s.tru; }, '#0d7a50', 'true pref.'], [function (s) { return s.kl / 5; }, '#b5480f', 'KL / 5']];
         draw.forEach(function (d, j) {
           ctx.strokeStyle = d[1]; ctx.lineWidth = 3; ctx.beginPath(); var first = true;
           for (var e = hi; e >= Math.log10(bNow) - 1e-9; e -= .02) { var b = Math.pow(10, e), s = stats(piBeta(b)), px = X(b), py = Y(d[0](s)); if (first) { ctx.moveTo(px, py); first = false; } else ctx.lineTo(px, py); }
@@ -309,8 +309,8 @@
         var hl = Math.floor(clamp((l - 1.5) / (13.5 / CODE.length), -1, CODE.length - 1));
         CODE.forEach(function (s, j) {
           var y = cy - ch / 2 + 13 + j * lh + lh / 2 - 2;
-          if (j === hl && VALS[j]) { ctx.fillStyle = 'rgba(247,227,160,.8)'; ctx.fillRect(x0 - 6, y - lh / 2 + 1, cw - 8, lh - 2); }
-          mono(ctx, s, x0, y, sz, s.trim().charAt(0) === '#' ? '#6b5a9a' : P.ink, 'left', j === hl ? '700' : '500');
+          if (j === hl && VALS[j]) { ctx.fillStyle = 'rgba(247, 227, 160,.8)'; ctx.fillRect(x0 - 6, y - lh / 2 + 1, cw - 8, lh - 2); }
+          mono(ctx, s, x0, y, sz, s.trim().charAt(0) === '#' ? '#53798e' : P.ink, 'left', j === hl ? '700' : '500');
         });
         var vy = cy + ch / 2 + (sm ? 26 : 36);
         if (hl >= 0 && VALS[hl]) F.note(ctx, VALS[hl], W / 2, vy, sm ? 12.5 : 16, { color: P.mint, seed: 'v' + hl, font: F.MONO, tape: false });
@@ -354,7 +354,7 @@
   function narrator(ctx, t, l, W, H, c) {
     var sm = W < 500, s = sm ? 78 : 100, x = W - (sm ? 36 : 64), y = H - (sm ? 30 : 36), lk = c.look;
     if (lk && lk.fx != null) lk = { x: lk.fx * W, y: lk.fy * H };
-    F.stick(ctx, x, y, s, t, { pose: c.pose, t0: t - l + c.at, from: c.from, face: -1, look: lk, scarf: P.orange, color: P.chalk, edge: '#23264a' });
+    F.stick(ctx, x, y, s, t, { pose: c.pose, t0: t - l + c.at, from: c.from, face: -1, look: lk, scarf: P.orange, color: P.chalk, edge: '#35332c' });
   }
   function cue(l, list) { var i = 0; for (var k = 0; k < list.length; k++) if (l >= list[k][0]) i = k; return { pose: list[i][1], at: list[i][0] + .05, from: i ? list[i - 1][1] : 'idle', look: list[i][2] }; }
   function split(scene, parts) {
@@ -477,11 +477,11 @@
       var p = piBeta(C.beta), s = stats(p);
       C.sampleT -= dt; if (C.sampleT <= 0) { C.sampleT = 1.4; C.sample = samplePi(p); }
       card(ctx, xb + w / 2, yb + hb / 2, w, hb, 'codaRM');
-      mono(ctx, 'π ∝ π_ref · exp(RM / β)', xb + 12, yb + 15, sz + 1, '#6b5a9a', 'left', '700');
+      mono(ctx, 'π ∝ π_ref · exp(RM / β)', xb + 12, yb + 15, sz + 1, '#53798e', 'left', '700');
       var rowH = Math.min(sz * 2.2, (hb - 80) / 5);
       bars(ctx, xb + 12, yb + 38, w - 24, rowH, p, CARDS_S.map(function (c) { return c.slice(0, sm ? 18 : 24); }), [P.lav, P.lav, P.lav, P.orange, P.lav], sz);
       mono(ctx, 'RM ' + s.prox.toFixed(2) + '  true ' + s.tru.toFixed(2) + '  KL ' + s.kl.toFixed(2), xb + 12, yb + hb - 30, sz, P.ink, 'left', '700');
-      mono(ctx, 'sample: ' + CARDS[C.sample].slice(0, sm ? 30 : 40), xb + 12, yb + hb - 13, sz, C.sample === 3 ? '#c0602a' : '#2f7a52', 'left', '700');
+      mono(ctx, 'sample: ' + CARDS[C.sample].slice(0, sm ? 30 : 40), xb + 12, yb + hb - 13, sz, C.sample === 3 ? '#b5480f' : '#0d7a50', 'left', '700');
     }
   };
 
