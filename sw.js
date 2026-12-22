@@ -23,8 +23,8 @@
  */
 'use strict';
 
-const VERSION = '97e3efe5de38';
-const VENDOR = '566e7ceb3c';                    // changes when anything under vendor/ or objects/vendor/ does
+const VERSION = '1d504a80e6ad';
+const VENDOR = 'e9c37c6ce7';                    // changes when anything under vendor/ or objects/vendor/ does
 const CORE = [
  "index.html",
  "library.html",
@@ -40,6 +40,7 @@ const CORE = [
  "app/build.js",
  "app/find.js",
  "app/idea.js",
+ "app/keepsake.js",
  "app/library.js",
  "app/main.js",
  "app/path.js",
