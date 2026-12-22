@@ -2,6 +2,7 @@
    Guess (before being told), Story (scenes at your pace), Play (turn the real knobs), Check, Keep.
    The picture is always on the left (on top on a phone), the words always on the right. */
 import { el, $, clear, icon, phone, reduced, strip, toast, esc, md } from './ui.js';
+import { WHY } from './purpose.js';
 import { LESSONS, load as loadLesson } from './lessons/index.js';
 import { spec as loadSpec, guess as loadGuess, questions, ask } from './ask.js';
 
@@ -15,7 +16,7 @@ export async function mount(view, ctx_) {
   /* Ideas that have been rebuilt open as a lesson you do (app/lesson.js); their story is still here at #idea/<id>/film. */
   if (LESSONS[id] && film !== 'film') { try { const [mod, m] = await Promise.all([loadLesson(id), import('./lesson.js')]); return m.mount(view, { ...ctx_, mod }); } catch (e) { console.error(e); } }
   const x = st.idea(id), act = L.acts[L.weeks[x.w].act], F = window.IFilm; let gone = false;
-  view.append(el('div.player.loading', el('p', x.title)));
+  view.append(el('div.player.loading', el('p', x.label)));
   let sp, gs; try { [sp, gs] = await Promise.all([loadSpec(id), loadGuess(id)]); } catch (e) {
     clear(view).append(el('div.card.solo', el('h1', x.label), el('p', x.plain), el('p.quiet', 'The film for this one is not on this device yet. Connect once and it stays.'), el('a.fu-btn', { href: '#path' }, 'Back to the path'))); return { id, title: x.label };
   }
@@ -35,7 +36,7 @@ export async function mount(view, ctx_) {
   const cv = el('canvas', { role: 'img' }), stage = el('div.stage', cv), words = el('div.words'), foot = el('div.foot');
   const rail = el('ol.rail'), tools = el('div.tools');
   const root = el('article.player', { 'data-act': act.id },
-    el('header.ptop', el('a.up', { href: '#path/w' + x.w, title: 'Back to week ' + x.w }, icon('left'), el('span', `Week ${x.w}`)), el('div.ttl', el('b', x.title), el('span', x.label)), rail, tools),
+    el('header.ptop', el('a.up', { href: '#path/w' + x.w, title: 'Back to week ' + x.w }, icon('left'), el('span', `Week ${x.w}`)), el('div.ttl', el('b', x.label), el('span', x.title)), rail, tools),
     stage, el('section.side2', words, foot));
   clear(view).append(root);
   const ctx = cv.getContext('2d'); let W = 1, H = 1, dpr = 1;
@@ -98,8 +99,9 @@ export async function mount(view, ctx_) {
     show(scenes[0]); const why = el('div.why', { 'aria-live': 'polite' });
     const order = gs.options.map((o, i) => [o, i]).sort(() => Math.random() - .5);
     if (x.br) words.append(el('p.bridge', x.br));
-    words.append(el('p.kick', 'your guess first'), el('h2', { html: md(gs.q) }), el('div.opts', order.map(([o, i], n) => el('button.opt', { 'aria-pressed': String(myGuess === i), onclick: (e) => { myGuess = i; hold(); $('.opts', words).querySelectorAll('.opt').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); clear(why).append(el('p', 'Held on to. The story will show you.')); audio.blip(660); footer('See what happens', next); $('[data-next]', foot).focus({ preventScroll: true }); } }, el('kbd', 'ABCDEF'[n]), el('span', { html: md(o.t) })))), why);
+    words.append(el('p.kick', 'your guess first'), el('h2', { html: md(gs.q) }), el('div.opts', order.map(([o, i], n) => el('button.opt', { 'aria-pressed': String(myGuess === i), onclick: (e) => { myGuess = i; hold(); $('.opts', words).querySelectorAll('.opt').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); clear(why).append(el('p', 'Noted. The story will show you.')); audio.blip(660); footer('See what happens', next); $('[data-next]', foot).focus({ preventScroll: true }); } }, el('kbd', 'ABCDEF'[n]), el('span', { html: md(o.t) })))), why);
     if (x.need in NEED) words.append(el('p.quiet', NEED[x.need]));
+    words.append(el('p.whyai', el('b', 'Why it matters for safety'), WHY[x.w]));
     keyer = (e) => { const b = $('.opts', words).children['abcdef'.indexOf(e.key.toLowerCase())]; if (b) b.click(); };
     footer(myGuess == null ? null : 'See what happens', next, { right: el('button.fu-btn.fu-btn--ghost.next', { onclick: next, 'data-next': '' }, 'No idea, just show me') });
   }
@@ -145,7 +147,7 @@ export async function mount(view, ctx_) {
     show(mapping, 30); const h = sp.hamming || {};
     const line = (k, v) => v ? el('div', el('dt', k), el('dd', { html: esc(v) })) : '';
     words.append(el('p.kick', 'the part to keep'), el('h2', x.label), el('dl.www', line('What', h.what || x.plain), line('When', h.when), line('Why', h.why)));
-    const own = el('textarea.fu-input', { rows: 2, placeholder: 'How would you say it to a friend? (only if you feel like it)', 'aria-label': 'In your own words' }); own.value = notes.own; own.oninput = () => { notes.own = own.value; hold(); };
+    const own = el('textarea.fu-input', { rows: 2, placeholder: 'Your own words, if you like. Recall will show them back to you.', 'aria-label': 'In your own words' }); own.value = notes.own; own.oninput = () => { notes.own = own.value; hold(); };
     words.append(own);
     if ((sp.where_else || []).length) words.append(el('details', el('summary', 'The same trick somewhere else'), el('ul', sp.where_else.map((w) => el('li', { html: esc(w) })))));
     const doors = [];
@@ -162,8 +164,8 @@ export async function mount(view, ctx_) {
     const lean = chips(x.pre), opens = chips(x.next); if (lean.length || opens.length) words.append(el('div.links2', lean.length ? el('div', el('h3', 'Leans on'), lean) : '', opens.length ? el('div', el('h3', 'Opens up'), opens) : ''));
     if (sp.credit) words.append(el('p.fine', sp.credit));
     const lit = (shaky) => { const v = own.value.trim(), was = st.isDone(id), r = st.light(id, { shaky, own: v || undefined }); if (!was || r.arrived) st.session.set('tara.lit', id); audio.blip(1175); if (r.arrived) st.session.set('tara.arrived', id); go('#path'); };
-    footer(null, null, { mid: el('button.fu-btn.fu-btn--ghost.maybe', { onclick: () => lit(true) }, 'Come back to this'), right: el('button.fu-btn.fu-btn--big.next', { onclick: () => lit(false), 'data-next': '' }, st.isDone(id) ? 'Still clear' : 'Light the lamp') });
-    if (!clean) words.append(el('p.quiet', '\u201cCome back to this\u201d lights the lamp too, and brings it back tomorrow.'));
+    footer(null, null, { mid: el('button.fu-btn.fu-btn--ghost.maybe', { onclick: () => lit(true) }, 'Come back to this'), right: el('button.fu-btn.fu-btn--big.next', { onclick: () => lit(false), 'data-next': '' }, st.isDone(id) ? 'Still clear' : 'I\u2019ve got this') });
+    if (!clean) words.append(el('p.quiet', '\u201cCome back to this\u201d marks it done too, and brings it back tomorrow.'));
   }
 
   /* ------------------------------------------------ words you can tap, pages you can open */

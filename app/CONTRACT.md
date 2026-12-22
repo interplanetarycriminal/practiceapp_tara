@@ -15,7 +15,7 @@ Every URL is relative (served from `/practiceapp_tara/` on GitHub Pages and from
 
 | Place | Route | What |
 | --- | --- | --- |
-| Path (home) | `#path`, `#path/w4` | the night city: 15 weeks, 215 lamps, one lit path; a side panel for the week |
+| Path (home) | `#path`, `#path/w4` | a map of the Earth at night: 15 weeks, 215 ideas, one path; a side panel for the week |
 | (idea) | `#idea/<id>` | a lesson you do where one is written (`docs/LESSON-SPEC.md`), else the idea player: guess, story, play, check, keep |
 | (story) | `#idea/<id>/film` | the story of an idea that also has a lesson |
 | (route) | `#to/<id>` | shortest prerequisite route to any idea |
@@ -32,13 +32,9 @@ next[],near[],side?,build?,lab?,case?`). `side:1` = in ARENA, not on TARA's path
 `need`: core | exercise | library (a career-long library call; fine to skim) | contested.
 
 ## Look
-Tokens and fonts from `src/brand/tokens.css` / `fonts.css` (fumbleupon v1.0; read `src/brand/BRAND.md`). Linked by
-index.html, so just use the variables: `--ink --card --paper --gold --accent --signal --ch-*`, `--font-ui` (Nunito),
-`--font-voice` (Cormorant italic, small asides), `--font-label` (Big Shoulders Stencil, short labels), `--font-mono`.
-3px ink lines and hard shadows on the layer above; one periwinkle big button per screen. The *stage* (city, films) is
-the night-paper palette of the films: night `#1c2140`, `#2b3163`, dusk, cream `#f7f0e1`, butter lamp `#f7e3a0`, mint
-`#b9e3cc`, peach, sky, pink (see `P` in `intuition/engine.js`). Chapter hue per act comes from `--ch-*`; on the night
-stage use the act colours: found `#f2c46d`, interp `#7fb2f0`, rl `#7fd6a2`, evals `#f29a86`, align `#b79af0`, project `#79d3cb`.
+`src/brand/BRAND.md`, one page. index.html links the tokens, so use the variables: `--ink --card --paper --gold --accent
+--signal --ch-*`, `--font-ui`, `--font-mono`. Pictures sit on blueprint blue, words on pale paper, and orange marks the one
+thing to do. The stories take their palette from `P` in `intuition/engine.js`.
 
 ## Quality bar
 - 390x844 and 1360x850 both first class. No horizontal scroll, nothing covering content, tap targets >= 44px.

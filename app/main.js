@@ -20,7 +20,7 @@ function paintBar() {
   const t = st.tier(), n = st.due().length;
   const link = ([id, name, href]) => el('a.place', { href, 'aria-current': place === id ? 'page' : null, 'data-p': id }, icon(id), el('span', name), id === 'recall' && n ? el('b.count', { 'aria-label': `${n} waiting` }, String(n)) : null);
   clear(bar).append(
-    el('a.brand', { href: '#path', 'aria-label': 'TARA, back to the path' }, el('span.mark', { html: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M33 14c13 1 22 18 22 31 0 9-10 12-23 12S9 54 9 45c0-15 11-32 24-31z" fill="#9B8CFF" stroke="#141A24" stroke-width="4"/><circle cx="25" cy="36" r="6" fill="#fff" stroke="#141A24" stroke-width="2.5"/><circle cx="41" cy="36" r="6" fill="#fff" stroke="#141A24" stroke-width="2.5"/><circle cx="26" cy="37" r="2.4" fill="#141A24"/><circle cx="42" cy="37" r="2.4" fill="#141A24"/></svg>' }), el('b', 'TARA')),
+    el('a.brand', { href: '#path', 'aria-label': 'TARA, back to the path' }, el('span.mark', { html: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-width="5"/><path d="M32 32V12a20 20 0 0 1 20 20ZM32 32v20a20 20 0 0 1-20-20Z" fill="#ff6a1f"/></svg>' }), el('b', 'TARA')),
     el('div.places', PLACES.map(link)),
     el('button.find', { onclick: openFind, 'aria-label': 'Find anything' }, icon('search'), el('span', 'Find any idea'), el('kbd', '/')),
     el('div.depth', { role: 'group', 'aria-label': 'How deep the words go' }, [1, 2, 3].map((i) => el('button', { 'aria-pressed': String(t === i), title: `${DEPTH[i]} (key ${i})`, 'data-k': 't' + i, onclick: () => st.setTier(i) }, el('b', String(i)), el('span', DEPTH[i])))),
@@ -35,7 +35,7 @@ function paintLine() {
   const at = here ? here.w : w, cc = here ? st.weekCount(at) : c;
   clear(lineEl).append(
     el('ol', L.weeks.map((k) => { const n = st.weekCount(k.n); return el('li', { style: { '--n': Math.max(5, n.total), '--f': n.total ? n.done / n.total : 0 }, 'data-act': L.acts[k.act].id }, el('a', { href: '#path/w' + k.n, 'aria-current': k.n === at ? 'step' : null, title: `Week ${k.n}: ${k.name}. ${n.done} of ${n.total} lit`, 'aria-label': `Week ${k.n}, ${k.name}, ${n.done} of ${n.total} lit` }, el('i'), el('b', String(k.n)), k.n === at ? el('span', k.name) : null)); })),
-    el('p', here ? [el('b', s.route ? `Route to ${st.idea(s.route.to).label}:` : `Week ${at}:`), s.route ? ` ${s.route.ids.filter((x) => !st.isDone(x)).length} to go` : ` ${cc.done} of ${cc.total} lit`,
+    el('p', here ? [el('b', s.route ? `Route to ${st.idea(s.route.to).label}:` : `Week ${at}:`), s.route ? ` ${s.route.ids.filter((x) => !st.isDone(x)).length} to go` : ` ${cc.done} of ${cc.total} done`,
       place !== 'idea' && cur ? el('a', { href: '#idea/' + cur.id }, 'next: ', cur.label) : null] : null));
 }
 st.onChange(() => { paintBar(); paintLine(); });
@@ -86,4 +86,4 @@ register({ onUpdate(apply) { toast('A newer version is ready.', 'Switch to it', 
 
 (window.requestIdleCallback || setTimeout)(() => import('./find.js').catch(() => {}));
 paintBar(); await route(); document.body.classList.add('ready');
-if (st.state().brought) { toast(`Welcome back. ${st.state().brought} ideas you had already marked are lit.`); st.state().brought = 0; st.save(); }
+if (st.state().brought) { toast(`Welcome back. ${st.state().brought} ideas you had already marked are kept.`); st.state().brought = 0; st.save(); }

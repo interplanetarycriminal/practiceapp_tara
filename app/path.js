@@ -1,8 +1,8 @@
-/* app/path.js: home. The paper city, and one panel that always answers "what now?" */
+/* app/path.js: home. The map, and one panel that always answers "what now?" */
 import { el, add, $, clear, icon, phone, reduced, minutes } from './ui.js';
-import { keepsakes, card, shelf } from './keepsake.js';
+import { WHY } from './purpose.js';
 
-let world = null, making = null, wide = null;          // the city is built once and kept
+let world = null, making = null, wide = null;          // the map is built once and kept
 const host = $('#city');
 
 export async function city({ L, st, go }) {
@@ -27,8 +27,7 @@ export async function mount(view, ctx) {
   const put = (...kids) => add(body, kids);
   side.append(grip, body); view.append(side); host.classList.add('on');
 
-  /* A lamp was just lit in the player: watch it come on, and the light run to the next one. */
-  let keeps = [];
+  /* An idea was just finished: show it on the map, and the way on to the next one. */
   let lit = st.session.get('tara.lit'); st.session.drop('tara.lit');
   const arrived = st.session.get('tara.arrived'); st.session.drop('tara.arrived');
 
@@ -55,7 +54,7 @@ export async function mount(view, ctx) {
   const big = (label, sub, href, key) => el('a.fu-btn.fu-btn--big.go', { href, 'data-go': key ? '' : null }, el('span', label), sub ? el('small', sub) : null);
   const row = (x) => {
     const on = st.isDone(x.id), cur = (st.next() || {}).id === x.id;
-    return el('a.idea' + (on ? '.on' : '') + (cur ? '.cur' : '') + (st.inLane(x) || x.side ? '' : '.extra'), { href: '#idea/' + x.id }, el('i.lamp', { 'aria-label': on ? 'lit' : cur ? 'you are here' : 'not lit yet' }),
+    return el('a.idea' + (on ? '.on' : '') + (cur ? '.cur' : '') + (st.inLane(x) || x.side ? '' : '.extra'), { href: '#idea/' + x.id }, el('i.lamp', { 'aria-label': on ? 'done' : cur ? 'you are here' : 'not done yet' }),
       el('span', el('b', x.label), el('small', x.title)), x.need === 'library' ? el('em', { title: 'Something you will always call from a library. Know what it does and move on.' }, 'skim') : x.need === 'contested' ? el('em', 'open question') : null, el('time', x.min + ' min'));
   };
   const groups = (list) => { const g = []; for (const x of list) { const k = x.sec + x.grp; if (!g.length || g[g.length - 1].k !== k) g.push({ k, sec: x.sec, name: x.grp, xs: [] }); g[g.length - 1].xs.push(x); } return g; };
@@ -65,32 +64,30 @@ export async function mount(view, ctx) {
     return el('div.pick2', { role: 'group', 'aria-label': 'How much of the path' }, b('core', 'Fast lane', core), b('all', 'Whole path', all));
   };
 
-  const keep = (n) => { const k = keeps.find((x) => x.week === n), c = st.weekCount(n); return k && c.total ? card(k, c) : null; };
-
   /* ------------------------------------------------ home */
   function homePanel() {
     const n = st.next(), s = st.state(), due = st.due().length;
     if (!st.started()) {
-      put(el('p.kick', 'one machine, one path'), el('h1', 'Learn how AI thinks, and how to catch it when it goes wrong.'),
-        el('p.lede', 'Every lamp is one idea, about three minutes. Guess, watch, poke it, keep it. Light them in order and the city makes sense.'),
-        big('Light the first lamp', `${n.title}, ${n.min} min`, '#idea/' + n.id, true),
+      put(el('p.kick', 'technical AI safety, one idea at a time'), el('h1', 'Learn how AI thinks, and how to catch it when it goes wrong.'),
+        el('p.lede', 'AI is starting to run things people rely on. Keeping it safe takes people who can open a model up, test it and stop it. This path gets you there, about three minutes at a time.'),
+        big('Start with the first idea', `${n.label}, ${n.min} min`, '#idea/' + n.id, true),
         el('div.doors', el('button.door', { onclick: () => import('./find.js').then((m) => m.find({ go })) }, icon('search'), el('span', el('b', 'Take me to an idea'), el('small', 'Name anything. Get the shortest way there.'))),
           el('details.door2', el('summary', icon('city'), el('span', el('b', 'I am already on a TARA week'), el('small', 'Pick it, and start from there.'))), el('div.weeks15', L.weeks.map((w) => el('button', { title: w.name, onclick: () => { mute = true; st.goWeek(w.n); mute = false; go('#path/w' + w.n); } }, String(w.n)))))),
         acts(true), el('p.fine', 'Free, no account. Your progress stays on this device.'));
       return;
     }
     const at = s.at && s.at.step && !st.isDone(s.at.id) ? s.at.id : null, total = st.lane().length, on = st.lane().filter((x) => st.isDone(x.id)).length;
-    if (s.route) { const to = st.idea(s.route.to), left = s.route.ids.filter((x) => !st.isDone(x)).length; put(el('p.kick', `route to ${to.label}`), el('p.note', left === 1 ? 'This is the one you asked for.' : `${left} lamps to go. `, el('button.link', { onclick: () => st.setRoute(null) }, 'Leave the route'))); }
-    if (lit && st.idea(lit)) put(el('p.lit', icon('check'), el('span', el('b', st.idea(lit).label), arrived ? ' is lit. That is where you were heading.' : ' is lit.')));
-    const won = lit && st.idea(lit) && !st.idea(lit).side ? st.idea(lit).w : -1; if (won >= 0 && st.weekCount(won).left === 0 && keeps.length) put(el('p.kick', `every lamp of week ${won} is lit`), keep(won));
+    if (s.route) { const to = st.idea(s.route.to), left = s.route.ids.filter((x) => !st.isDone(x)).length; put(el('p.kick', `route to ${to.label}`), el('p.note', left === 1 ? 'This is the one you asked for.' : `${left} ideas to go. `, el('button.link', { onclick: () => st.setRoute(null) }, 'Leave the route'))); }
+    if (lit && st.idea(lit)) put(el('p.lit', icon('check'), el('span', el('b', st.idea(lit).label), arrived ? ' is done. That is where you were heading.' : ' is done.')));
+    const won = lit && st.idea(lit) && !st.idea(lit).side ? st.idea(lit).w : -1; if (won >= 0 && st.weekCount(won).left === 0) put(el('p.note', el('b', `Week ${won} is complete.`)));
     const on_ = lit && !s.route && st.after(lit); if (n && on_ && on_.id !== n.id) put(el('button.link', { onclick: () => { lit = null; st.here(on_.id); } }, `Stay here instead: ${on_.label}`));
-    if (n) put(s.route ? null : el('p.kick', `next, in week ${n.w}`), el('h1', n.title), el('p.lede', el('b', n.label + '. '), n.ask || n.plain), at === n.id ? big('Carry on', st.place(n.id).where, '#idea/' + n.id, true) : big(st.isDone(n.id) ? 'Open it again' : on ? 'Go on' : 'Start', `${n.label}, ${n.min} min`, '#idea/' + n.id, true),
+    if (n) put(s.route ? null : el('p.kick', `next, in week ${n.w}`), el('h1', n.label), el('p.lede', n.ask || n.plain), at === n.id ? big('Carry on', st.place(n.id).where, '#idea/' + n.id, true) : big(st.isDone(n.id) ? 'Open it again' : on ? 'Go on' : 'Start', `${n.label}, ${n.min} min`, '#idea/' + n.id, true),
       at && at !== n.id ? el('a.door', { href: '#idea/' + at }, icon('play'), el('span', el('b', `Finish ${st.idea(at).label}`), el('small', st.place(at).where))) : null);
-    else put(el('p.kick', 'every lamp is lit'), el('h1', 'The whole city is yours.'), el('p.lede', 'Now the harbour: pick a question nobody has answered, and use the Lab to answer it.'), big('Open the Lab', 'live GPT-2, in your browser', 'lab/index.html', true));
+    else put(el('p.kick', 'every idea is done'), el('h1', 'You have the whole path.'), el('p.lede', 'Now pick a question nobody has answered, and use the Lab to answer it.'), big('Open the Lab', 'live GPT-2, in your browser', 'lab/index.html', true));
     put(el('div.doors',
-      due ? el('a.door.warm', { href: '#recall' }, icon('recall'), el('span', el('b', `${due} ${due === 1 ? 'lamp is' : 'lamps are'} flickering`), el('small', `A minute or two of Recall steadies ${due === 1 ? 'it' : 'them'}.`))) : null,
+      due ? el('a.door.warm', { href: '#recall' }, icon('recall'), el('span', el('b', `${due} ${due === 1 ? 'idea is' : 'ideas are'} due another look`), el('small', `A minute or two of Recall keeps ${due === 1 ? 'it' : 'them'}.`))) : null,
       el('button.door', { onclick: () => import('./find.js').then((m) => m.find({ go })) }, icon('search'), el('span', el('b', 'Take me to an idea'), el('small', 'The shortest way there from what you know.')))),
-      el('p.tally', el('b', String(on)), ` of ${total} lamps lit`), keeps.length ? shelf(keeps, st.weekCount) : null, acts(), laneSwitch());
+      el('p.tally', el('b', String(on)), ` of ${total} ideas done`), acts(), laneSwitch());
   }
   function acts(first) {
     return el('div.acts', L.acts.map((a) => { const cs = a.weeks.map((w) => st.weekCount(w)), d = cs.reduce((t, c) => t + c.done, 0), n = cs.reduce((t, c) => t + c.total, 0);
@@ -102,21 +99,21 @@ export async function mount(view, ctx) {
   function weekPanel(n) {
     const w = L.weeks[n], a = L.acts[w.act], mine = L.ideas.filter((x) => x.w === n), main = mine.filter((x) => !x.side), sideOnes = mine.filter((x) => x.side), c = st.weekCount(n);
     const nx = main.find((x) => st.inLane(x) && !st.isDone(x.id));
-    put(el('div.crumb', el('a', { href: '#path' }, icon('left'), 'Whole city'), el('span', n > 0 ? el('a.sq', { href: '#path/w' + (n - 1), 'aria-label': 'Week ' + (n - 1) }, icon('left')) : null, n < 14 ? el('a.sq', { href: '#path/w' + (n + 1), 'aria-label': 'Week ' + (n + 1) }, icon('right')) : null)),
-      el('p.kick', { 'data-act': a.id }, `week ${n}, ${a.name}`), el('h1', w.name), el('p.lede', w.title),
-      nx ? big(c.done ? 'Go on' : 'Start this week', `${nx.label}, ${nx.min} min`, '#idea/' + nx.id, true) : el('p.note', c.total ? 'Every lamp here is lit.' : 'Nothing here in the fast lane.'),
-      c.total ? el('p.tally', el('b', String(c.done)), ` of ${c.total} lit`, c.left ? `, ${minutes(c.left)} left` : '') : null, keep(n));
+    put(el('div.crumb', el('a', { href: '#path' }, icon('left'), 'Whole map'), el('span', n > 0 ? el('a.sq', { href: '#path/w' + (n - 1), 'aria-label': 'Week ' + (n - 1) }, icon('left')) : null, n < 14 ? el('a.sq', { href: '#path/w' + (n + 1), 'aria-label': 'Week ' + (n + 1) }, icon('right')) : null)),
+      el('p.kick', { 'data-act': a.id }, `week ${n}, ${a.name}`), el('h1', w.name), el('p.lede', WHY[n]),
+      nx ? big(c.done ? 'Go on' : 'Start this week', `${nx.label}, ${nx.min} min`, '#idea/' + nx.id, true) : el('p.note', c.total ? 'Everything here is done.' : 'Nothing here in the fast lane.'),
+      c.total ? el('p.tally', el('b', String(c.done)), ` of ${c.total} done`, c.left ? `, ${minutes(c.left)} left` : '') : null);
     $('.go', body)?.addEventListener('click', () => { if (nx) { mute = true; st.here(nx.id); mute = false; } });
     for (const g of groups(main)) put(el('div.grp', el('h2', g.name, g.sec ? el('small', 'ARENA ' + g.sec.slice(1, -1)) : null), g.xs.map(row)));
     const more = [];
     if (w.films[0]) more.push(['play', w.films[0].title, `the week\u2019s film, ${Math.max(1, Math.round(w.films[0].secs / 60))} min`, '#read/view/' + w.films[0].path]);
     const ex = [...new Set(main.flatMap((x) => x.build || []))]; if (ex.length) more.push(['build', `Build ${ex.length} of them in Python`, 'in the browser, nothing to install', '#build/w' + n]);
-    w.demos.forEach((d) => more.push(['city', d.title, 'demo to poke at', '#read/demo/' + d.slug]));
+    w.demos.forEach((d) => more.push(['city', d.title, 'interactive demo', '#read/demo/' + d.slug]));
     w.objects.slice(0, 2).forEach((o) => more.push(['cube', o.title, '3D model', '#read/view/' + o.path]));
     if (w.missions.length) more.push(['lab', w.missions.length === 1 ? w.missions[0].title : `${w.missions.length} missions on a real GPT-2`, w.missions.slice(0, 2).map((m) => m.title).join(', '), 'lab/index.html#missions/week-' + n]);
     w.packs.forEach((p) => more.push(['library', p[1], 'the long read', '#read/' + p[0]]));
     put(el('div.grp', el('h2', 'More of this week'), more.map(([i, t, s, h]) => el('a.more', { href: h }, icon(i), el('span', el('b', t), el('small', s))))));
-    if (sideOnes.length) put(el('details.grp.sides', { open: sideOnes.some((x) => st.isDone(x.id)) }, el('summary', el('h2', `Side streets (${sideOnes.length})`), el('small', 'In ARENA, not on TARA\u2019s Saturdays. Go when curious.')), groups(sideOnes).map((g) => [el('h3', g.name, el('small', 'ARENA ' + g.sec.slice(1, -1))), g.xs.map(row)])));
+    if (sideOnes.length) put(el('details.grp.sides', { open: sideOnes.some((x) => st.isDone(x.id)) }, el('summary', el('h2', `Side topics (${sideOnes.length})`), el('small', 'In ARENA, not on TARA\u2019s Saturdays. Go when curious.')), groups(sideOnes).map((g) => [el('h3', g.name, el('small', 'ARENA ' + g.sec.slice(1, -1))), g.xs.map(row)])));
     const ch = [...new Set(w.arena.map((s) => L.sections[s] && L.sections[s].ch))].filter((x) => x != null), URL_ = ['chapter0_fundamentals', 'chapter1_transformer_interp', 'chapter2_rl', 'chapter3_llm_evals', 'chapter4_alignment_science'];
     if (ch.length) put(el('p.fine', 'The full exercises are ARENA\u2019s own: ', ch.map((i) => el('a', { href: `https://learn.arena.education/${URL_[i]}/`, target: '_blank', rel: 'noopener' }, `chapter ${i}, ${L.chapters[i]}`)), '.'));
   }
@@ -125,7 +122,7 @@ export async function mount(view, ctx) {
   function allPanel(sec) {
     if (sec) view_ = 'arena';
     const sw = (v, t) => el('button', { 'aria-pressed': String(view_ === v), 'data-k': v, onclick: () => { view_ = v; paint(); } }, el('b', t), el('small', v === 'tara' ? 'week by week' : 'chapter by chapter'));
-    put(el('div.crumb', el('a', { href: '#path' }, icon('left'), 'Whole city')), el('h1', 'Every idea'), el('div.pick2', { role: 'group', 'aria-label': 'Order' }, sw('tara', 'TARA\u2019s order'), sw('arena', 'ARENA\u2019s order')));
+    put(el('div.crumb', el('a', { href: '#path' }, icon('left'), 'Whole map')), el('h1', 'Every idea'), el('div.pick2', { role: 'group', 'aria-label': 'Order' }, sw('tara', 'TARA\u2019s order'), sw('arena', 'ARENA\u2019s order')));
     if (view_ === 'tara') for (const w of L.weeks) put(el('details.grp', { open: w.n === st.state().week }, el('summary', el('h2', `Week ${w.n}. ${w.name}`)), L.ideas.filter((x) => x.w === w.n).map(row)));
     else {
       const keys = Object.keys(L.sections).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
@@ -138,13 +135,12 @@ export async function mount(view, ctx) {
   function routePanel(id) {
     const x = st.idea(id); if (!x) { go('#path'); return; }
     const r = st.routeTo(id), m = r.reduce((t, i) => t + i.min, 0), before = r.length - 1;
-    put(el('div.crumb', el('a', { href: '#path' }, icon('left'), 'Whole city')), el('p.kick', 'route to'), el('h1', x.label), el('p.lede', st.tier() === 1 ? x.ask || x.al : x.plain),
-      before ? el('p.note', el('b', `${before} ${before === 1 ? 'lamp' : 'lamps'} on the way, ${minutes(m)}.`), ' Only what this idea leans on, in the order that makes each one easy.') : el('p.note', el('b', 'You are ready for it now.')),
-      el('button.fu-btn.fu-btn--big.go', { 'data-go': '', onclick: () => { st.setRoute(id); go('#idea/' + r[0].id); } }, el('span', before ? 'Walk this route' : 'Open it'), el('small', r[0].label + ', ' + r[0].min + ' min')),
+    put(el('div.crumb', el('a', { href: '#path' }, icon('left'), 'Whole map')), el('p.kick', 'route to'), el('h1', x.label), el('p.lede', st.tier() === 1 ? x.ask || x.al : x.plain),
+      before ? el('p.note', el('b', `${before} ${before === 1 ? 'idea' : 'ideas'} on the way, ${minutes(m)}.`), ' Only what this idea leans on, in the order that makes each one easy.') : el('p.note', el('b', 'You are ready for it now.')),
+      el('button.fu-btn.fu-btn--big.go', { 'data-go': '', onclick: () => { st.setRoute(id); go('#idea/' + r[0].id); } }, el('span', before ? 'Take this route' : 'Open it'), el('small', r[0].label + ', ' + r[0].min + ' min')),
       before ? el('a.link', { href: '#idea/' + id }, 'Skip ahead and open it now') : null, el('div.grp.steps', r.map(row)));
   }
 
-  keepsakes().then((k) => { if (k.length && !gone) { keeps = k; paint(true); } });
   paint(); const deaf = st.onChange(() => { if (!mute) paint(true); });
   city(ctx).then((w) => {
     if (gone) { if (!host.classList.contains('on')) w.pause(); return; }

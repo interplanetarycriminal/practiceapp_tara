@@ -30,7 +30,11 @@ The picture is the same at all three depths and nothing in it moves between them
 
 ## Rules
 
-- **Say the outcome first.** Two things you can do at the end, and where it leads.
+- **Open on why it matters.** `stake` is a real finding in AI safety that rests on this idea, told in under 60 words and
+  drawn plainly (`lessons/evidence.js`). Link the source, use its numbers, and keep its caveats at Expert. It should leave
+  someone interested, not frightened. Then two things they can do at the end.
+- **Close the line.** `stake.sight` is three short steps on the last page: what you can do, what that lets people do, and
+  how it helps make AI safe. The other ideas get one sentence a week from `app/purpose.js`.
 - **One small machine, the same numbers.** A reply has 3 unbacked claims and 1 source; the dials are 2 and −1; the score
   is 5; a person said 2. Backprop blames those dials 18 and 6, and SGD turns them. Reuse it before inventing another.
 - **Hands before words.** Every step asks for one move on the picture. The name comes after the thing has happened.
@@ -49,7 +53,8 @@ The picture is the same at all three depths and nothing in it moves between them
 export default {
   pic,                   // a picture from kit.js: pic(host, S, set) returns up()
   state,                 // where the picture starts; each step's `set` is laid over it
-  plain: { aim: { h, p, can: [..], leans: [..], next }, beats: [..], challenge, keep: { what, when, why, names, today } },
+  stake: { pic: { kind, head, .. }, p: ['', plain, use, nail], src: [name, url], sight: [you, people, safety] },
+  plain: { aim: { h, can: [..], leans: [..] }, beats: [..], challenge, keep: { what, when, why, names, today } },
   use:   { ...the same },
   nail:  { one, builds: [{ name, code, p } x3], why: [..], breaks: [..], prove, next: [ids] },
 };

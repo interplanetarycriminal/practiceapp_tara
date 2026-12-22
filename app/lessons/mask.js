@@ -4,9 +4,17 @@ const base = { q: [2, -1], show: 'shares', peek: 'before', tempt: 8, cover: open
 const mode = (label, peek) => [label, () => ({ peek }), (S) => S.peek === peek];
 
 export default {
+  stake: {
+    pic: { kind: 'stream', head: 'Stopped halfway through a sentence' },
+    p: ['', 'A model writes one word at a time, and each word can only depend on the words before it. That rule lets a safety monitor read a reply *while it is being written* and stop it halfway. Anthropic built one to keep Claude from helping with the most dangerous requests. You\u2019ll build the rule itself.',
+      'Because no position can see ahead, a monitor can score a reply token by token and halt it mid-sentence. Constitutional Classifiers++ works this way, using cheap probes on activations. You\u2019ll write the mask that makes it possible, and the test that proves it doesn\u2019t leak.',
+      'Where it earns its keep: causality means activations at position `t` are final once `t` is written, so streaming monitors can act on them and caches can keep them. Constitutional Classifiers++ relies on it. A leak here also makes a model look far better in training than it is.'],
+    src: ['Constitutional Classifiers++, 2026', 'https://arxiv.org/html/2601.04603v1'],
+    sight: ['You can prove a model never sees ahead', 'A monitor can judge each word as it appears', 'A dangerous answer is stopped before it is finished'],
+  },
   pic: seats, state: base,
   plain: {
-    aim: { h: 'Cover the future, properly', p: 'A language model learns by guessing the next word. If it can see the next word while it guesses, all it learns is to copy. You\u2019ll cover the future, and find out why one way of covering it still leaks.', can: ['Say why language models only read backwards', 'Catch the best-known way to fool yourself in training'], leans: ['attention-head', 'share'], next: 'Where it leads: this is the last piece of attention. Next, whole transformer blocks. The same leak ruins evals too, and you\u2019ll know its smell.' },
+    aim: { h: 'Cover the future, properly', can: ['Say why language models only read backwards', 'Catch the best-known way to fool yourself in training'], leans: ['attention-head', 'share'] },
     beats: [
       { h: 'One sentence, four lessons', p: 'Each row is a word trying to guess the one after it. All four guesses happen at once, from the same sentence, so the answer to one row is sitting in the next column.', do: 'Tap every square where a word would be reading something that comes after it.', pic: stairs, set: {}, solve: { cover: shut }, done: stairOk, after: 'A staircase. Each word reads itself and what came before, and nothing later. It is called the **causal mask**, and it is why these models only ever read backwards.' },
       { h: 'What peeking does', p: 'Here is the last row again: \u201cit\u201d, trying to guess the next word, which is \u201cwas\u201d.', do: 'Take the cover off.', acts: [mode('Take the cover off', 'none')], done: (S) => S.peek === 'none', after: (S) => `${pct(look(S).fut)} of its attention goes straight to the answer. In practice it will score brilliantly. Then it has to write for real, where there is no next word to copy, and it babbles.` },
@@ -17,7 +25,7 @@ export default {
     keep: { what: 'Hide everything that comes later before dealing out attention, so a word can use only itself and the past.', when: 'In every head of every model that writes one word at a time.', why: 'Practice then matches the real thing, where the next word doesn\u2019t exist yet.', today: 'Your evals can have the same leak. Take one and look for the answer hiding in the prompt, the examples, the file names or the judge\u2019s notes. If it\u2019s there, you\u2019re testing copying.' },
   },
   use: {
-    aim: { h: 'One line, in the right place', p: 'The mask in code, why it uses minus infinity, and a test that catches every version of the bug.', can: ['Write the mask and get the diagonal right', 'Prove a model can\u2019t see the future'], leans: ['attention-head', 'share'] },
+    aim: { h: 'One line, in the right place', can: ['Write the mask and get the diagonal right', 'Prove a model can\u2019t see the future'], leans: ['attention-head', 'share'] },
     beats: [
       { h: 'The staircase in code', p: '`triu` keeps the upper triangle, and `diagonal=1` starts it one step to the right of the diagonal.', do: 'Set the squares to match the code.', pic: stairs, set: { nums: 1 }, code: () => 'T = 4\nones = torch.ones(T, T)\nfuture = torch.triu(ones, diagonal=1).bool()\nscores = scores.masked_fill(future, -torch.inf)', solve: { cover: shut }, done: stairOk, after: 'Row 0 keeps 1 square, row 1 keeps 2, row t keeps t + 1. If yours doesn\u2019t, you are off by one.' },
       { h: 'Why minus infinity?', p: 'Softmax turns a score s into e\u02e2 over the total. For minus infinity, e\u02e2 is exactly 0, so the hidden word adds nothing on top or underneath.', do: 'Uncover the word, then cover it again.', set: { peek: 'before' }, code: (S) => { const r = look(S); return plainNum(`scores\n# ${list([...r.sc, S.peek === 'before' ? -Infinity : S.tempt / Math.SQRT2]).replace('−∞', '-inf').replace(/-?∞/, '-inf')}\nscores.softmax(-1)\n# ${list([...r.sh, r.fut])}`); }, acts: [mode('Uncover', 'none'), ['Cover', (S) => ({ peek: 'before', back: S.peek === 'none' ? 1 : S.back }), (S) => S.peek === 'before']], solve: { peek: 'before', back: 1 }, done: (S) => S.back && S.peek === 'before', after: 'The remaining shares rescale to 1 by themselves. No clean-up step, so no clean-up bug.' },

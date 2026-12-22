@@ -68,18 +68,12 @@
   }
   // Loose words and arrows drawn straight on the backdrop: butter on night and dusk skies, ink on the pale day sky.
   var LOOSE = P.butter, LOOSE_LINE = 'rgba(253,250,240,.85)';
+  var FIELD = { day: '#dde7ea', dusk: '#1b4153', room: '#173a4b' }, onDay = false;
   function backdrop(ctx, W, H, t, setting) {
-    setting = setting || 'night';
-    LOOSE = setting === 'day' ? P.ink : P.butter; LOOSE_LINE = setting === 'day' ? 'rgba(43,42,51,.8)' : 'rgba(253,250,240,.85)';
-    if (setting === 'day') { F.sky(ctx, W, H, '#8fb6e6', '#f3dcc0'); F.blob(ctx, W * .85, H * .16, unit(W, H) * .55, P.butter, { seed: 'sun', shadow: false }); }
-    else if (setting === 'dusk') { F.sky(ctx, W, H, P.dusk, '#e79a7c'); F.stars(ctx, W, H * .5, t, 'dusk', 14); }
-    else if (setting === 'room') {
-      F.sky(ctx, W, H, '#3a3566', '#2b3163');
-      F.paper(ctx, W * .5, H * .36, W * 1.1, H * .82, '#3f3a6e', { seed: 'wall', shadow: false, grainA: .35 });
-      F.lantern(ctx, W * .92, H * .08, unit(W, H) * .22, 1, t);
-    } else { F.sky(ctx, W, H); F.stars(ctx, W, H * .6, t, 'nf' + id, 0); F.moon(ctx, W * .88, H * .14, unit(W, H) * .32); }
-    // ground strip
-    F.paper(ctx, W * .5, H * .93, W * 1.08, H * .2, setting === 'day' ? P.green : setting === 'room' ? '#6c5a7e' : P.night2, { seed: 'ground' + setting, shadow: false });
+    setting = setting || 'night'; onDay = setting === 'day';
+    LOOSE = setting === 'day' ? P.ink : P.butter; LOOSE_LINE = setting === 'day' ? 'rgba(18,33,43,.8)' : 'rgba(243,247,248,.85)';
+    F.sky(ctx, W, H, FIELD[setting] || P.night);
+    F.paper(ctx, W * .5, H * .93, W * 1.08, H * .2, setting === 'day' ? '#bccdd4' : P.night2, { shadow: false });   // the floor
   }
   function board(ctx, W, H, color) { F.paper(ctx, W * .5, H * .47, W * .94, H * .8, color || P.cream, { seed: 'board' + id, rot: -.004 }); }
   function narrator(ctx, a, W, H, t, lt, dur, ground) {
@@ -88,7 +82,7 @@
     var k = a.to != null ? ease.inOut(clamp(lt / (dur * .55), 0, 1)) : 1, x = lerp(x0, x1, k);
     var walking = a.to != null && k < 1, face = a.to != null && x1 < x0 ? -1 : (a.face || (x0 > W * .6 ? -1 : 1));
     var s = Math.min(H * .3, u * 2.1), gy = ground || H * .86;
-    F.stick(ctx, x, gy, s, t, { pose: walking ? 'walk' : (a.pose || 'idle'), face: face, t0: walking ? null : (a.to != null ? dur * .55 : .15), color: P.chalk });
+    F.stick(ctx, x, gy, s, t, { pose: walking ? 'walk' : (a.pose || 'idle'), face: face, t0: walking ? null : (a.to != null ? dur * .55 : .15), color: onDay ? P.ink : P.chalk });
     if (a.label) F.hand(ctx, a.label, x, gy + u * .32, Math.max(12, u * .26), LOOSE, { seed: 'lab' + a.label });
   }
   function topNote(ctx, text, W, H, lt, color) {
@@ -130,7 +124,7 @@
       case 'stack':
         for (var r = 0; r < 3; r++) {
           var yy = y - h / 2 + h * (r + .5) / 3;
-          F.paper(ctx, x, yy + h / 7, w, h * .06, '#8a6f5a', { seed: seed + 's' + r, shadow: false });
+          F.paper(ctx, x, yy + h / 7, w, h * .06, '#5f7a86', { seed: seed + 's' + r, shadow: false });
           for (var j = 0; j < 4; j++) F.blob(ctx, x - w * .36 + j * w * .24, yy - h * .02, Math.min(w * .09, h * .1), [P.mint, P.peach, P.sky, P.pink][(r + j) % 4], { seed: seed + r + j });
         }
         if (lbl) F.hand(ctx, lbl, x, y + h * .66, ls, LOOSE, { seed: seed }); break;
@@ -166,7 +160,7 @@
   };
   S.equation = function (c, ctx, t, lt, W, H) {
     F.sky(ctx, W, H, P.night, P.night2);
-    F.paper(ctx, W * .5, H * .44, W * .92, H * .64, '#2f4a3e', { seed: 'chalk' + id, rot: -.006 });
+    F.paper(ctx, W * .5, H * .44, W * .92, H * .64, '#143646', { seed: 'chalk' + id, rot: -.006 });
     var u = unit(W, H), parts = c.parts || [], full = parts.map(function (p) { return p.t; }).join('');
     var size = Math.min(u * .75, 54); ctx.save(); ctx.font = '700 ' + size + 'px ' + HAND;
     var tw = ctx.measureText(full).width; ctx.restore();
@@ -528,16 +522,16 @@
 
   /* ------------------------------------------------------------ page */
   var CSS = '#ifilm .nf-panel{display:flex;flex-direction:column;gap:6px;padding:4px 10px 2px}' +
-    '#ifilm .nf-ttl{font:700 15px ' + HAND + ';color:#f7e3a0}' +
+    '#ifilm .nf-ttl{font:700 15px ' + HAND + ';color:#ffd09a}' +
     '#ifilm .nf-ctl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}' +
-    '#ifilm .nf-sl{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0;font-size:13px}#ifilm .nf-sl span{flex:none;max-width:40%;color:#fbf6ea}#ifilm .nf-sl input{flex:1;min-width:80px}#ifilm .nf-sl b{font:600 12px ' + MONO + ';color:#f7e3a0;min-width:44px;text-align:right}' +
-    '#ifilm .nf-read{display:flex;flex-wrap:wrap;gap:4px 12px;font:600 12.5px ' + MONO + ';color:#b9e3cc}#ifilm .nf-read i{font-style:normal;color:#b8bcd8;font-family:system-ui,sans-serif;font-weight:400}' +
-    '#ifilm details.nf-ham{margin:4px 10px 0;font-size:13px;color:#e6e2d6}#ifilm details.nf-ham summary{cursor:pointer;color:#f7e3a0;font-weight:600}#ifilm details.nf-ham p{margin:4px 0}' +
+    '#ifilm .nf-sl{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0;font-size:13px}#ifilm .nf-sl span{flex:none;max-width:40%;color:#f3f7f8}#ifilm .nf-sl input{flex:1;min-width:80px}#ifilm .nf-sl b{font:600 12px ' + MONO + ';color:#ffd09a;min-width:44px;text-align:right}' +
+    '#ifilm .nf-read{display:flex;flex-wrap:wrap;gap:4px 12px;font:600 12.5px ' + MONO + ';color:#a9dcc6}#ifilm .nf-read i{font-style:normal;color:#b4c8d1;font-family:system-ui,sans-serif;font-weight:400}' +
+    '#ifilm details.nf-ham{margin:4px 10px 0;font-size:13px;color:#dfe7ea}#ifilm details.nf-ham summary{cursor:pointer;color:#ffd09a;font-weight:600}#ifilm details.nf-ham p{margin:4px 0}' +
     '@media (max-width:420px){#ifilm .nf-sl span{max-width:46%}}';
 
   function missing(msg) {
-    document.body.innerHTML = '<div style="font:16px system-ui;color:#fbf6ea;background:#1c2140;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px">' +
-      '<div><p>' + esc(msg) + '</p><p><a style="color:#f7e3a0" href="index.html#concepts">Every concept film</a> · <a style="color:#f7e3a0" href="../index.html#map">Concept map</a></p></div></div>';
+    document.body.innerHTML = '<div style="font:16px system-ui;color:#f3f7f8;background:#123041;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px">' +
+      '<div><p>' + esc(msg) + '</p><p><a style="color:#ffd09a" href="index.html#concepts">Every concept film</a> · <a style="color:#ffd09a" href="../index.html#map">Concept map</a></p></div></div>';
   }
   function chaptersOf(spec, node) {
     var chapters = [], t0 = 0;

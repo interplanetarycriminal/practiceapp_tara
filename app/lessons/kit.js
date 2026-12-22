@@ -87,7 +87,7 @@ export const stepFrom = (S, p, r) => slopeAt(r, p).map((g, i) => p[i] - S.lr * g
 export function valley(host, S, set) {
   const B = board(host), cv = el('canvas.vmap', { width: 260, height: 208, tabindex: 0, role: 'application', 'aria-label': 'A map of every setting of the two dials. Arrow keys move you.' }); B.at(cv, V.x0 + V.w / 2, V.y0 + V.h / 2, V.w, V.h);
   const over = svg('svg', { viewBox: '0 0 640 520', class: 'lb-lines top', 'aria-hidden': 'true' }); B.box.append(over);
-  const defs = svg('defs'), rg = svg('radialGradient', { id: 'vfog', gradientUnits: 'userSpaceOnUse', r: 105 }, svg('stop', { offset: '35%', 'stop-color': '#1c2140', 'stop-opacity': 0 }), svg('stop', { offset: '100%', 'stop-color': '#1c2140', 'stop-opacity': .97 })); defs.append(rg);
+  const defs = svg('defs'), rg = svg('radialGradient', { id: 'vfog', gradientUnits: 'userSpaceOnUse', r: 105 }, svg('stop', { offset: '35%', 'stop-color': '#123041', 'stop-opacity': 0 }), svg('stop', { offset: '100%', 'stop-color': '#123041', 'stop-opacity': .97 })); defs.append(rg);
   const clip = svg('clipPath', { id: 'vclip' }, svg('rect', { x: V.x0, y: V.y0, width: V.w, height: V.h, rx: 10 })); defs.append(clip); over.append(defs);
   const g = svg('g', { 'clip-path': 'url(#vclip)' }), fog = svg('rect', { x: V.x0, y: V.y0, width: V.w, height: V.h, fill: 'url(#vfog)' }), path = svg('path', { class: 'trail' }), dots = svg('g'), arrow = svg('path', { class: 'vstep' }), me = svg('circle', { r: 13, class: 'me' }); g.append(fog, path, dots, arrow, me); over.append(g);
   const tick = (x, y, t, a = 'middle', c = '') => { const e = svg('text', { x, y, 'text-anchor': a, class: 'tick ' + c }); e.textContent = t; over.append(e); };
@@ -95,7 +95,7 @@ export function valley(host, S, set) {
   tick(V.x0 + V.w, V.y0 + V.h + 46, 'claims dial →', 'end', 'ax'); const yl = svg('text', { class: 'tick ax', transform: `translate(30 ${V.y0 + 4}) rotate(-90)`, 'text-anchor': 'end' }); yl.textContent = 'sources dial →'; over.append(yl);
   const read = B.at(el('div.vread'), 238, 486, 440); let drawn = '';
   const paint = () => {
-    const key = JSON.stringify(S.replies); if (key === drawn) return; drawn = key; const c = cv.getContext('2d'), im = c.createImageData(260, 208), stops = [[255, 224, 130], [242, 178, 104], [200, 110, 120], [104, 78, 140], [44, 50, 98]];
+    const key = JSON.stringify(S.replies); if (key === drawn) return; drawn = key; const c = cv.getContext('2d'), im = c.createImageData(260, 208), stops = [[255, 219, 170], [226, 160, 118], [124, 136, 146], [54, 96, 116], [18, 48, 64]];
     for (let j = 0; j < 208; j++) for (let i = 0; i < 260; i++) { const p = penAt(S, [V.a[0] + (i + .5) / 260 * (V.a[1] - V.a[0]), V.b[1] - (j + .5) / 208 * (V.b[1] - V.b[0])]); let k = Math.min(3.999, Math.floor(Math.sqrt(p) / 8 * 14) / 14 * 4 + .0001); if (p < .03) k = 0; const q = Math.floor(k), f = k - q, o = (j * 260 + i) * 4; for (let z = 0; z < 3; z++) im.data[o + z] = stops[q][z] + (stops[q + 1][z] - stops[q][z]) * f; im.data[o + 3] = 255; }
     c.putImageData(im, 0, 0);
   };
@@ -112,7 +112,7 @@ export function valley(host, S, set) {
 
 /* ------------------------------------------------------------------ the row of words: one asks, the others hold up tags
    q [2] the question, show: tags | match | shares | note, calm: divide by √2, peek: null | none | before | after, tempt */
-export const WORDS = [{ w: 'agent', k: [1, 3], v: [10, 0], c: '#f2c46d' }, { w: 'deleted', k: [0, 0], v: [0, 0], c: '#b9e3cc' }, { w: 'file', k: [3, 0], v: [0, 10], c: '#7fb2f0' }, { w: 'it', k: [0, 0], v: [0, 0], c: '#f7f0e1' }];
+export const WORDS = [{ w: 'agent', k: [1, 3], v: [10, 0], c: '#e3b968' }, { w: 'deleted', k: [0, 0], v: [0, 0], c: '#a9dcc6' }, { w: 'file', k: [3, 0], v: [0, 10], c: '#7db9e0' }, { w: 'it', k: [0, 0], v: [0, 0], c: '#eef4f5' }];
 export function look(S) {
   const div = S.calm === false ? 1 : Math.SQRT2, raw = WORDS.map((d) => dot(d.k, S.q)), sc = raw.map((v) => v / div); if (S.peek == null) return { raw, sc, sh: softmax(sc), fut: 0, sum: 1 };
   const f = S.tempt / div; if (S.peek === 'before') return { raw, sc, sh: softmax(sc), fut: 0, sum: 1 };
@@ -121,14 +121,14 @@ export function look(S) {
 export const blend = (S) => { const { sh } = look(S); return [0, 1].map((j) => WORDS.reduce((t, d, i) => t + sh[i] * d.v[j], 0)); };
 export function seats(host, S, set) {
   const B = board(host), PX = [72, 196, 320, 444], arcs = [...WORDS, 0].map(() => B.line({ class: 'arc' }));
-  const book = B.at(el('div.carry', el('small'), el('div.bar')), 320, 42, 600), segs = [...WORDS.map((d) => el('i', { style: { background: d.c } })), el('i', { style: { background: '#e8747c' } })]; book.lastChild.append(...segs);
+  const book = B.at(el('div.carry', el('small'), el('div.bar')), 320, 42, 600), segs = [...WORDS.map((d) => el('i', { style: { background: d.c } })), el('i', { style: { background: '#e8664a' } })]; book.lastChild.append(...segs);
   const cols = WORDS.map((d, i) => { const card = B.at(paper(i === 3 ? 'butter.word' : 'cream.word', el('b', i === 3 ? '“it”' : d.w)), PX[i], 236, 112), tag = B.at(el('div.tag'), PX[i], 290, 122), sc = B.at(el('div.match'), PX[i], 334, 122), sh = B.at(el('div.share', el('b'), el('i')), PX[i], 382, 112); sh.lastChild.style.background = d.c; return { card, tag, sc, sh }; });
-  const next = B.at(paper('pink.word', el('b')), 572, 236, 118), nsc = B.at(el('div.match'), 572, 334, 122), nsh = B.at(el('div.share', el('b'), el('i')), 572, 382, 112); nsh.lastChild.style.background = '#e8747c';
+  const next = B.at(paper('pink.word', el('b')), 572, 236, 118), nsc = B.at(el('div.match'), 572, 334, 122), nsh = B.at(el('div.share', el('b'), el('i')), 572, 382, 112); nsh.lastChild.style.background = '#e8664a';
   const ask = B.at(el('div.askrow'), 320, 464, 610), dials = [0, 1].map((j) => { const d = dial(['how much “it” looks for a thing', 'how much “it” looks for a doer'][j], () => S.q[j], (v) => set({ q: S.q.map((z, i) => (i === j ? v : z)) }), { min: -2, max: 3, step: .5 }); ask.append(el('label', el('span', j ? 'a doer' : 'a thing'), d.node)); return d; }); ask.prepend(el('span.lead', '“it” is looking for'));
   const tempt = dial('how good a match the hidden word is', () => S.tempt, (v) => set({ tempt: v, dragged: 1 }), { min: -2, max: 12, step: .5 }), trow = B.at(el('div.askrow', el('span.lead', 'pull of the hidden word'), el('label', tempt.node)), 320, 464, 610);
   return function up() {
     const r = look(S), on = { tags: 1, match: 2, shares: 3, note: 4 }[S.show], P = S.peek != null, all = [...r.sh, r.fut], X = [...PX, 572];
-    arcs.forEach((p, i) => { const a = 444, b = X[i], w = all[i], h = i === 3 ? 60 : Math.min(120, 46 + Math.abs(a - b) * .24); p.setAttribute('d', i === 3 ? 'M430 208C404 130 484 130 458 208' : `M${a} 208C${a} ${208 - h} ${b} ${208 - h} ${b} 208`); p.style.strokeWidth = on >= 3 ? 1.5 + w * 24 : 0; p.style.opacity = on >= 3 && (i < 4 || (P && w)) ? .35 + w * .6 : 0; p.style.stroke = i < 4 ? WORDS[i].c : '#e8747c'; });
+    arcs.forEach((p, i) => { const a = 444, b = X[i], w = all[i], h = i === 3 ? 60 : Math.min(120, 46 + Math.abs(a - b) * .24); p.setAttribute('d', i === 3 ? 'M430 208C404 130 484 130 458 208' : `M${a} 208C${a} ${208 - h} ${b} ${208 - h} ${b} 208`); p.style.strokeWidth = on >= 3 ? 1.5 + w * 24 : 0; p.style.opacity = on >= 3 && (i < 4 || (P && w)) ? .35 + w * .6 : 0; p.style.stroke = i < 4 ? WORDS[i].c : '#e8664a'; });
     cols.forEach((c, i) => { const d = WORDS[i]; c.tag.innerHTML = S.nums ? `k = [${d.k.join(', ')}]` : `thing <b>${d.k[0]}</b><br>doer <b>${d.k[1]}</b>`; hide(c.sc, on < 2); c.sc.innerHTML = S.nums && S.calm !== false ? `${n(r.raw[i])} / √2 = <b>${n(r.sc[i])}</b>` : `match <b>${n(r.raw[i])}</b>`; hide(c.sh, on < 3); c.sh.firstChild.textContent = pct(r.sh[i]); c.sh.lastChild.style.width = Math.max(1, r.sh[i] * 100) + '%'; });
     hide(next, !P); hide(nsh, !P); hide(nsc, !P || S.peek === 'before'); nsc.innerHTML = S.nums ? `${n(S.tempt)} / √2 = <b>${n(S.tempt / Math.SQRT2)}</b>` : `match <b>${n(S.tempt)}</b>`; next.classList.toggle('hid', S.peek === 'before'); next.firstChild.textContent = S.peek === 'before' ? 'covered' : 'was'; nsh.firstChild.textContent = S.peek === 'after' ? 'gone' : S.peek === 'before' ? '0%' : pct(r.fut); nsh.lastChild.style.width = r.fut * 100 + '%';
     hide(book, on < 4 && !P); book.firstChild.textContent = P ? `the shares add up to ${pct(r.sum)}` : S.nums ? `shares @ V = [${blend(S).map((v) => n(v)).join(', ')}]` : 'what “it” now carries'; segs.forEach((s, i) => { s.style.width = (on >= 4 || P ? all[i] * 100 : 0) + '%'; });
@@ -171,6 +171,6 @@ export function curve(host, S, set) {
   return function up() { const p = (S.s - 2) ** 2, k = 2 * (S.s - 2), x = X(S.s), y = Y(p); me.setAttribute('cx', x); me.setAttribute('cy', y); const w = Math.min(.9, 2.2 / Math.max(1, Math.abs(k) / 2)); tan.setAttribute('d', `M${X(S.s - w)} ${Y(p - k * w)}L${X(S.s + w)} ${Y(p + k * w)}`); sl.up(); read.innerHTML = `penalty <b>${n(p)}</b> · slope <b>${n(k)}</b>`; };
 }
 export function shares(host, S, set) {
-  const B = board(host), C = ['#7fb2f0', '#f2c46d', '#7fd6a2'], X = [130, 320, 510], cols = X.map((x, i) => { const pc = B.at(el('div.big'), x, 0, 140), bar = B.at(el('i.col', { style: { background: C[i] } }), x, 0, 110), d = dial(`score ${i + 1}`, () => S.s[i], (v) => set({ s: S.s.map((z, j) => (j === i ? v : z)) }), { min: -5, max: 5, step: 1 }); B.at(paper('slate.cell', el('small', 'score'), d.node), x, 440, 170); return { pc, bar, d }; });
+  const B = board(host), C = ['#7db9e0', '#e3b968', '#7cc7a0'], X = [130, 320, 510], cols = X.map((x, i) => { const pc = B.at(el('div.big'), x, 0, 140), bar = B.at(el('i.col', { style: { background: C[i] } }), x, 0, 110), d = dial(`score ${i + 1}`, () => S.s[i], (v) => set({ s: S.s.map((z, j) => (j === i ? v : z)) }), { min: -5, max: 5, step: 1 }); B.at(paper('slate.cell', el('small', 'score'), d.node), x, 440, 170); return { pc, bar, d }; });
   return function up() { const p = softmax(S.s); cols.forEach((c, i) => { const h = Math.max(3, p[i] * 290); c.bar.style.height = h / 5.2 + '%'; c.bar.style.top = (350 - h / 2) / 5.2 + '%'; c.pc.style.top = (330 - h) / 5.2 + '%'; c.pc.textContent = pct(p[i]); c.d.up(); }); };
 }

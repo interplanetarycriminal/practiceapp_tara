@@ -1,4 +1,5 @@
-/* IFilm: tiny paper-collage film engine for TARA intuition films.
+/* IFilm: the small drawing engine behind TARA's stories and films. Its look is a technical plate: flat shapes,
+   hairlines, one typeface, plain figures. (paper, tornRect, hand and tape are older names for a sheet, its outline, lettering and nothing.)
    No assets, no external scripts. Declare a film with IFilm.play({...}). */
 (function () {
   'use strict';
@@ -10,7 +11,7 @@
     inOut: function (t) { t = clamp(t, 0, 1); return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; },
     out: function (t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); },
     in: function (t) { t = clamp(t, 0, 1); return t * t * t; },
-    back: function (t) { t = clamp(t, 0, 1); var c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); }
+    back: function (t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
   };
   // smooth ramp: 0 before a, 1 after b
   var ramp = function (x, a, b) { return ease.inOut((x - a) / (b - a)); };
@@ -26,93 +27,52 @@
   function hashStr(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
   var P = {
-    night: '#1c2140', night2: '#2b3163', dusk: '#454a86', paper: '#f7f0e1', cream: '#fbf6ea',
-    pink: '#f3b3c3', peach: '#f8c8a0', orange: '#f2995a', butter: '#f7e3a0', mint: '#b9e3cc',
-    green: '#7db58a', sky: '#a9c9ef', lav: '#c8b8ea', ink: '#2a2934', chalk: '#fdfaf0', red: '#e8747c', teal: '#7cc6c0'
+    night: '#123041', night2: '#1d4457', dusk: '#2b5a70', paper: '#eef4f5', cream: '#f3f7f8',
+    pink: '#f3b7a8', peach: '#f4cfae', orange: '#ff7a33', butter: '#ffd09a', mint: '#a9dcc6',
+    green: '#6fae93', sky: '#a8cfe2', lav: '#c3c4e6', ink: '#12212b', chalk: '#f3f7f8', red: '#e8664a', teal: '#7cc4c4'
   };
-  var HAND = "'Patrick Hand','Comic Neue','Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive";
-  var MONO = "ui-monospace,'SF Mono',Menlo,Consolas,monospace";
+  var HAND = "'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+  var MONO = "'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace";
 
   /* ------------------------------------------------------------ paper */
-  var grainPat = null;
-  function grain(ctx) {
-    if (grainPat) return grainPat;
-    var c = document.createElement('canvas'); c.width = c.height = 192;
-    var g = c.getContext('2d'), id = g.createImageData(192, 192), r = rng(7);
-    for (var i = 0; i < id.data.length; i += 4) {
-      var v = 128 + (r() - .5) * 90 + (r() < .02 ? -60 : 0);
-      id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 40;
-    }
-    g.putImageData(id, 0, 0);
-    // fibres
-    g.strokeStyle = 'rgba(90,70,50,.10)'; g.lineWidth = .6;
-    for (var k = 0; k < 40; k++) { var x = r() * 192, y = r() * 192, a = r() * 6.28; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 6 * Math.cos(a + 1), y + 6 * Math.sin(a + 1), x + 12 * Math.cos(a), y + 12 * Math.sin(a)); g.stroke(); }
-    grainPat = ctx.createPattern(c, 'repeat');
-    return grainPat;
+  var shapeCache = {};
+  // outline of a w x h sheet centred at 0,0, corners just eased (cached per size)
+  function tornRect(seed, w, h) {
+    var key = Math.round(w * 2) + '|' + Math.round(h * 2); if (shapeCache[key]) return shapeCache[key];
+    var c = Math.min(3, w / 6, h / 6), pts = [];
+    [[w / 2 - c, h / 2 - c, 0], [c - w / 2, h / 2 - c, 1], [c - w / 2, c - h / 2, 2], [w / 2 - c, c - h / 2, 3]].forEach(function (q) { for (var i = 0; i <= 4; i++) { var a = (q[2] + i / 4) * Math.PI / 2; pts.push([q[0] + Math.cos(a) * c, q[1] + Math.sin(a) * c]); } });
+    return (shapeCache[key] = pts);
   }
-  var tornCache = {};
-  // torn outline for a w x h rect centred at 0,0 (cached per seed/size)
-  function tornRect(seed, w, h, jit) {
-    jit = jit == null ? 1 : jit;
-    var key = seed + '|' + Math.round(w) + '|' + Math.round(h) + '|' + jit;
-    if (tornCache[key]) return tornCache[key];
-    var r = rng(seed + 'r'), pts = [], step = 7, amp = 2.2 * jit;
-    var corners = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
-    for (var e = 0; e < 4; e++) {
-      var a = corners[e], b = corners[(e + 1) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      var n = Math.max(2, Math.round(len / step)), nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
-      for (var i = 0; i < n; i++) {
-        var t = i / n, d = (r() - .5) * amp * 2 + (r() < .08 ? -amp * 1.4 : 0);
-        pts.push([lerp(a[0], b[0], t) + nx * d, lerp(a[1], b[1], t) + ny * d]);
-      }
-    }
-    tornCache[key] = pts; return pts;
-  }
-  function tornCircle(seed, r0, jit) {
-    var key = 'c' + seed + '|' + Math.round(r0) + '|' + jit;
-    if (tornCache[key]) return tornCache[key];
-    var r = rng(seed + 'c'), n = Math.max(14, Math.round(r0 * 6.28 / 6)), pts = [];
-    for (var i = 0; i < n; i++) { var a = i / n * 6.2832, rr = r0 + (r() - .5) * 2.4 * (jit == null ? 1 : jit); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
-    tornCache[key] = pts; return pts;
+  function tornCircle(seed, r0) {
+    var key = 'c' + Math.round(r0 * 2); if (shapeCache[key]) return shapeCache[key];
+    var pts = []; for (var i = 0; i < 64; i++) { var a = i / 64 * 6.2832; pts.push([Math.cos(a) * r0, Math.sin(a) * r0]); }
+    return (shapeCache[key] = pts);
   }
   function pathPts(ctx, pts) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); }
   function fillPaper(ctx, pts, color, o) {
-    o = o || {};
-    if (o.shadow !== false) {
-      ctx.save(); ctx.shadowColor = 'rgba(8,10,30,' + (o.shadowA || .35) + ')'; ctx.shadowBlur = o.blur || 8; ctx.shadowOffsetX = 2; ctx.shadowOffsetY = o.lift || 4;
-      pathPts(ctx, pts); ctx.fillStyle = color; ctx.fill(); ctx.restore();
-    } else { pathPts(ctx, pts); ctx.fillStyle = color; ctx.fill(); }
-    ctx.save(); pathPts(ctx, pts); ctx.clip(); ctx.fillStyle = grain(ctx); ctx.globalAlpha = o.grainA || .55; ctx.fill();
-    // lighter torn fibre rim
-    ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.4; pathPts(ctx, pts); ctx.stroke(); ctx.restore();
+    o = o || {}; pathPts(ctx, pts); ctx.fillStyle = color; ctx.fill();
+    if (o.shadow !== false) { ctx.save(); ctx.strokeStyle = 'rgba(7,20,29,.28)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore(); }
   }
   // paper rectangle centred at (x,y)
   function paper(ctx, x, y, w, h, color, o) {
-    o = o || {}; ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot);
-    fillPaper(ctx, tornRect(o.seed || 's', w, h, o.jit), color, o); ctx.restore();
+    o = o || {}; ctx.save(); ctx.translate(x, y); if (Math.abs(o.rot || 0) > .1) ctx.rotate(o.rot);   // a small tilt was decoration; a big one means something
+    fillPaper(ctx, tornRect(o.seed || 's', w, h), color, o); ctx.restore();
   }
   function blob(ctx, x, y, r, color, o) {
     o = o || {}; ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot);
     fillPaper(ctx, tornCircle(o.seed || 'b', r, o.jit), color, o); ctx.restore();
   }
-  function tape(ctx, x, y, w, rot) { paper(ctx, x, y, w, w * .32, 'rgba(250,240,200,.75)', { rot: rot || -.3, seed: 'tape' + Math.round(w), shadow: false, grainA: .3 }); }
+  function tape() {}
 
   /* ------------------------------------------------------------ lettering */
-  // hand-lettered text: per-letter seeded rotation and bob
+  // lettering, with an optional left-to-right reveal
   function hand(ctx, text, x, y, size, color, o) {
-    o = o || {}; var r = rng((o.seed || 'h') + text), font = (o.bold === false ? '' : '700 ') + size + 'px ' + (o.font || HAND);
-    ctx.save(); ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'middle';
-    var ws = [], total = 0, sp = o.spacing || 0;
-    for (var i = 0; i < text.length; i++) { var w = ctx.measureText(text[i]).width + sp; ws.push(w); total += w; }
-    var reveal = o.reveal == null ? 1 : o.reveal, n = Math.floor(text.length * reveal + 1e-6);
-    var cx = o.align === 'left' ? x : o.align === 'right' ? x - total : x - total / 2;
-    if (o.rot) { ctx.translate(x, y); ctx.rotate(o.rot); ctx.translate(-x, -y); }
-    for (i = 0; i < n; i++) {
-      var a = (r() - .5) * .12 * (o.wobble == null ? 1 : o.wobble), dy = (r() - .5) * size * .08;
-      ctx.save(); ctx.translate(cx + ws[i] / 2, y + dy); ctx.rotate(a);
-      if (o.outline) { ctx.lineWidth = o.outline; ctx.strokeStyle = o.outlineColor || 'rgba(0,0,0,.35)'; ctx.lineJoin = 'round'; ctx.strokeText(text[i], -ws[i] / 2 + sp / 2, 0); }
-      ctx.fillText(text[i], -ws[i] / 2 + sp / 2, 0); ctx.restore(); cx += ws[i];
-    }
+    o = o || {}; text = String(text); var sp = o.spacing || 0;
+    ctx.save(); ctx.font = (o.bold === false ? '' : '700 ') + size + 'px ' + (o.font || HAND); ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    var total = ctx.measureText(text).width + sp * text.length, n = Math.floor(text.length * (o.reveal == null ? 1 : o.reveal) + 1e-6), cx = o.align === 'left' ? x : o.align === 'right' ? x - total : x - total / 2;
+    if (Math.abs(o.rot || 0) > .1) { ctx.translate(x, y); ctx.rotate(o.rot); ctx.translate(-x, -y); }
+    var put = function (t, px) { if (o.outline) { ctx.lineWidth = o.outline; ctx.strokeStyle = o.outlineColor || 'rgba(0,0,0,.35)'; ctx.lineJoin = 'round'; ctx.strokeText(t, px, y); } ctx.fillText(t, px, y); };
+    if (!sp) put(text.slice(0, n), cx); else for (var i = 0; i < n; i++) { put(text[i], cx); cx += ctx.measureText(text[i]).width + sp; }
     ctx.restore(); return total;
   }
   function textW(ctx, text, size, font) { ctx.save(); ctx.font = '700 ' + size + 'px ' + (font || HAND); var w = ctx.measureText(text).width; ctx.restore(); return w; }
@@ -122,7 +82,7 @@
     for (var i = 0; i < lines.length; i++) w = Math.max(w, textW(ctx, lines[i], size, o.font));
     var pw = w + size * 1.4, ph = lines.length * size * 1.3 + size * .9;
     paper(ctx, x, y, pw, ph, o.color || P.butter, { rot: o.rot || 0, seed: o.seed || text });
-    ctx.save(); ctx.translate(x, y); ctx.rotate(o.rot || 0);
+    ctx.save(); ctx.translate(x, y); if (Math.abs(o.rot || 0) > .1) ctx.rotate(o.rot);
     for (i = 0; i < lines.length; i++) hand(ctx, lines[i], 0, (i - (lines.length - 1) / 2) * size * 1.3, size, o.ink || P.ink, { seed: o.seed, reveal: o.reveal, font: o.font, bold: o.font !== MONO });
     ctx.restore();
     if (o.tape !== false) tape(ctx, x - pw * .3, y - ph / 2, Math.min(40, pw * .3), -.4);
@@ -130,41 +90,25 @@
   }
 
   /* ------------------------------------------------------------ motifs */
+  // the field a picture sits on: a flat tone with a faint measuring grid
   function sky(ctx, W, H, top, bot) {
-    var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, top || P.night); g.addColorStop(1, bot || P.dusk);
+    var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, top || P.night); g.addColorStop(1, bot || P.night);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    var u = Math.max(28, Math.min(W, H) / 12); ctx.save(); ctx.strokeStyle = 'rgba(170,206,220,.075)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (var x = (W % u) / 2; x < W; x += u) { ctx.moveTo(Math.round(x) + .5, 0); ctx.lineTo(Math.round(x) + .5, H); } for (var y = (H % u) / 2; y < H; y += u) { ctx.moveTo(0, Math.round(y) + .5); ctx.lineTo(W, Math.round(y) + .5); }
+    ctx.stroke(); ctx.restore();
   }
-  function stars(ctx, W, H, t, seed, n) {
-    var r = rng(seed || 'stars'); n = n || Math.round(W * H / 9000);
-    ctx.save();
-    for (var i = 0; i < n; i++) {
-      var x = r() * W, y = r() * H, s = .6 + r() * 1.6, ph = r() * 6.28, tw = .55 + .45 * Math.sin(t * (1 + r() * 2) + ph);
-      ctx.globalAlpha = tw; ctx.fillStyle = r() < .2 ? P.butter : P.chalk;
-      if (s > 1.8) { ctx.beginPath(); for (var k = 0; k < 8; k++) { var rr = k % 2 ? s * .7 : s * 2.4, a = k / 8 * 6.283; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.fill(); }
-      else { ctx.fillRect(x, y, s, s); }
-    }
-    ctx.restore();
-  }
-  function moon(ctx, x, y, r) {
-    ctx.save(); ctx.shadowColor = 'rgba(255,240,190,.6)'; ctx.shadowBlur = r;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.arc(x + r * .45, y - r * .2, r * .85, 0, 6.283, true); ctx.fillStyle = P.butter; ctx.fill('evenodd'); ctx.restore();
-  }
+  function stars() {}
+  function moon() {}
   function glow(ctx, x, y, r, color, a) {
     var g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.save(); ctx.globalAlpha = a == null ? 1 : a; ctx.fillStyle = g; ctx.fillRect(x - r, y - r, 2 * r, 2 * r); ctx.restore();
   }
-  function lantern(ctx, x, y, s, lit, t) {
-    lit = lit == null ? 1 : lit; t = t || 0;
-    glow(ctx, x, y, s * 3.2, 'rgba(255,214,120,.55)', lit * (.8 + .2 * Math.sin(t * 5)));
-    ctx.save(); ctx.strokeStyle = P.ink; ctx.lineWidth = Math.max(1, s * .08);
-    ctx.beginPath(); ctx.moveTo(x, y - s * 1.1); ctx.lineTo(x, y - s * .7); ctx.stroke(); ctx.restore();
-    ctx.save(); ctx.translate(x, y); ctx.scale(1, 1.15);
-    fillPaper(ctx, tornCircle('lan', s * .7, .6), lit > .5 ? '#ffd27a' : P.peach, { blur: 4, lift: 2 });
-    ctx.restore();
-    ctx.save(); ctx.strokeStyle = 'rgba(150,80,40,.5)'; ctx.lineWidth = 1;
-    for (var k = -1; k <= 1; k++) { ctx.beginPath(); ctx.ellipse(x, y, s * .7 * Math.abs(k * .5 + (k ? 0 : .02)), s * .78, 0, 0, 6.283); ctx.stroke(); }
-    ctx.fillStyle = P.orange; ctx.fillRect(x - s * .35, y - s * .9, s * .7, s * .18); ctx.fillRect(x - s * .35, y + s * .72, s * .7, s * .18);
-    ctx.restore();
+  // an indicator light: a ring, and a filled centre when it is on
+  function lantern(ctx, x, y, s, lit) {
+    lit = lit == null ? 1 : lit; if (lit > .02) glow(ctx, x, y, s * 2.4, 'rgba(255,122,51,.5)', lit);
+    ctx.save(); ctx.lineWidth = Math.max(1.5, s * .12); ctx.strokeStyle = lit > .5 ? P.orange : '#7f99a5'; ctx.beginPath(); ctx.arc(x, y, s * .62, 0, 6.283); ctx.stroke();
+    ctx.globalAlpha = clamp(lit, 0, 1); ctx.fillStyle = P.orange; ctx.beginPath(); ctx.arc(x, y, s * .36, 0, 6.283); ctx.fill(); ctx.restore();
   }
   /* ------------------------------------------------------------ stick figure
      IFilm.stick(ctx, x, y, s, t, o): an expressive ink stick figure (feet at y, s = height px).
@@ -173,7 +117,7 @@
      o: pose ('walk' or {a:'walk', b:'point', k:.4}), t0 (pose start time: plays anticipation
      and overshoot from o.from, default 'idle'), color, face (1|-1), look {x,y}, walk (walking
      legs under any pose), hold(ctx,hx,hy,s,ang), lantern, lit, scarf (accent colour), squash. */
-  var SK = { th: .235, sh: .235, ua: .165, fa: .16, torso: .30, hr: .118 };
+  var SK = { th: .235, sh: .235, ua: .165, fa: .16, torso: .31, hr: .082 };
   var SCH = ['lean', 'hx', 'lift', 'sq', 'hd', 'nT', 'nK', 'fT', 'fK', 'nS', 'nE', 'fS', 'fE', 'sh'];
   var SNC = SCH.length, SCI = {}; SCH.forEach(function (c, i) { SCI[c] = i; });
   // follow-through: arms and head start a beat after the torso and ring a little longer
@@ -311,7 +255,7 @@
     if (d.cyc) d.cyc(t, v, clamp((lt - poseEnd(d) * .6) / .5, 0, 1));
     return v;
   }
-  function wob(i, t, amp) { var r = rng(i * 131 + Math.floor(t * 8) * 7919); return (r() - .5) * 2 * amp; }
+  function wob() { return 0; }
   function stick(ctx, x, y, s, t, o) {
     o = o || {}; t = t || 0; var f = o.face || 1, pose = o.pose || 'idle', v;
     // look target in figure units (x forward, y up from feet)
@@ -333,14 +277,14 @@
     function bone(p, a, L) { return [p[0] + Math.sin(a) * L, p[1] + Math.cos(a) * L]; }
     var nk = bone(hip, v[5], SK.th), nf = bone(nk, v[5] + v[6], SK.sh), fk = bone(hip, v[7], SK.th), ff = bone(fk, v[7] + v[8], SK.sh);
     var ne = bone(shl, v[9], SK.ua), nh = bone(ne, v[9] + v[10], SK.fa), fe = bone(shl, v[11], SK.ua), fh = bone(fe, v[11] + v[12], SK.fa);
-    var lw = Math.max(1.6, s * .07), lwU = lw / s, low = Math.max(nf[1], ff[1], nk[1], fk[1], nh[1], fh[1], ne[1], fe[1], hc[1] + SK.hr, hip[1]) + lwU * .5;
+    var lw = Math.max(1.6, s * .048), lwU = lw / s, low = Math.max(nf[1], ff[1], nk[1], fk[1], nh[1], fh[1], ne[1], fe[1], hc[1] + SK.hr, hip[1]) + lwU * .5;
     var pts = [hip, neck, shl, hc, nk, nf, fk, ff, ne, nh, fe, fh], sx = 1 + .3 * sq, sy = 1 - .35 * sq, lift = v[2];
     var W = pts.map(function (p, i) {
       var px = hip[0] + (p[0] - hip[0]) * sx, py = (p[1] - low) * sy - lift;
       return [x + f * px * s + (i > 3 ? wob(i, t, s * .006) : 0), y + py * s + (i > 3 ? wob(i + 50, t, s * .006) : 0)];
     });
     var P_ = { hip: W[0], neck: W[1], sh: W[2], head: W[3], nk: W[4], nf: W[5], fk: W[6], ff: W[7], ne: W[8], nh: W[9], fe: W[10], fh: W[11] };
-    var hr = SK.hr * s, col = o.color || P.ink, edge = Math.max(1, s * .022), EDGE = o.edge || P.cream;
+    var hr = SK.hr * s, col = o.color || '#dfe9ed'; // light, because nearly every scene is a dark field
     function chain(a, b, c, bi) {
       var bw = wob(bi, t, s * .01);
       ctx.moveTo(a[0], a[1]);
@@ -351,26 +295,8 @@
     function front() { ctx.beginPath(); chain(P_.hip, P_.neck, null, 3); chain(P_.hip, P_.nk, P_.nf, 4); chain(P_.sh, P_.ne, P_.nh, 5); }
     function headP(extra) { ctx.beginPath(); ctx.arc(P_.head[0], P_.head[1], hr + extra, 0, TAU); }
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // soft paper-cutout drop shadow (two passes fake a blur)
-    var so = [s * .018 + 1, s * .03 + 1.2];
-    ctx.save(); ctx.translate(so[0], so[1]); ctx.strokeStyle = ctx.fillStyle = 'rgba(12,10,30,.13)';
-    [edge * 2 + 2.2, edge * 2].forEach(function (e2) { ctx.lineWidth = lw + e2; back(); ctx.stroke(); front(); ctx.stroke(); headP(e2 / 2); ctx.fill(); });
-    ctx.restore();
-    // back limbs: cream cut edge then ink
-    ctx.strokeStyle = EDGE; ctx.lineWidth = lw + edge * 2; back(); ctx.stroke();
-    ctx.strokeStyle = col; ctx.lineWidth = lw; back(); ctx.stroke();
-    // torso, head, near limbs
-    ctx.strokeStyle = ctx.fillStyle = EDGE; ctx.lineWidth = lw + edge * 2; front(); ctx.stroke(); headP(edge); ctx.fill();
-    ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = lw; front(); ctx.stroke(); headP(0); ctx.fill();
-    // soft highlight on head: paper sheen, not a face
-    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = Math.max(1, hr * .16); ctx.beginPath(); ctx.arc(P_.head[0], P_.head[1], hr * .74, Math.PI * 1.08, Math.PI * 1.55); ctx.stroke();  /* rim light, kept thin and on the edge so it never reads as an eye */
-    if (o.scarf) {
-      var nk2 = P_.neck, trail = -f, fl = Math.sin(t * 9) * s * .018, sp2 = (pose === 'run' ? 1.6 : pose === 'walk' || o.walk ? 1 : .4);
-      ctx.strokeStyle = o.scarf; ctx.lineWidth = Math.max(1.4, s * .05);
-      ctx.beginPath(); ctx.moveTo(nk2[0] - f * s * .035, nk2[1] + s * .012); ctx.lineTo(nk2[0] + f * s * .035, nk2[1] + s * .005); ctx.stroke();
-      ctx.lineWidth = Math.max(1.2, s * .038); ctx.beginPath(); ctx.moveTo(nk2[0], nk2[1] + s * .01);
-      ctx.quadraticCurveTo(nk2[0] + trail * s * .08 * sp2, nk2[1] + s * (.05 - .02 * sp2) + fl, nk2[0] + trail * s * .15 * sp2, nk2[1] + s * (.1 - .06 * sp2) - fl); ctx.stroke();
-    }
+    ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = lw; ctx.globalAlpha = .62; back(); ctx.stroke(); ctx.globalAlpha = 1; front(); ctx.stroke(); headP(0); ctx.fill();
+    if (o.scarf) { ctx.strokeStyle = o.scarf; ctx.lineWidth = lw * 1.5; ctx.beginPath(); ctx.moveTo(P_.sh[0], P_.sh[1]); ctx.lineTo((P_.sh[0] + P_.hip[0]) / 2, (P_.sh[1] + P_.hip[1]) / 2); ctx.stroke(); }
     ctx.restore();
     var H = busy ? P_.fh : P_.nh, E = busy ? P_.fe : P_.ne, ang = Math.atan2(H[1] - E[1], H[0] - E[0]);
     if (o.lantern) { var ls = s * .14; lantern(ctx, H[0], H[1] + ls * 1.1, ls, o.lit == null ? 1 : o.lit, t); }
@@ -400,21 +326,13 @@
     ctx.shadowColor = 'transparent'; ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .45, 0); ctx.lineTo(-s * .8, s * .55); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
-  // chalk arrow with a few jittered passes
-  function arrow(ctx, x1, y1, x2, y2, color, width, seed) {
-    var r = rng(seed || 'arw'), len = Math.hypot(x2 - x1, y2 - y1); if (len < 1) return;
-    var a = Math.atan2(y2 - y1, x2 - x1), hs = Math.min(len * .4, 8 + width * 2.5);
-    ctx.save(); ctx.strokeStyle = color || P.chalk; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (var p = 0; p < 3; p++) {
-      ctx.globalAlpha = p ? .45 : .95; ctx.lineWidth = (width || 3) * (p ? .6 : 1);
-      var j = function () { return (r() - .5) * width * .8; };
-      ctx.beginPath(); ctx.moveTo(x1 + j(), y1 + j()); ctx.lineTo(x2 + j(), y2 + j());
-      ctx.moveTo(x2 - hs * Math.cos(a - .5) + j(), y2 - hs * Math.sin(a - .5) + j()); ctx.lineTo(x2, y2); ctx.lineTo(x2 - hs * Math.cos(a + .5) + j(), y2 - hs * Math.sin(a + .5) + j());
-      ctx.stroke();
-    }
-    ctx.restore();
+  function arrow(ctx, x1, y1, x2, y2, color, width) {
+    var len = Math.hypot(x2 - x1, y2 - y1); if (len < 1) return; width = Math.max(1.5, (width || 3) * .7);
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = Math.min(len * .4, 6 + width * 2.5);
+    ctx.save(); ctx.strokeStyle = ctx.fillStyle = color || P.chalk; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - hs * .7 * Math.cos(a), y2 - hs * .7 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - hs * Math.cos(a - .38), y2 - hs * Math.sin(a - .38)); ctx.lineTo(x2 - hs * Math.cos(a + .38), y2 - hs * Math.sin(a + .38)); ctx.closePath(); ctx.fill(); ctx.restore();
   }
-  // Tamagotchi-ish mind egg. o.clear 0..1 transparency, o.features [{x,y,c,on}] in -1..1 units
+  // the model as a closed vessel you can make clear. o.clear 0..1 transparency, o.features [{x,y,c,on}] in -1..1 units
   function egg(ctx, x, y, s, t, o) {
     o = o || {}; var clear = o.clear || 0;
     ctx.save(); ctx.translate(x, y);
@@ -431,14 +349,8 @@
       ctx.globalAlpha = on; ctx.fillStyle = f.core || '#fff6d0'; ctx.beginPath(); ctx.arc(fx, fy, s * .05, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
     }
     if (o.inner) o.inner(ctx, s, clear);
-    ctx.fillStyle = grain(ctx); ctx.globalAlpha = .6 * (1 - clear * .7); ctx.fillRect(-s * 1.2, -s * 1.3, s * 2.4, s * 2.5); ctx.globalAlpha = 1;
-    // speckles
-    var r = rng('egg'); ctx.fillStyle = 'rgba(200,150,120,' + (1 - clear) * .6 + ')';
-    for (i = 0; i < 12; i++) { ctx.beginPath(); ctx.arc((r() - .5) * s * 1.4, (r() - .5) * s * 1.6, s * (.03 + r() * .05), 0, 6.283); ctx.fill(); }
     ctx.restore();
     ctx.lineWidth = Math.max(1.5, s * .05); ctx.strokeStyle = 'rgba(42,41,52,.8)'; shell(); ctx.stroke();
-    // Tamagotchi buttons
-    if (o.buttons !== false) for (i = -1; i <= 1; i++) { ctx.fillStyle = [P.pink, P.butter, P.mint][i + 1]; ctx.beginPath(); ctx.arc(i * s * .3, s * .72 + Math.abs(i) * -s * .04, s * .085, 0, 6.283); ctx.fill(); ctx.stroke(); }
     ctx.restore();
   }
   // Game Boy-ish screen frame; returns inner rect
@@ -449,7 +361,7 @@
     ctx.fillStyle = '#5b5f73'; ctx.fillRect(ix - 4, iy - 4, iw + 8, ih + 8);
     ctx.fillStyle = '#b7c48a'; ctx.fillRect(ix, iy, iw, ih);
     ctx.fillStyle = P.red; ctx.beginPath(); ctx.arc(ix + 6, iy + ih + h * .1, 3, 0, 6.283); ctx.fill();
-    hand(ctx, o.label || 'LOSS BOY', x + w - w * .08, y + h - h * .09, Math.max(9, h * .07), '#3d3f75', { align: 'right', seed: 'gbl' });
+    hand(ctx, o.label || 'LOSS', x + w - w * .08, y + h - h * .09, Math.max(9, h * .07), '#385a6c', { align: 'right', seed: 'gbl' });
     return { x: ix, y: iy, w: iw, h: ih };
   }
   function vignette(ctx, W, H, a) {
@@ -565,9 +477,9 @@
     }).catch(function () { return null; });
   }
   /* the old corner pill, for the fallback top row only */
-  var DIMP_CSS = '#ifilm .dimp{display:inline-flex;gap:2px;padding:2px;background:#1b1e25;border:1px solid #2f343e;border-radius:999px;flex:none}' +
+  var DIMP_CSS = '#ifilm .dimp{display:inline-flex;gap:2px;padding:2px;background:#191f22;border:1px solid #2b3439;border-radius:999px;flex:none}' +
     '#ifilm .dimp span,#ifilm .dimp a{font:600 12.5px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:7px 10px;border-radius:999px;color:#9aa2b1;text-decoration:none}' +
-    '#ifilm .dimp [aria-current]{background:#8fa8ff;color:#1b1e25}' +
+    '#ifilm .dimp [aria-current]{background:#8fa8ff;color:#191f22}' +
     '@media (max-width:420px){#ifilm .dimp span,#ifilm .dimp a{padding:7px 7px}}';
   function dimPill(top, d) {
     if (!top || !d || top.querySelector('.dimp')) return;
@@ -580,26 +492,26 @@
   }
 
   /* ------------------------------------------------------------ player */
-  var CSS = "html,body{margin:0;height:100%;background:#1c2140;overflow:hidden;-webkit-tap-highlight-color:transparent}" +
-    "#ifilm{position:fixed;inset:0;display:flex;flex-direction:column;font:15px/1.35 system-ui,-apple-system,'Segoe UI',sans-serif;color:#fbf6ea}" +
-    "#ifilm .top{height:44px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:#161a35}" +
-    "#ifilm .top a.back{color:#f7e3a0;text-decoration:none;font-size:14px;white-space:nowrap}" +
+  var CSS = "html,body{margin:0;height:100%;background:#123041;overflow:hidden;-webkit-tap-highlight-color:transparent}" +
+    "#ifilm{position:fixed;inset:0;display:flex;flex-direction:column;font:15px/1.35 system-ui,-apple-system,'Segoe UI',sans-serif;color:#f3f7f8}" +
+    "#ifilm .top{height:44px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:#142731}" +
+    "#ifilm .top a.back{color:#ffd09a;text-decoration:none;font-size:14px;white-space:nowrap}" +
     "#ifilm .top .ttl{flex:1;min-width:0;font:700 16px " + HAND + ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}" +
-    "#ifilm button:not(.tb-t):not(.fu-lamp){font:inherit;color:#1c2140;background:#f7f0e1;border:0;border-radius:8px;min-height:32px;min-width:32px;padding:0 9px;cursor:pointer}" +
-    "#ifilm button:not(.tb-t):not(.fu-lamp)[aria-pressed=true]{background:#f7e3a0;font-weight:700}" +
+    "#ifilm button:not(.tb-t):not(.fu-lamp){font:inherit;color:#123041;background:#eef4f5;border:0;border-radius:8px;min-height:32px;min-width:32px;padding:0 9px;cursor:pointer}" +
+    "#ifilm button:not(.tb-t):not(.fu-lamp)[aria-pressed=true]{background:#ffd09a;font-weight:700}" +
     "#ifilm .tiers{display:flex;gap:3px}#ifilm .tiers button{min-width:30px;padding:0}" +
     "#ifilm .stage{flex:1;position:relative;min-height:0}#ifilm canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}" +
-    "#ifilm .bot{flex:none;background:#161a35;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}" +
-    "#ifilm .cap{height:84px;max-width:760px;margin:0 auto;overflow:auto;font-size:15px;line-height:1.4;color:#fbf6ea}" +
-    "#ifilm .bot{position:relative}#ifilm .need{position:absolute;top:-11px;right:max(10px,calc(50% - 370px));z-index:3;pointer-events:none;white-space:nowrap;font:700 11px/1 system-ui,-apple-system,'Segoe UI',sans-serif;color:#2a2934;padding:4px 8px 4px;border-radius:2px;transform:rotate(-1.2deg);box-shadow:1px 2px 3px rgba(0,0,0,.35);display:none}" +
-    "#ifilm .need.on{display:block}#ifilm .need.core{background:#f7e3a0}#ifilm .need.exercise{background:#b9e3cc}#ifilm .need.library{background:#a9c9ef}#ifilm .need.contested{background:#f3b3c3}#ifilm.in-coda .need{display:none}" +
-    "#ifilm .cap b{color:#f7e3a0}#ifilm .cap code{font-family:" + MONO + ";font-size:.92em;color:#b9e3cc}" +
+    "#ifilm .bot{flex:none;background:#142731;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}" +
+    "#ifilm .cap{height:84px;max-width:760px;margin:0 auto;overflow:auto;font-size:15px;line-height:1.4;color:#f3f7f8}" +
+    "#ifilm .bot{position:relative}#ifilm .need{position:absolute;top:-11px;right:max(10px,calc(50% - 370px));z-index:3;pointer-events:none;white-space:nowrap;font:700 11px/1 system-ui,-apple-system,'Segoe UI',sans-serif;color:#12212b;padding:4px 8px 4px;border-radius:2px;transform:rotate(-1.2deg);box-shadow:1px 2px 3px rgba(0,0,0,.35);display:none}" +
+    "#ifilm .need.on{display:block}#ifilm .need.core{background:#ffd09a}#ifilm .need.exercise{background:#a9dcc6}#ifilm .need.library{background:#a8cfe2}#ifilm .need.contested{background:#f3b7a8}#ifilm.in-coda .need{display:none}" +
+    "#ifilm .cap b{color:#ffd09a}#ifilm .cap code{font-family:" + MONO + ";font-size:.92em;color:#a9dcc6}" +
     "#ifilm .ctl{max-width:760px;margin:6px auto 0;display:flex;align-items:center;gap:8px}" +
-    "#ifilm .dots{display:flex;gap:4px;align-items:center;flex:none}#ifilm .dots i{width:9px;height:9px;border-radius:50%;background:#454a86;display:block;cursor:pointer}" +
-    "#ifilm .dots i.on{background:#f7e3a0}#ifilm .dots i.done{background:#b9e3cc}" +
-    "#ifilm input[type=range]{flex:1;min-width:40px;accent-color:#f7e3a0}" +
+    "#ifilm .dots{display:flex;gap:4px;align-items:center;flex:none}#ifilm .dots i{width:9px;height:9px;border-radius:50%;background:#2b5a70;display:block;cursor:pointer}" +
+    "#ifilm .dots i.on{background:#ffd09a}#ifilm .dots i.done{background:#a9dcc6}" +
+    "#ifilm input[type=range]{flex:1;min-width:40px;accent-color:#ffd09a}" +
     "#ifilm .coda{display:none;max-width:760px;margin:0 auto}#ifilm.in-coda .coda{display:block}#ifilm.in-coda .cap,#ifilm.in-coda .ctl .scr,#ifilm.in-coda .pp,#ifilm.in-coda .skip{display:none}#ifilm .skip{white-space:nowrap}" +
-    "#ifilm .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#ifilm .links a{color:#1c2140;background:#b9e3cc;text-decoration:none;border-radius:14px;padding:5px 10px;font-size:13px}" +
+    "#ifilm .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#ifilm .links a{color:#123041;background:#a9dcc6;text-decoration:none;border-radius:14px;padding:5px 10px;font-size:13px}" +
     "#ifilm .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(22,26,53,.8);padding:4px 10px;border-radius:12px;font-size:13px;pointer-events:none;transition:opacity .4s}" +
     "@media (max-width:420px){#ifilm .skip .lg{display:none}#ifilm .dots{gap:3px}#ifilm .dots i{width:8px;height:8px}#ifilm .ctl{gap:6px}#ifilm .cap{height:92px;font-size:14px}#ifilm .top .ttl{font-size:14px}}" +
     /* the TARA bar takes the top row: its room is held (same heights as shared/tara-bar.css) until it
@@ -747,7 +659,7 @@
 
   window.IFilm = {
     play: play, Audio: Audio, P: P, HAND: HAND, MONO: MONO, rng: rng, clamp: clamp, lerp: lerp, ease: ease, ramp: ramp,
-    paper: paper, blob: blob, tape: tape, fillPaper: fillPaper, tornRect: tornRect, tornCircle: tornCircle, grain: grain,
+    paper: paper, blob: blob, tape: tape, fillPaper: fillPaper, tornRect: tornRect, tornCircle: tornCircle, grain: function () { return "transparent"; },
     hand: hand, textW: textW, note: note, sky: sky, stars: stars, moon: moon, glow: glow, lantern: lantern, person: person, stick: stick, stickPoses: POSE_NAMES, spring: spring, anticip: anticip,
     cat: cat, plane: plane, arrow: arrow, egg: egg, gameboy: gameboy, vignette: vignette, cornerFlip: cornerFlip, camera: camera
   };

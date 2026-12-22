@@ -11,7 +11,9 @@ another origin. Every URL is relative, so it works under any folder.
 | `app/lesson.js`, `app/lessons/` | lessons you do: one working picture, three real lessons. Ideas listed in `lessons/index.js` open as one; the rest still open as a story | by hand, see [LESSON-SPEC.md](LESSON-SPEC.md); `node tools/check-lessons.mjs` |
 | `app/data/line.json`, `q/`, `case/` | the order of everything, the questions, the cases per idea | `tools/build-line.js` |
 | `src/data/bridges.json` | the line that leads from each idea to the next, and the everyday words that find it | by hand |
-| `app/keepsakes/` | one 3D object per week, unlocked when its lamps are lit: `index.json`, a model and a picture each | models made with Tripo3D |
+| `app/world/` | the map: `layout.js` places every idea, `earth.js` draws, `labels.js` names; `earth.bin` is real coastlines and towns | `tools/make-earth.mjs`, by hand |
+| `app/purpose.js` | why each week matters for keeping AI safe, one sentence each | by hand |
+| `app/keepsakes/` | one 3D object per week, off the path for now (with `app/keepsake.js`, which shows them): `index.json`, a model and a picture each | models made with Tripo3D |
 | `app/bench/` | the Python exercises; `FORMAT.md` says how to write one | `app/bench/build-index.js` |
 | `library.html`, `shell/` | the long-form reader | `tools/build-shell.js` from `src/` |
 | `assets/*.gz` | the reader's 76 pages and banks, named by their contents | `tools/timeless.js` |

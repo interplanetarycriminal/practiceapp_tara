@@ -11,9 +11,9 @@ export async function mount(view, { L, st, go, arg, kind }) {
   view.append(el('section.wide', el('p.kick', 'the long shelf'), el('h1', 'Library'), el('p.lede', 'The path is short on purpose. When you want more of something, it is here, in TARA\u2019s order.'),
     el('button.findbar', { onclick: () => import('./find.js').then((m) => m.find({ go })) }, icon('search'), 'Find an idea, a film, a demo'),
     shelf('packs', 'The long reads', `${packs.length} packs, one or two a week`, packs, true),
-    shelf('films', 'Films', `${films.length} paper-collage films with live maths`, uniq(films)),
-    shelf('demos', 'Demos to poke', `${demos.length} of them`, uniq(demos)),
-    shelf('objects', '3D models', `${objs.length} to turn over in your hands`, objs),
+    shelf('films', 'Films', `${films.length} films with live maths`, uniq(films)),
+    shelf('demos', 'Interactive demos', `${demos.length} of them`, uniq(demos)),
+    shelf('objects', '3D models', `${objs.length} to turn and look inside`, objs),
     shelf('more', 'And the rest', 'cases, map, sprint', [book(read('cases'), 'search', 'Case studies', 'A hundred true stories of these ideas working, or failing.'), book(read('map'), 'path', 'The concept map', 'All 215 ideas and how they join.'), book(read('sprint'), 'build', 'Seven day sprint', 'The prerequisites from zero, an evening at a time.'), book(read('manual'), 'library', 'Study manual', 'Study habits, set-up and reference.'), book('#path/all', 'path', 'Every idea, both orders', 'TARA\u2019s weeks or ARENA\u2019s chapters.'), book('classic.html', 'again', 'The first version of this app', 'Kept as it was.')])));
   return {};
 }

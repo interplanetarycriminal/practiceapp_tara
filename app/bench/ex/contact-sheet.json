@@ -7,31 +7,31 @@
  "week": 0,
  "section": "[0.0]",
  "minutes": 3,
- "title": "Lay the photos out on one sheet",
+ "title": "Join six map tiles into one map",
  "brief": {
-  "1": "You have six tiny pictures in a pile. Lay them out as two rows of three, so they make one big picture. You only rename the edges; no pixel is recomputed.",
+  "1": "You have six satellite tiles in a pile. Lay them out as two rows of three, so they make one map. You only rename the edges; no pixel is recomputed.",
   "2": "A batch of images is one tensor with a batch axis. Fold that axis into rows and columns, then merge rows with height and columns with width. The order inside the brackets decides who sits next to whom.",
   "3": "Rearrange [n, h, w, c] into [rows·h, cols·w, c] with one einops pattern. A bare reshape gives the same shape and a scrambled picture, because it ignores which axis varies fastest."
  },
  "why": "Every image grid you will ever log, and splitting attention heads, is this one move.",
- "setup": "import einops\n_art = [\"183c7edbff245aa5\", \"3c7edbdbffffffa5\", \"66ffffff7e3c1800\", \"3c42a581a599423c\", \"183c7eff3c7eff18\", \"247edbffbd24425a\"]\n_ink = [(.97,.89,.63), (.73,.89,.80), (.95,.55,.60), (.97,.94,.88), (.50,.84,.64), (.72,.60,.94)]\n_bg = [(.17,.19,.39), (.11,.28,.40), (.30,.16,.32), (.22,.24,.45), (.10,.20,.28), (.18,.13,.32)]\ndef _draw(code, ink, bg):\n    bits = np.array([[int(b) for b in f\"{int(code[i:i+2], 16):08b}\"] for i in range(0, 16, 2)])\n    bits = np.pad(bits, 1)[..., None]\n    return bits * np.array(ink) + (1 - bits) * np.array(bg)\nimages = np.stack([_draw(*t) for t in zip(_art, _ink, _bg)])",
+ "setup": "import einops\n# land and sea, one bit a pixel, 40 down and 60 across (coastlines: Natural Earth)\n_land = (\n    \"00019fe0800100000220fe00107840187fc7c0205fff0ffffffff8620000\"\n    \"7ffffffffffffff3ffc4201bfffffe00fe7004bffff8800fff80dfffffc8\"\n    \"007ff807fffffc0007ff803fffff80007fc007e5fff40007fc00cddffd00\"\n    \"003fc0073fffdc0003f800f0fffd00001e800fffffe00001c001fffffc00\"\n    \"000c001fff7f8000007001ff7370000003001ffc332000001001ff831000\"\n    \"0000f00ffe0000000007805fc0240000007c01f802c000000fe01f801e80\"\n    \"0000ff00f80006000007f00f80040000007f00f8000c000003f00f8001c0\"\n    \"00003e00f4003e000003e00f4007e000003c00f0007f000003c0060007f0\"\n    \"000038004000660000038000000060000060000000000000020000000002\"\n    \"000060000000000000060000000000000000000000000000000000000000\"\n)\n_bits = np.array([[int(b) for b in f\"{int(_land[i:i + 15], 16):060b}\"] for i in range(0, 600, 15)])[..., None]\n_earth = _bits * np.array([.93, .62, .36]) + (1 - _bits) * np.array([.07, .19, .26])\nimages = np.stack([_earth[r * 20:r * 20 + 20, c * 20:c * 20 + 20] for r in range(2) for c in range(3)])",
  "starter": "def contact_sheet(images, rows):\n    # images: [n, height, width, colour]\n    # give back one picture: [rows * height, cols * width, colour]\n    sheet = ...\n    return sheet\n",
  "solution": "def contact_sheet(images, rows):\n    return einops.rearrange(images, \"(r c) h w colour -> (r h) (c w) colour\", r=rows)\n",
  "checks": [
   {
-   "name": "one big picture",
-   "code": "assert contact_sheet(images, 2).shape == (20, 30, 3)",
-   "hint": "Two rows of 10 pixels make 20 down; three pictures of 10 make 30 across; colour stays 3."
+   "name": "one map",
+   "code": "assert contact_sheet(images, 2).shape == (40, 60, 3)",
+   "hint": "Two rows of 20 pixels make 40 down; three tiles of 20 make 60 across; colour stays 3."
   },
   {
-   "name": "first photo top left",
-   "code": "np.testing.assert_allclose(contact_sheet(images, 2)[:10, :10], images[0])",
-   "hint": "If the corner looks shredded, a height got split. Keep each picture's h and w whole: (row h) and (column w), in that order."
+   "name": "first tile top left",
+   "code": "np.testing.assert_allclose(contact_sheet(images, 2)[:20, :20], images[0])",
+   "hint": "If the corner looks shredded, a height got split. Keep each tile's h and w whole: (row h) and (column w), in that order."
   },
   {
-   "name": "second photo beside it",
-   "code": "np.testing.assert_allclose(contact_sheet(images, 2)[:10, 10:20], images[1])",
-   "hint": "The second photo went underneath instead. In (r c), the letter on the right moves fastest, so columns go second."
+   "name": "second tile beside it",
+   "code": "np.testing.assert_allclose(contact_sheet(images, 2)[:20, 20:40], images[1])",
+   "hint": "The second tile went underneath instead. In (r c), the letter on the right moves fastest, so columns go second."
   },
   {
    "name": "any number of rows",
@@ -41,20 +41,20 @@
  ],
  "shows": [
   {
-   "title": "photo 0, from the pile of 6",
+   "title": "tile 0, from the pile of 6",
    "given": "images[0]",
    "kind": "image",
-   "note": "Each photo is 10 by 10 pixels with 3 colours. The pile is [6, 10, 10, 3].",
+   "note": "Each tile is 20 by 20 pixels with 3 colours. The pile is [6, 20, 20, 3].",
    "rows": null,
    "cols": null,
    "range": null
   },
   {
-   "title": "your sheet",
+   "title": "your map",
    "mine": "contact_sheet(images, 2)",
    "want": "contact_sheet(images, 2)",
    "kind": "image",
-   "note": "Six whole creatures, reading left to right. Stripes mean a picture was cut up.",
+   "note": "The whole world, land in orange. Stripes mean a tile was cut up.",
    "rows": null,
    "cols": null,
    "range": null
@@ -66,5 +66,5 @@
   "Left side: (r c) h w colour. Right side: (r h) (c w) colour. Then tell einops r=rows."
  ],
  "torch": "from einops import rearrange\nsheet = rearrange(images, \"(r c) h w colour -> (r h) (c w) colour\", r=2)   # the same line, on a torch tensor",
- "then": "Swap (r c) for (c r) on the left. Where does the second photo go?"
+ "then": "Swap (r c) for (c r) on the left. Where does the second tile go?"
 }
