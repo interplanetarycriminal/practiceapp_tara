@@ -1,0 +1,64 @@
+name: Freshness
+
+# Every Monday morning in Brisbane, ask the sources behind our claims whether anything changed. Costs no AI usage.
+# Something changed: one issue says what, and the worker is woken if FRESHNESS_WAKE_URL and FRESHNESS_WAKE_TOKEN are set.
+# Nothing changed: nothing happens. A red run means the checker itself is broken.
+on:
+  schedule:
+    - cron: '17 20 * * 0'
+  workflow_dispatch:
+  # once a correction is merged, so that the issue is up to date at once and not a week later
+  push:
+    branches: [main]
+    paths: ['freshness/**', '{{here}}/**', '.github/workflows/freshness.yml']
+  pull_request:
+    paths: ['freshness/**', '{{here}}/**', '.github/workflows/freshness.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: freshness-${{ github.ref }}
+
+jobs:
+  try:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node --test {{here}}/test.mjs
+      - run: node {{here}}/fresh.mjs lint
+      - run: node {{here}}/fresh.mjs doctor
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
+      - name: Check (claims that need a look are listed, and do not fail the pull request)
+        run: node {{here}}/fresh.mjs check || [ $? -eq 1 ]
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
+
+  report:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node {{here}}/fresh.mjs doctor
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
+      - name: Check, and report if something needs a look
+        if: always()
+        run: node {{here}}/fresh.mjs report
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FRESHNESS_WAKE_URL: ${{ secrets.FRESHNESS_WAKE_URL }}
+          FRESHNESS_WAKE_TOKEN: ${{ secrets.FRESHNESS_WAKE_TOKEN }}
+      - name: Keep the schedule on (GitHub switches it off after 60 quiet days in a public repository)
+        if: always()
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/freshness.yml/enable"
+        env: { GH_TOKEN: '${{ github.token }}' }

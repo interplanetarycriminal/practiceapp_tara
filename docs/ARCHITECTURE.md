@@ -22,6 +22,7 @@ another origin. Every URL is relative, so it works under any folder.
 | `lab/` | GPT-2 in the browser, saved results, and `bench/` for running bigger models on your own card | |
 | `shared/` | the bar on standalone pages, `pwa.js`, `offline.js` | |
 | `vendor/` | Pyodide, three.js, highlight.js, fonts | |
+| `freshness/` | what the content claims, where it says so, its sources and when they were last checked | by hand, see [FORMAT.md](../tools/freshness/FORMAT.md); `node tools/freshness/fresh.mjs lint` |
 | `sw.js`, `app/data/offline.json` | the service worker and the offline list | `tools/build-sw.js` |
 
 ## Building
@@ -38,6 +39,12 @@ installed copies do not learn that something is new. `tools/icons.js` redraws th
 `tools/timeless.js` rewrites payloads from reviewed rules in `tools/timeless/`: dates and other traces of one cohort come
 out, code samples are our own, CDN links become `vendor/`. It prints every change, gives changed files a new name, updates
 the lists in `classic.html` and `library.html`, and changes nothing on a second run. `--list` shows what each rule did.
+
+## Staying true
+
+`tools/freshness/` checks the records in `freshness/claims/` against their sources every Monday (`.github/workflows/freshness.yml`) and
+reports only what changed. When you write something that could go out of date, add a record; when you edit a sentence a record quotes, `lint` says so.
+The folder is self-contained and can be copied into other projects: [README](../tools/freshness/README.md).
 
 ## Library inside the app
 
