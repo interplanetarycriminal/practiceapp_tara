@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-/* tools/icons.js: the app's mark, a centre-of-mass mark, the target engineers put on crash-test rigs.
+/* tools/icons.js: the app's mark: one black control on a yellow case, with a red mark on what moves.
  *
  *   node tools/icons.js     writes icons/*.svg and, with Playwright installed, every PNG
  *
@@ -14,9 +14,9 @@ const DIR = path.join(__dirname, '..', 'icons');
 function svg(kind) {
   const r = kind === 'any' ? 96 : 0, k = kind === 'any' ? 1.06 : 0.9;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="${r}" fill="#123041"/>
-  <g transform="translate(256 256) scale(${k})"><circle r="158" fill="none" stroke="#f3f7f8" stroke-width="30"/>
-  <path d="M0 0V-122A122 122 0 0 1 122 0ZM0 0V122A122 122 0 0 1-122 0Z" fill="#ff7a33"/></g>
+  <rect width="512" height="512" rx="${r}" fill="#ffc91f"/>
+  <g transform="translate(256 256) scale(${k})"><circle r="172" cy="10" fill="#1b1a17" opacity=".18"/><circle r="168" fill="#fbfaf6"/><circle r="146" fill="#1b1a17"/>
+  <path d="M66 -84L34 -43" stroke="#ff5a36" stroke-width="32" stroke-linecap="round"/></g>
 </svg>
 `;
 }

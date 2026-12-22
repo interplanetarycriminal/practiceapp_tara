@@ -1,29 +1,17 @@
+import play from './play/shutters.js';
 import { seats, stairs, stairOk, look, pct, n } from './kit.js';
 const open = Array(16).fill(0), shut = open.map((_, i) => +(i % 4 > Math.floor(i / 4)));
 const base = { q: [2, -1], show: 'shares', peek: 'before', tempt: 8, cover: open }, plainNum = (s) => s.replace(/−/g, '-'), list = (a) => '[' + a.map((v) => n(v)).join(', ') + ']';
 const mode = (label, peek) => [label, () => ({ peek }), (S) => S.peek === peek];
 
 export default {
-  stake: {
-    pic: { kind: 'stream', head: 'Stopped halfway through a sentence' },
-    p: ['', 'A model writes one word at a time, and each word can only depend on the words before it. That rule lets a safety monitor read a reply *while it is being written* and stop it halfway. Anthropic built one to keep Claude from helping with the most dangerous requests. You\u2019ll build the rule itself.',
-      'Because no position can see ahead, a monitor can score a reply token by token and halt it mid-sentence. Constitutional Classifiers++ works this way, using cheap probes on activations. You\u2019ll write the mask that makes it possible, and the test that proves it doesn\u2019t leak.',
-      'Where it earns its keep: causality means activations at position `t` are final once `t` is written, so streaming monitors can act on them and caches can keep them. Constitutional Classifiers++ relies on it. A leak here also makes a model look far better in training than it is.'],
+  play, tone: 'lilac',
+  real: {
+    use: 'Because no word can see ahead, a monitor can read a reply while it is being written and step in halfway. Anthropic\u2019s Constitutional Classifiers++ works this way, with cheap probes on activations.',
+    nail: 'Where it earns its keep: causality means activations at position `t` are final once `t` is written, so streaming monitors can act on them and caches can keep them. Constitutional Classifiers++ relies on it. A leak here also makes a model look far better in training than it is.',
     src: ['Constitutional Classifiers++, 2026', 'https://arxiv.org/html/2601.04603v1'],
-    sight: ['You can prove a model never sees ahead', 'A monitor can judge each word as it appears', 'A dangerous answer is stopped before it is finished'],
   },
   pic: seats, state: base,
-  plain: {
-    aim: { h: 'Cover the future, properly', can: ['Say why language models only read backwards', 'Catch the best-known way to fool yourself in training'], leans: ['attention-head', 'share'] },
-    beats: [
-      { h: 'One sentence, four lessons', p: 'Each row is a word trying to guess the one after it. All four guesses happen at once, from the same sentence, so the answer to one row is sitting in the next column.', do: 'Tap every square where a word would be reading something that comes after it.', pic: stairs, set: {}, solve: { cover: shut }, done: stairOk, after: 'A staircase. Each word reads itself and what came before, and nothing later. It is called the **causal mask**, and it is why these models only ever read backwards.' },
-      { h: 'What peeking does', p: 'Here is the last row again: \u201cit\u201d, trying to guess the next word, which is \u201cwas\u201d.', do: 'Take the cover off.', acts: [mode('Take the cover off', 'none')], done: (S) => S.peek === 'none', after: (S) => `${pct(look(S).fut)} of its attention goes straight to the answer. In practice it will score brilliantly. Then it has to write for real, where there is no next word to copy, and it babbles.` },
-      { h: 'Rub it out afterwards?', p: 'One tempting fix: let everybody have their shares, then rub out the hidden word\u2019s share.', do: 'Rub it out, and look at what is left.', set: { peek: 'none' }, acts: [mode('Rub it out', 'after')], done: (S) => S.peek === 'after', after: (S) => `The shares only add up to ${pct(look(S).sum)}. Most of the attention was spent on a word it isn\u2019t allowed to use. Worse, how much is missing gives away something about the hidden word.` },
-      { h: 'Cover first, then share', p: 'The right order: cover the word before the shares are dealt, so it was never in the running.', do: 'Cover it first. Then drag how tempting the hidden word is, as far as it goes.', set: { peek: 'after' }, acts: [mode('Cover it first', 'before')], solve: { peek: 'before', tempt: 12, dragged: 1 }, done: (S) => S.peek === 'before' && S.dragged, after: 'Nothing moves. That is how you know a cover works: change what is hidden, and the answer stays exactly the same.' },
-    ],
-    challenge: { h: 'Too good to be true', p: 'You train a small model, and its practice score beats the best published result by a mile.', pick: { q: 'What do you check first?', a: ['Whether it can see the word it is guessing', 'Whether you should publish today', 'Whether a bigger model does better still'], no: 'Which of these would explain a score that good?' }, after: 'A score that is too good is a bug report. Models take every short cut you leave open, and this is the biggest one.' },
-    keep: { what: 'Hide everything that comes later before dealing out attention, so a word can use only itself and the past.', when: 'In every head of every model that writes one word at a time.', why: 'Practice then matches the real thing, where the next word doesn\u2019t exist yet.', today: 'Your evals can have the same leak. Take one and look for the answer hiding in the prompt, the examples, the file names or the judge\u2019s notes. If it\u2019s there, you\u2019re testing copying.' },
-  },
   use: {
     aim: { h: 'One line, in the right place', can: ['Write the mask and get the diagonal right', 'Prove a model can\u2019t see the future'], leans: ['attention-head', 'share'] },
     beats: [

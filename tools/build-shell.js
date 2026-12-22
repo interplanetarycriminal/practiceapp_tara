@@ -266,7 +266,7 @@ const RESET = 'html{color-scheme:light dark}body{margin:0;font:14px/1.5 ui-sans-
   'img{max-width:100%}[hidden]{display:none!important}';
 
 const preloads = fontFiles
-  .filter(([, out]) => /ibm-plex-sans-latin-(400|600)-normal/.test(out))
+  .filter(([, out]) => /schibsted-grotesk-latin-wght-normal/.test(out))
   .map(([, out]) => '<link rel="preload" href="' + out + '" as="font" type="font/woff2" crossorigin>');
 
 body = body.replace('<!--@BOOT-->', () => [

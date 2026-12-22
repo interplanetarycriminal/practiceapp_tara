@@ -1,16 +1,15 @@
-/* app/lesson.js: a lesson you do. One working picture on the left, the same at every depth; three different lessons on the right.
-     Plain       start the engine:  work the picture, one small move at a time, no symbols
-     Generalist  use the part:      the same numbers as code, the shapes, the trap
-     Expert      take it apart:     one page. The long way, what was removed, what is left, what breaks, how to prove it
+/* app/lesson.js: a lesson you do, at three real depths.
+     Plain       use it:         an instrument on a bright ground (app/instrument.js, app/lessons/play/)
+     Generalist  open it up:     the lid is off. The same numbers as code, the shapes, the trap
+     Expert      take it apart:  one page. The long way, what was removed, what is left, what breaks, how to prove it
    Content is in app/lessons/<file>.js and docs/LESSON-SPEC.md says how to write one. */
 import { el, $, clear, icon, reduced } from './ui.js';
 import { questions, ask } from './ask.js';
 import { dial } from './lessons/kit.js';
 import { PRIMERS } from './lessons/index.js';
-import { evidence } from './lessons/evidence.js';
+import { mountInstrument, strip } from './instrument.js';
 import { names } from './idea.js';
 
-const NAME = ['', 'Plain', 'Generalist', 'Expert'], SAY = ['', 'start the engine', 'use the part', 'take it apart'];
 const ARENA = ['chapter0_fundamentals', 'chapter1_transformer_interp', 'chapter2_rl', 'chapter3_llm_evals', 'chapter4_alignment_science'];
 /* Our own text: **bold**, *stress*, `code`, [[refresher|words]] */
 const mk = (s) => String(s).replace(/`([^`]+)`/g, (m, c) => `<code>${c.replace(/</g, '&lt;').replace(/\*/g, '&#42;')}</code>`).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^\w*])\*([^*\s][^*]*)\*(?![\w*])/g, '$1<em>$2</em>').replace(/\[\[(\w+)\|([^\]]+)\]\]/g, '<button class="term" data-primer="$1">$2</button>');
@@ -20,12 +19,11 @@ const tidy = (text) => { const rows = String(text).split('\n').map((l) => { cons
 const codeBox = (text) => { text = tidy(text); const p = el('pre.code'); p.innerHTML = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').split('\n').map((l) => l.replace(/(#.*)$/, '<i>$1</i>')).join('\n'); return p; };
 
 export async function mount(view, { L, st, go, arg: id, mod }) {
+  if (st.tier() === 1) return mountInstrument(view, { st, go, arg: id, play: mod.play });
   const x = st.idea(id), act = L.acts[L.weeks[x.w].act]; let gone = false;
-  const stage = el('div.stage.desk'), sky = el('canvas', { 'aria-hidden': 'true' }), words = el('div.words'), foot = el('div.foot'), rail = el('ol.rail');
-  const root = el('article.player.lesson', { 'data-act': act.id }, el('header.ptop', el('a.up', { href: '#path/w' + x.w, title: 'Back to week ' + x.w }, icon('left'), el('span', `Week ${x.w}`)), el('div.ttl', el('b', x.label), el('span', x.title)), rail), stage, el('section.side2', words, foot));
-  clear(view).append(root); stage.append(sky);
-  const paintSky = () => { const r = stage.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), F = window.IFilm, c = sky.getContext('2d'); sky.width = r.width * d; sky.height = r.height * d; c.scale(d, d); if (F) { F.sky(c, r.width, r.height); F.stars(c, r.width, r.height, 0, 'lesson' + id, 26); } };
-  const ro = new ResizeObserver(paintSky); ro.observe(stage);
+  const stage = el('div.stage.desk'), words = el('div.words'), foot = el('div.foot'), rail = el('ol.rail'), top = strip({ st, x });
+  const root = el('article.player.lesson', { 'data-act': act.id, 'data-tone': mod.tone }, top, stage, el('section.side2', rail, words, foot));
+  clear(view).append(root); document.body.classList.add('inlesson');
 
   /* ---- the picture: rebuilt only when the kind of picture changes */
   let S = {}, pic = null, kind = null, host = null, watch = null;
@@ -34,17 +32,17 @@ export async function mount(view, { L, st, go, arg: id, mod }) {
 
   /* ---- one run of beats, used by the lesson itself and by a refresher opened from inside it */
   let steps = [], at = 0, level = st.tier(), inner = null; const doneAt = new Set(), was = st.place(id); let own = (was && was.own) ?? (st.state().done[id] || {}).own ?? '';
-  const hold = () => { if (!inner) st.hold({ id, step: 'lesson', scene: at, tier: level, own, where: level === 3 ? 'the expert page' : `step ${at + 1} of ${steps.length}` }); };
+  const hold = () => { if (!inner) st.hold({ id, step: 'lesson', scene: at, tier: level, own, where: level === 3 ? 'taking it apart' : `step ${at + 1} of ${steps.length}` }); };
   function build() {
     const t = level === 2 ? mod.use : mod.plain;
-    steps = level === 3 ? [['page', mod.nail]] : [['aim', t.aim], ...t.beats.map((b) => ['beat', b]), ['beat', { ...t.challenge, last: 1 }], ['keep', t.keep]];
+    steps = level === 3 ? [['page', mod.nail]] : [...t.beats.map((b, i) => ['beat', i ? b : { ...b, leans: t.aim.leans }]), ['beat', { ...t.challenge, last: 1 }], ['keep', t.keep]];
     doneAt.clear(); at = was && was.tier === level && was.step === 'lesson' ? Math.min(was.scene || 0, steps.length - 1) : 0;
   }
   const move = (i) => { at = Math.max(0, Math.min(steps.length - 1, i)); show(); };
   const button = (label, fn, ghost) => el('button.fu-btn' + (ghost ? '.fu-btn--ghost' : '.fu-btn--big') + '.next', { onclick: fn, 'data-next': '' }, label);
   function dots() {
     clear(rail); if (steps.length < 2) return;
-    rail.append(...steps.map(([k, b], i) => el('li', el('button', { 'aria-label': k === 'aim' ? 'Where this goes' : k === 'keep' ? 'Keep it' : b.h, title: k === 'aim' ? 'Where this goes' : k === 'keep' ? 'Keep it' : b.h, 'aria-current': i === at ? 'step' : null, class: doneAt.has(i) || i < at ? 'done' : null, onclick: () => move(i) }, el('i', doneAt.has(i) && i !== at ? icon('check') : k === 'aim' ? '\u2022' : k === 'keep' ? icon('recall') : String(i))))));
+    rail.append(...steps.map(([k, b], i) => el('li', el('button', { 'aria-label': k === 'keep' ? 'Keep it' : b.h, title: k === 'keep' ? 'Keep it' : b.h, 'aria-current': i === at ? 'step' : null, class: doneAt.has(i) || i < at ? 'done' : null, onclick: () => move(i) }, el('i', doneAt.has(i) && i !== at ? icon('check') : k === 'keep' ? icon('recall') : String(inner ? i || '\u2022' : i + 1))))));
   }
   function show() {
     const [k, b] = steps[at]; watch = null; words.dataset.k = k; root.dataset.k = k; clear(words); words.scrollTop = 0; clear(foot); dots();
@@ -53,15 +51,12 @@ export async function mount(view, { L, st, go, arg: id, mod }) {
   }
   const backBtn = () => el('button.fu-iconbtn.back', { 'aria-label': 'Back', onclick: () => (at ? move(at - 1) : inner ? inner.close() : go('#path/w' + x.w)) }, icon('left'));
 
+  /* only a refresher has an opening page; a lesson starts with its hands on */
   function aim(a) {
-    if (inner) picture(a.pic || mod.pic, { ...mod.state, ...a.set }); else picture(evidence, mod.stake.pic);
-    words.append(el('p.kick', inner ? 'a one-minute refresher' : `${NAME[level]}: ${SAY[level]}`), el('h2', a.h), el('p.cap', { html: mk(inner ? a.p : mod.stake.p[level]) }), inner ? '' : source());
-    if (a.can) words.append(el('div.can', el('h3', 'When you\u2019re done you can'), el('ul', a.can.map((c) => el('li', { html: mk(c) })))));
-    const lean = (a.leans || []).map((p) => PRIMERS[p] ? el('button.chip', { onclick: () => primer(p) }, PRIMERS[p].name) : el('a.chip' + (st.isDone(p) ? '.on' : ''), { href: '#idea/' + p }, st.idea(p).label));
-    if (lean.length) words.append(el('div.lean', el('h3', 'It leans on these. Tap one if it feels shaky.'), el('div', lean)));
-    foot.append(backBtn(), el('span'), button('Start', () => move(at + 1)));
+    picture(a.pic || mod.pic, { ...mod.state, ...a.set });
+    words.append(el('p.kick', 'a one-minute refresher'), el('h2', a.h), el('p.cap', { html: mk(a.p) })); foot.append(backBtn(), el('span'), button('Start', () => move(at + 1)));
   }
-  const source = () => el('p.fine.src', 'From ', el('a', { href: mod.stake.src[1], target: '_blank', rel: 'noopener' }, mod.stake.src[0]));
+  const source = () => el('p.fine.src', 'From ', el('a', { href: mod.real.src[1], target: '_blank', rel: 'noopener' }, mod.real.src[0]));
   function beat(b) {
     picture(b.pic || mod.pic, { ...mod.state, ...b.set });
     const code = b.code ? el('div') : null, after = el('div.after', { 'aria-live': 'polite', hidden: true }), doBox = el('div.do'), i = at;
@@ -69,7 +64,8 @@ export async function mount(view, { L, st, go, arg: id, mod }) {
     const lastBeat = () => (steps[at + 1] || [])[0] === 'keep' || at === steps.length - 1;
     const footer = (ok) => clear(foot).append(backBtn(), el('span'), button(ok ? (at === steps.length - 1 ? 'Back to the lesson' : lastBeat() ? 'Keep it' : 'Next') : 'Skip ahead', () => (at === steps.length - 1 && inner ? inner.close() : move(at + 1)), !ok));
     const settle = () => { if (settled) return; settled = true; doneAt.add(i); after.hidden = false; after.innerHTML = mk(val(b.after, S)); doBox.classList.add('ok'); dots(); footer(true); after.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); };
-    words.append(el('p.kick', b.last && !inner ? 'your turn, no hints' : `${at} of ${steps.length - (inner ? 1 : 2)}`), el('h2', b.h), el('p.cap', { html: mk(b.p) }));
+    words.append(b.last && !inner ? el('p.kick', 'your turn, no hints') : '', el('h2', b.h), el('p.cap', { html: mk(b.p) }));
+    if (b.leans) words.append(el('p.lean', 'Rusty? One minute on ', b.leans.filter((p) => PRIMERS[p]).flatMap((p, j, all) => [j ? (j === all.length - 1 ? ' or ' : ', ') : '', el('button.term', { onclick: () => primer(p) }, PRIMERS[p].name.toLowerCase())]), '.'));
     if (code) words.append(code);
     if (b.pick) {
       const box = el('div.opts'); doBox.append(el('p', { html: mk(b.pick.q) }), box);
@@ -90,7 +86,7 @@ export async function mount(view, { L, st, go, arg: id, mod }) {
   function keep(k) {
     picture(mod.pic, { ...mod.state, ...(k.set || {}) });
     const line = (a, b) => (b ? el('div', el('dt', a), el('dd', { html: mk(b) })) : '');
-    words.append(el('p.kick', 'the part to keep'), el('h2', x.label), el('dl.www', line('What', k.what), line('When', k.when), line('Why', k.why)), k.names ? el('p.names', { html: mk(k.names) }) : '', el('div.today', el('h3', 'Use it today'), el('p', { html: mk(k.today) })), el('ol.sight', { 'aria-label': 'How this helps make AI safe' }, mod.stake.sight.map((t) => el('li', { html: mk(t) }))));
+    words.append(el('p.kick', 'the part to keep'), el('h2', x.label), el('dl.www', line('What', k.what), line('When', k.when), line('Why', k.why)), k.names ? el('p.names', { html: mk(k.names) }) : '', el('div.today', el('h3', 'Use it today'), el('p', { html: mk(k.today) })), el('div.then', el('h3', 'Where it earns its keep'), el('p', { html: mk(mod.real.use) }), source()));
     finish();
   }
   const link = ([i, a, b, h]) => (typeof h === 'function' ? el('button.more', { onclick: h }, icon(i), el('span', el('b', a), el('small', b))) : el('a.more', { href: h, ...(/^https/.test(h) ? { target: '_blank', rel: 'noopener' } : {}) }, icon(i), el('span', el('b', a), el('small', b))));
@@ -114,11 +110,11 @@ export async function mount(view, { L, st, go, arg: id, mod }) {
     const tab = el('div.gens', { role: 'tablist', 'aria-label': 'Three builds of the same thing' }), body = el('div.gen');
     const pick = (i) => { [...tab.children].forEach((b, j) => b.setAttribute('aria-selected', String(i === j))); const g = p.builds[i]; clear(body).append(codeBox(g.code), el('p', { html: mk(g.p) })); };
     tab.append(...p.builds.map((g, i) => el('button', { role: 'tab', onclick: () => pick(i) }, el('b', String(i + 1)), g.name)));
-    words.append(el('p.kick', `${NAME[3]}: ${SAY[3]}`), el('p.one', { html: mk(p.one) }), el('p.cap.small', { html: mk(mod.stake.p[3]) }), source(), el('h3', 'Three builds, one engine'), tab, body, el('h3', 'Why it holds'), ...p.why.map((t) => el('p.cap.small', { html: mk(t) })), el('h3', 'What breaks'), el('ul.breaks', p.breaks.map((t) => el('li', { html: mk(t) }))), el('h3', 'Prove it'), codeBox(p.prove)); pick(0); finish();
+    words.append(el('p.one', { html: mk(p.one) }), el('p.cap.small', { html: mk(mod.real.nail) }), source(), el('h3', 'Three builds, one engine'), tab, body, el('h3', 'Why it holds'), ...p.why.map((t) => el('p.cap.small', { html: mk(t) })), el('h3', 'What breaks'), el('ul.breaks', p.breaks.map((t) => el('li', { html: mk(t) }))), el('h3', 'Prove it'), codeBox(p.prove)); pick(0); finish();
   }
   /* ---- a refresher opens on top and gives the place back untouched */
   function primer(pid) {
-    if (inner) return; const keepS = structuredClone(S), keepK = kind, kids = [...words.childNodes], feet = [...foot.childNodes], scroll = words.scrollTop, w0 = watch, a0 = at, s0 = steps, d0 = [...doneAt], dk = words.dataset.k, title = $('.ttl b', root), m = PRIMERS[pid];
+    if (inner) return; const keepS = structuredClone(S), keepK = kind, kids = [...words.childNodes], feet = [...foot.childNodes], scroll = words.scrollTop, w0 = watch, a0 = at, s0 = steps, d0 = [...doneAt], dk = words.dataset.k, title = $('.what', root), m = PRIMERS[pid];
     inner = { close() { inner = null; steps = s0; at = a0; doneAt.clear(); d0.forEach((d) => doneAt.add(d)); title.textContent = x.label; words.dataset.k = root.dataset.k = dk; clear(words).append(...kids); clear(foot).append(...feet); picture(keepK, keepS); watch = w0; watch && watch(); dots(); words.scrollTop = scroll; root.classList.remove('inner'); $('[data-next]', foot)?.focus({ preventScroll: true }); } };
     root.classList.add('inner'); title.textContent = m.name; steps = [['aim', m.aim], ...m.beats.map((b) => ['beat', { pic: m.pic, ...b, set: { ...m.state, ...b.set } }])]; steps[0][1] = { ...m.aim, pic: m.pic, set: { ...m.state } }; doneAt.clear(); at = 0; show();
   }
@@ -128,7 +124,7 @@ export async function mount(view, { L, st, go, arg: id, mod }) {
   return {
     id, title: x.label, stay() { return false; },
     key(e) { const f = document.activeElement, on = f && f.matches && f.matches('button,a,input,summary,[role=application]'); if (e.key === 'Escape') { inner ? inner.close() : go('#path/w' + x.w); } else if (!on && (e.key === 'ArrowRight' || e.key === 'Enter')) { e.preventDefault(); $('[data-next]', foot)?.click(); } else if (!on && e.key === 'ArrowLeft') { e.preventDefault(); $('.back', foot)?.click(); } },
-    setTier() { if (inner) inner.close(); level = st.tier(); build(); show(); },
-    destroy() { gone = true; ro.disconnect(); },
+    setTier() { go('#idea/' + id); },
+    destroy() { gone = true; document.body.classList.remove('inlesson'); },
   };
 }

@@ -20,7 +20,7 @@ function paintBar() {
   const t = st.tier(), n = st.due().length;
   const link = ([id, name, href]) => el('a.place', { href, 'aria-current': place === id ? 'page' : null, 'data-p': id }, icon(id), el('span', name), id === 'recall' && n ? el('b.count', { 'aria-label': `${n} waiting` }, String(n)) : null);
   clear(bar).append(
-    el('a.brand', { href: '#path', 'aria-label': 'TARA, back to the path' }, el('span.mark', { html: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-width="5"/><path d="M32 32V12a20 20 0 0 1 20 20ZM32 32v20a20 20 0 0 1-20-20Z" fill="#ff6a1f"/></svg>' }), el('b', 'TARA')),
+    el('a.brand', { href: '#path', 'aria-label': 'TARA, back to the path' }, el('span.mark', { html: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="#1b1a17" stroke="#fbfaf6" stroke-width="4"/><path d="M42.500 18.500L36.500 26.500" stroke="#ff5a36" stroke-width="6.500" stroke-linecap="round"/></svg>' }), el('b', 'TARA')),
     el('div.places', PLACES.map(link)),
     el('button.find', { onclick: openFind, 'aria-label': 'Find anything' }, icon('search'), el('span', 'Find any idea'), el('kbd', '/')),
     el('div.depth', { role: 'group', 'aria-label': 'How deep the words go' }, [1, 2, 3].map((i) => el('button', { 'aria-pressed': String(t === i), title: `${DEPTH[i]} (key ${i})`, 'data-k': 't' + i, onclick: () => st.setTier(i) }, el('b', String(i)), el('span', DEPTH[i])))),

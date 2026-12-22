@@ -68,8 +68,8 @@ export async function mount(view, ctx) {
   function homePanel() {
     const n = st.next(), s = st.state(), due = st.due().length;
     if (!st.started()) {
-      put(el('p.kick', 'technical AI safety, one idea at a time'), el('h1', 'Learn how AI thinks, and how to catch it when it goes wrong.'),
-        el('p.lede', 'AI is starting to run things people rely on. Keeping it safe takes people who can open a model up, test it and stop it. This path gets you there, about three minutes at a time.'),
+      put(el('p.kick', 'technical AI safety, by hand'), el('h1', 'Open up an AI. See what it\u2019s doing. Make it better.'),
+        el('p.lede', 'Good AI is built by people who can look inside it. Learn to be one of them, about three minutes at a time.'),
         big('Start with the first idea', `${n.label}, ${n.min} min`, '#idea/' + n.id, true),
         el('div.doors', el('button.door', { onclick: () => import('./find.js').then((m) => m.find({ go })) }, icon('search'), el('span', el('b', 'Take me to an idea'), el('small', 'Name anything. Get the shortest way there.'))),
           el('details.door2', el('summary', icon('city'), el('span', el('b', 'I am already on a TARA week'), el('small', 'Pick it, and start from there.'))), el('div.weeks15', L.weeks.map((w) => el('button', { title: w.name, onclick: () => { mute = true; st.goWeek(w.n); mute = false; go('#path/w' + w.n); } }, String(w.n)))))),

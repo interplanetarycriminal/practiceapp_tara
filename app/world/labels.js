@@ -2,19 +2,19 @@
    that unrolls to one side when there is room. Badges are placed first, names after, most important first, so nothing
    ever overlaps and nothing jumps about. */
 const CSS = `
-.tw{position:absolute;inset:0;overflow:hidden;background:#0b1f2b;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;font-family:var(--font-ui,system-ui,sans-serif);contain:strict}
+.tw{position:absolute;inset:0;overflow:hidden;background:#79c3f5;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;font-family:var(--font-ui,system-ui,sans-serif);contain:strict}
 .tw.is-drag{cursor:grabbing}.tw.is-hot{cursor:pointer}
 .tw>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .5s}
 .tw.is-ready>canvas{opacity:1}
 .tw.is-calm>canvas{transition:none}
 .tw-pan{position:absolute;inset:0;outline:none}
-.tw-pan:focus-visible{box-shadow:inset 0 0 0 3px #ff7a33}
+.tw-pan:focus-visible{box-shadow:inset 0 0 0 3px #1b1a17}
 .tw-labels{position:absolute;inset:0;pointer-events:none}
 .tw-l{position:absolute;left:0;top:0;height:0;width:0;will-change:transform}
 .tw-l[hidden]{display:none}
 .tw-l.is-ghost{opacity:0}.tw .tw-l.is-ghost button{pointer-events:none}
-.tw button{all:unset;box-sizing:border-box;position:absolute;pointer-events:auto;cursor:pointer;display:flex;align-items:center;white-space:nowrap;color:#f3f7f8}
-.tw button:focus-visible{outline:2px solid #ff7a33;outline-offset:2px;border-radius:12px}
+.tw button{all:unset;box-sizing:border-box;position:absolute;pointer-events:auto;cursor:pointer;display:flex;align-items:center;white-space:nowrap;color:#1b1a17}
+.tw button:focus-visible{outline:3px solid #1b1a17;outline-offset:2px;border-radius:12px}
 .tw button .n{flex:none;display:grid;place-items:center;border-radius:99px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1}
 .tw button .t{overflow:hidden;font-weight:500;line-height:1}
 .tw button.is-left{flex-direction:row-reverse}
@@ -22,33 +22,33 @@ const CSS = `
 .tw .tw-week{height:28px;transform:translate(-14px,-14px)}
 .tw .tw-week.is-left{transform:translate(calc(-100% + 14px),-14px)}
 .tw .tw-week::after{content:"";position:absolute;inset:-8px}
-.tw .tw-week .n{width:28px;height:28px;font-size:14px;color:#0b1f2b;background:conic-gradient(var(--hue) var(--p),#6f8b99 0);box-shadow:0 0 0 2px #0b1f2b;position:relative}
-.tw .tw-week .n i{all:unset;position:absolute;inset:4px;border-radius:99px;background:#f3f7f8;display:grid;place-items:center}
-.tw .tw-week .t{font-size:13.5px;padding:6px 11px 6px 20px;margin-left:-13px;background:#0b1f2beb;border-radius:0 3px 3px 0;order:1}
+.tw .tw-week .n{width:28px;height:28px;font-size:14px;color:#1b1a17;background:conic-gradient(#ff5a36 var(--p),#1b1a17 0);position:relative}
+.tw .tw-week .n i{all:unset;position:absolute;inset:3px;border-radius:99px;background:var(--hue);display:grid;place-items:center}
+.tw .tw-week .t{font-size:13.5px;padding:6px 11px 6px 20px;margin-left:-13px;background:#fbfaf6;border-radius:0 9px 9px 0;order:1;font-weight:600;box-shadow:0 1px 4px #0003}
 .tw .tw-week .n{z-index:1}
-.tw .tw-week.is-left .t{padding:6px 20px 6px 11px;margin:0 -13px 0 0;border-radius:3px 0 0 3px}
-.tw .tw-week:hover .t,.tw .tw-week.is-hot .t{background:var(--hue);color:#0b1f2b}
-.tw .tw-week.is-now .n i{background:#ff7a33}
-.tw .tw-act{transform:translate(-50%,-50%);text-transform:none;font-weight:600;font-family:var(--font-label,sans-serif);font-size:15px;letter-spacing:0;line-height:1;color:var(--hue)!important;padding:4px 9px;background:#0b1f2ba6;border-radius:3px}
+.tw .tw-week.is-left .t{padding:6px 20px 6px 11px;margin:0 -13px 0 0;border-radius:9px 0 0 9px}
+.tw .tw-week:hover .t,.tw .tw-week.is-hot .t{background:#1b1a17;color:#fbfaf6}
+.tw .tw-week.is-now .n i{background:#ff5a36}
+.tw .tw-act{transform:translate(-50%,-50%);text-transform:none;font-weight:600;font-family:var(--font-label,sans-serif);font-size:15px;letter-spacing:0;line-height:1;padding:6px 11px;background:var(--hue);border-radius:9px}
 .tw .tw-act::after{content:"";position:absolute;inset:-6px}
-.tw .tw-act:hover{color:#f3f7f8!important}
+.tw .tw-act:hover{background:#1b1a17;color:#fbfaf6}
 .tw .tw-idea{height:20px;transform:translate(-10px,-10px)}
 .tw .tw-idea.is-left{transform:translate(calc(-100% + 10px),-10px)}
 .tw .tw-idea{pointer-events:none}
-.tw .tw-idea .n{width:20px;height:20px;font-size:11px;background:#12303f;color:#dfeaee;box-shadow:0 0 0 1.5px #07141d;z-index:1}
+.tw .tw-idea .n{width:20px;height:20px;font-size:11px;background:#fbfaf6;color:#1b1a17;box-shadow:0 0 0 2px #1b1a17;z-index:1}
 .tw .tw-idea.is-side .n{border-radius:6px;transform:scale(.94)}
-.tw .tw-idea.is-done .n{background:#ff9a62;color:#0b1f2b}
-.tw .tw-idea .t{font-size:12.5px;padding:4px 8px 4px 15px;margin-left:-9px;background:#0b1f2bdb;border-radius:0 3px 3px 0}
-.tw .tw-idea.is-left .t{padding:4px 15px 4px 8px;margin:0 -9px 0 0;border-radius:3px 0 0 3px}
-.tw .tw-idea.is-done .t{color:#ff9a62}
-.tw .tw-idea.is-route .n{background:#f3f7f8;color:#0b1f2b}
-.tw .tw-idea.is-now .n,.tw .tw-idea.is-now .t{background:#ff7a33;color:#0b1f2b}
-.tw .tw-idea.is-hot .t{background:#f3f7f8;color:#0b1f2b}
+.tw .tw-idea.is-done .n{background:#ff5a36;color:#1b1a17}
+.tw .tw-idea .t{font-size:12.5px;padding:4px 8px 4px 15px;margin-left:-9px;background:#fbfaf6;border-radius:0 8px 8px 0}
+.tw .tw-idea.is-left .t{padding:4px 15px 4px 8px;margin:0 -9px 0 0;border-radius:8px 0 0 8px}
+.tw .tw-idea.is-done .t{color:#a32c0c}
+.tw .tw-idea.is-route .n{background:#ffc91f}
+.tw .tw-idea.is-now .n,.tw .tw-idea.is-now .t{background:#1b1a17;color:#ffc91f}
+.tw .tw-idea.is-hot .t{background:#1b1a17;color:#fbfaf6}
 .tw-here{position:absolute;left:-15px;bottom:0;width:30px;height:40px;pointer-events:none}
-.tw-here svg{display:block;width:30px;height:40px;overflow:visible;filter:drop-shadow(0 0 7px #ff7a3388)}
-.tw-here b{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);white-space:nowrap;background:#ff7a33;color:#0b1f2b;font-size:12px;font-weight:600;padding:4px 9px;border-radius:99px;box-shadow:0 0 0 2px #0b1f2b}
+.tw-here svg{display:block;width:30px;height:40px;overflow:visible;filter:drop-shadow(0 2px 3px #0005)}
+.tw-here b{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);white-space:nowrap;background:#1b1a17;color:#ffc91f;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:9px}
 .tw-here.no-tag b{display:none}
-.tw-by{position:absolute;right:12px;bottom:9px;margin:0;font-size:11.5px;color:#9fb6c1;pointer-events:none}.tw.is-small .tw-by{display:none}
+.tw-by{position:absolute;right:12px;bottom:9px;margin:0;font-size:11.5px;color:#1b1a17;pointer-events:none}.tw.is-small .tw-by{display:none}
 .tw.is-small .tw-act{font-size:13.5px;letter-spacing:0;padding:3px 6px}
 .tw.is-small .tw-week{height:26px}.tw.is-small .tw-week .t{font-size:12.5px}
 `;
@@ -69,7 +69,7 @@ export class Labels {
     this.weeks = Wk.map(W => add('week', W.n, `<span class="n"><i>${W.n}</i></span><span class="t">${esc(W.name)}</span>`, 'tw-week', L.acts[W.act].hue, () => on.week(W.n), h => on.hoverWeek(h ? W.n : null)));
     this.ideas = L.ideas.map(d => add('idea', d.i, `<span class="n">${d.n}</span><span class="t">${esc(d.label)}</span>`, 'tw-idea' + (d.side ? ' is-side' : ''), null, () => on.idea(d.id), (h, key) => on.hoverIdea(h ? d.id : null, key)));
     this.here = document.createElement('div'); this.here.className = 'tw-l'; this.here.hidden = true;
-    this.here.innerHTML = '<div class="tw-here" aria-hidden="true"><svg viewBox="0 0 30 40"><path d="M15 38V22" stroke="#ff7a33" stroke-width="2.4"/><circle cx="15" cy="13" r="9" fill="#0b1f2b" stroke="#ff7a33" stroke-width="2.4"/><path d="M15 13V4a9 9 0 0 1 9 9ZM15 13v9a9 9 0 0 1-9-9Z" fill="#ff7a33"/></svg><b>You are here</b></div>';
+    this.here.innerHTML = '<div class="tw-here" aria-hidden="true"><svg viewBox="0 0 30 40"><path d="M15 39V22" stroke="#1b1a17" stroke-width="3" stroke-linecap="round"/><circle cx="15" cy="13" r="11" fill="#1b1a17"/><path d="M15 13V4.500" stroke="#ff5a36" stroke-width="3.500" stroke-linecap="round" transform="rotate(38 15 13)"/></svg><b>You are here</b></div>';
     this.box.append(this.here); this.pin = this.here.firstChild; this.big = big;
   }
   measure() { // once fonts are in: how wide is each name?

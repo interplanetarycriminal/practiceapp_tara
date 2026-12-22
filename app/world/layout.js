@@ -5,7 +5,7 @@
    fixed number of slots with at least one spare, so an idea added at the end of a section fills an empty slot and nothing
    else changes. Only when a section outgrows its slots does that one week re-space itself. */
 
-export const HUES = { found: '#e3b968', interp: '#7db9e0', rl: '#7cc7a0', evals: '#e08fa0', align: '#aaa4e0', project: '#74c4c2' };
+export const HUES = { found: '#ffc91f', interp: '#a9dafb', rl: '#5fcf95', evals: '#ff8a6b', align: '#bfaef7', project: '#6fd0cb' };
 
 const PITCH_MAX = 2.45, LANE_PITCH = 1.55, LANE_START = 2, LAMP_OFF = .86;
 

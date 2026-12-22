@@ -6,7 +6,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 export function createStage(host, L, opts, makeRenderer) {
   const root = document.createElement('div'); root.className = 'tw' + (opts.reduced ? ' is-calm' : '');
-  const by = document.createElement('p'); by.className = 'tw-by'; by.textContent = 'Every light is a real town. GeoNames, Natural Earth.'; root.append(by);
+  const by = document.createElement('p'); by.className = 'tw-by'; by.textContent = 'Every dot is a real town. GeoNames, Natural Earth.'; root.append(by);
   const pan = document.createElement('div'); pan.className = 'tw-pan'; pan.tabIndex = 0; pan.setAttribute('role', 'group'); pan.setAttribute('aria-label', 'Map of the path. Arrow keys move, plus and minus zoom, tab walks through the places.'); root.append(pan); host.append(root);
 
   const view = new View(), levels = new Float32Array(L.ideas.length); let legs = [];

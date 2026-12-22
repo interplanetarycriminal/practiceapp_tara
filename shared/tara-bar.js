@@ -293,7 +293,7 @@
   }
 
   /* ---------------------------------------------------------------- the lockup (src/brand/lockup.html) */
-  var MARK = '<svg class="fu-mark tb-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-width="5"/><path d="M32 32V12a20 20 0 0 1 20 20ZM32 32v20a20 20 0 0 1-20-20Z" fill="#ff6a1f"/></svg>';
+  var MARK = '<svg class="fu-mark tb-mark" focusable="false" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="#1b1a17" stroke="#fbfaf6" stroke-width="4"/><path d="M42.500 18.500L36.500 26.500" stroke="#ff5a36" stroke-width="6.500" stroke-linecap="round"/></svg>';
   var WORDMARK = '<span class="tb-wordmark" aria-hidden="true"><b>TARA</b></span>';
   var LAMP = '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path class="fu-lamp__glow" d="M9 17h14l5 13H4z"/><path d="M16 1v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M11.5 6h9l5 10h-19z" fill="#E6CDA0" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path class="fu-lamp__bulb" d="M12.5 16a3.5 3.5 0 0 0 7 0z" stroke="currentColor" stroke-width="2"/><g class="fu-lamp__chain"><path d="M23 16v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.4 1.4"/><circle cx="23" cy="24.6" r="1.8" fill="currentColor"/></g></svg>';
   /* the bar's heights in px, before env(safe-area-inset-top); pages that hold the bar's room
